@@ -91,6 +91,61 @@ namespace CafeCashier.Views
 
 
 
+
+        private void LoadTouch()
+        {
+            var mode = TouchSettings.Mode;
+            TouchModeBox.SelectedIndex = mode == TouchSettings.ModeOn ? 1 : (mode == TouchSettings.ModeOff ? 2 : 0);
+            TouchLockCheck.IsChecked = TouchSettings.Locked;
+            TouchStateText.Text = TouchSettings.TouchCapable
+                ? "هذا الجهاز به شاشة لمس. الحالة الآن: " + (TouchSettings.Enabled ? "يعمل" : "متوقف")
+                  + (TouchSettings.Locked ? " · مقفول" : " · يمكن تغيير الحجم والموضع")
+                : "هذا الجهاز لا يحتوي شاشة لمس، لذا يبقى الإدخال باللمس متوقفاً في الوضع التلقائي."
+                  + (TouchSettings.Enabled ? " (مفعل يدوياً)" : "");
+        }
+
+        private void SaveTouch_Click(object sender, RoutedEventArgs e)
+        {
+            var mode = TouchModeBox.SelectedIndex == 1 ? TouchSettings.ModeOn
+                : (TouchModeBox.SelectedIndex == 2 ? TouchSettings.ModeOff : TouchSettings.ModeAuto);
+            TouchSettings.Mode = mode;
+
+            var wantLock = TouchLockCheck.IsChecked == true;
+            if (wantLock && !TouchSettings.Locked && !Session.Can(Permissions.Settings))
+            {
+                TouchLockCheck.IsChecked = false;
+                TouchStateText.Text = "لا تملك صلاحية الإعدادات لتغيير قفل اللمس.";
+                return;
+            }
+            if (!wantLock && TouchSettings.Locked && !Session.Can(Permissions.Settings))
+            {
+                TouchLockCheck.IsChecked = true;
+                TouchStateText.Text = "فتح القفل يحتاج مستخدماً لديه صلاحية الإعدادات.";
+                return;
+            }
+
+            TouchSettings.Locked = wantLock;
+            LoadTouch();
+        }
+
+        private void ShowNumpad_Click(object sender, RoutedEventArgs e)
+        {
+            OpenPad(OnScreenInput.PadKind.Number);
+        }
+
+        private void ShowKeyboard_Click(object sender, RoutedEventArgs e)
+        {
+            OpenPad(OnScreenInput.PadKind.Text);
+        }
+
+        private void OpenPad(OnScreenInput.PadKind kind)
+        {
+            TouchHook.CloseOpen();
+            var pad = new OnScreenInput(kind, null);
+            pad.Owner = Window.GetWindow(this);
+            pad.Show();
+        }
+
         private void RefreshDevices()
         {
             var count = NetDevices.Count();
@@ -103,6 +158,7 @@ namespace CafeCashier.Views
         {
             var removed = NetDevices.RevokeAll();
             RefreshDevices();
+            LoadTouch();
             NetStatusText.Text = removed == 0
                 ? "لا توجد أجهزة مربوطة لقطعها."
                 : "تم قطع " + removed + " جهازاً. ستحتاج الأجهزة للربط من جديد برمز الربط.";
