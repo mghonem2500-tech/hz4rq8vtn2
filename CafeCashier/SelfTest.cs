@@ -292,6 +292,21 @@ namespace CafeCashier
 
             RentalRepo.Start("billiard1", "open", shift.ShiftId);
 
+            OrderRepo.Add("table2", items[2].Id, items[2].Name, items[2].Price, 2m, "", shift.ShiftId);
+            TableRepo.SetCustomer("table2", "كريم فتحي");
+            SaleRepo.Settle("table2", "cash", 0m, shift, "محمد");
+
+            OrderRepo.Add("table3", items[4].Id, items[4].Name, items[4].Price, 1m, "", shift.ShiftId);
+            OrderRepo.Add("table3", items[10].Id, items[10].Name, items[10].Price, 2m, "", shift.ShiftId);
+            SaleRepo.Settle("table3", "transfer", 10m, shift, "محمد");
+
+            OrderRepo.Add("table6", items[7].Id, items[7].Name, items[7].Price, 3m, "", shift.ShiftId);
+            SaleRepo.Settle("table6", "cash", 0m, shift, "محمد");
+
+            OrderRepo.Add("table9", items[12].Id, items[12].Name, items[12].Price, 1m, "", shift.ShiftId);
+            OrderRepo.Add("table9", items[20].Id, items[20].Name, items[20].Price, 1m, "", shift.ShiftId);
+            SaleRepo.Settle("table9", "cash", 0m, shift, "محمد");
+
             ShiftRepo.AddMove(shift.ShiftId, "in", 200m, "إيداع من المدير");
             ShiftRepo.AddMove(shift.ShiftId, "out", 75m, "شراء ثلج");
 
