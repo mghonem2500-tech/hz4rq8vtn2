@@ -23,7 +23,8 @@ namespace CafeCashier
             ApplyPermissions();
             RefreshHeader();
             StartNetwork();
-            if (ShiftRepo.Active() == null && Session.Can(Permissions.Shift)) ShowShift();
+            if (Session.Can(Permissions.Tables)) ShowDashboard();
+            else if (ShiftRepo.Active() == null && Session.Can(Permissions.Shift)) ShowShift();
             else if (Session.Can(Permissions.Tables)) ShowTables();
             else ShowFirstAllowed();
         }
@@ -80,6 +81,7 @@ namespace CafeCashier
 
         private void ApplyPermissions()
         {
+            NavDashboard.Visibility = Visible(Session.Can(Permissions.Tables) || Session.Can(Permissions.Reports));
             NavTables.Visibility = Visible(Session.Can(Permissions.Tables));
             NavShift.Visibility = Visible(Session.Can(Permissions.Shift));
             NavItems.Visibility = Visible(Session.Can(Permissions.Items));
@@ -122,6 +124,7 @@ namespace CafeCashier
         {
             var buttons = new System.Collections.Generic.Dictionary<string, System.Windows.Controls.Button>
             {
+                { "dashboard", NavDashboard },
                 { Permissions.Tables, NavTables },
                 { Permissions.Shift, NavShift },
                 { Permissions.Items, NavItems },
@@ -237,6 +240,21 @@ namespace CafeCashier
         }
 
         private void NavStaff_Click(object sender, RoutedEventArgs e) { ShowStaff(); }
+
+        private void NavDashboard_Click(object sender, RoutedEventArgs e)
+        {
+            ShowDashboard();
+        }
+
+        public void ShowDashboard()
+        {
+            var view = new DashboardView();
+            ContentHost.Content = view;
+            view.Load();
+            SetActive("dashboard");
+            RefreshHeader();
+        }
+
         private void NavTables_Click(object sender, RoutedEventArgs e) { ShowTables(); }
         private void NavShift_Click(object sender, RoutedEventArgs e) { ShowShift(); }
         private void NavItems_Click(object sender, RoutedEventArgs e) { ShowItems(); }
