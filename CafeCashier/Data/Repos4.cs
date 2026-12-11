@@ -46,10 +46,11 @@ namespace CafeCashier.Data
         public const string Expenses = "expenses";
         public const string Staff = "staff";
         public const string Settings = "settings";
+        public const string Discount = "discount";
 
         public static readonly string[] All = new string[]
         {
-            Tables, Shift, Items, Inventory, Purchases, Reports, Treasury, Expenses, Staff, Settings
+            Tables, Shift, Items, Inventory, Purchases, Reports, Treasury, Expenses, Staff, Settings, Discount
         };
 
         public static string Label(string key)
@@ -66,6 +67,7 @@ namespace CafeCashier.Data
                 case Expenses: return "المصروفات";
                 case Staff: return "الموظفون";
                 case Settings: return "الإعدادات";
+                case Discount: return "الخصم على الفاتورة";
                 default: return key;
             }
         }
