@@ -100,7 +100,7 @@ namespace CafeCashier
         public void ShowSettings()
         {
             var view = new SettingsView();
-            view.SettingsChanged += RefreshHeader;
+            view.SettingsChanged += () => { RefreshHeader(); ShowSettings(); };
             ContentHost.Content = view;
             RefreshHeader();
         }
@@ -108,6 +108,27 @@ namespace CafeCashier
         private void NavTables_Click(object sender, RoutedEventArgs e) { ShowTables(); }
         private void NavShift_Click(object sender, RoutedEventArgs e) { ShowShift(); }
         private void NavItems_Click(object sender, RoutedEventArgs e) { ShowItems(); }
+        public void ShowReports()
+        {
+            ContentHost.Content = new ReportsView();
+            RefreshHeader();
+        }
+
+        public void ShowTreasury()
+        {
+            ContentHost.Content = new TreasuryView();
+            RefreshHeader();
+        }
+
+        public void ShowExpenses()
+        {
+            ContentHost.Content = new ExpensesView();
+            RefreshHeader();
+        }
+
+        private void NavReports_Click(object sender, RoutedEventArgs e) { ShowReports(); }
+        private void NavTreasury_Click(object sender, RoutedEventArgs e) { ShowTreasury(); }
+        private void NavExpenses_Click(object sender, RoutedEventArgs e) { ShowExpenses(); }
         private void NavSettings_Click(object sender, RoutedEventArgs e) { ShowSettings(); }
     }
 }
