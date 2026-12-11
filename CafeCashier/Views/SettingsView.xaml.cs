@@ -35,6 +35,7 @@ namespace CafeCashier.Views
             ServerCheck.IsChecked = NetServer.Enabled;
             PortBox.Text = NetServer.SavedPort.ToString();
             RefreshNetwork();
+            LoadTouch();
         }
 
         public void LoadPrinters()
