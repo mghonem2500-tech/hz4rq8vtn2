@@ -72,9 +72,21 @@
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                     <TextBlock Text="الوصفات" Style="{StaticResource H2}" VerticalAlignment="Center" />
                     <TextBlock Text="الصنف" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="20,0,6,0" />
-                    <ComboBox x:Name="RecipeItemBox" Width="230" Height="34" SelectionChanged="RecipeItem_Changed" />
+                    <ComboBox x:Name="RecipeItemBox" Width="230" Height="34" SelectionChanged="RecipeItem_Changed">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
                     <TextBlock Text="المادة" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
-                    <ComboBox x:Name="RecipeMaterialBox" Width="170" Height="34" />
+                    <ComboBox x:Name="RecipeMaterialBox" Width="170" Height="34">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextBrush}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
                     <TextBlock Text="الكمية" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
                     <TextBox x:Name="RecipeQtyBox" Width="90" Height="34" VerticalContentAlignment="Center" Text="1" />
                     <Button Content="إضافة" Style="{StaticResource PrimaryButton}" Padding="20,7" Margin="10,0,0,0" Click="AddRecipe_Click" />
