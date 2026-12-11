@@ -31,6 +31,11 @@ namespace CafeCashier.Views
             ThemeBox.SelectedIndex = ThemeManager.Saved() == ThemeManager.Dark ? 1 : 0;
         }
 
+        public void LoadValues()
+        {
+            NegativeStockCheck.IsChecked = StockRules.AllowSellingBeyondStock;
+        }
+
         public void LoadPrinters()
         {
             PrinterCombo.Items.Clear();
@@ -65,6 +70,7 @@ namespace CafeCashier.Views
             SettingsRepo.Set("receipt_footer", FooterBox.Text.Trim());
             SettingsRepo.Set("business_day_start_hour", DayStartBox.Text.Trim());
             SettingsRepo.Set("auto_backup_enabled", BackupCheck.IsChecked == true ? "1" : "0");
+            StockRules.AllowSellingBeyondStock = NegativeStockCheck.IsChecked == true;
             SettingsRepo.Set("rental_price_30min", Money.Format(Money.Parse(Rate30Box.Text)));
             SettingsRepo.Set("rental_price_60min", Money.Format(Money.Parse(Rate60Box.Text)));
             SettingsRepo.Set("rental_price_open_half_hour", Money.Format(Money.Parse(RateOpenBox.Text)));
