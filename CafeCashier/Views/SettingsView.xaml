@@ -43,6 +43,7 @@
                     <TextBox x:Name="DayStartBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
 
                     <CheckBox x:Name="BackupCheck" Content="نسخة احتياطية تلقائية يومياً" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
+                    <CheckBox x:Name="NegativeStockCheck" Content="السماح بالبيع بدون رصيد في المخزون" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
 
