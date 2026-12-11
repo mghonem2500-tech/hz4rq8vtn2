@@ -62,6 +62,8 @@ namespace CafeCashier
                     return;
                 }
 
+                TouchHook.Install();
+
                 var splash = new SplashWindow();
                 splash.Show();
                 var started = DateTime.UtcNow;
