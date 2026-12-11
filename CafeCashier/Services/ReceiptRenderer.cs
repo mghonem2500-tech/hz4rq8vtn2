@@ -76,7 +76,7 @@ namespace CafeCashier.Services
             // header: one label per line, so nothing can collide
             root.Children.Add(InfoLine("رقم الفاتورة: " + Safe(model.InvoiceNo)));
             root.Children.Add(InfoLine("التاريخ: " + model.ClosedAt.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
-            root.Children.Add(InfoLine("الوقت: " + model.ClosedAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)));
+            root.Children.Add(InfoLine("الوقت: " + model.ClosedAt.ToString("HH:mm", CultureInfo.InvariantCulture)));
             root.Children.Add(InfoLine("الكاشير: " + Safe(model.Cashier)));
             root.Children.Add(InfoLine(TableLine(model.TableName)));
             if (!string.IsNullOrWhiteSpace(model.CustomerName))
