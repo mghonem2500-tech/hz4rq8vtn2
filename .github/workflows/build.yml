@@ -269,8 +269,15 @@ jobs:
             Write-Host "Build files unchanged."
           } else {
             git commit -m "Build artifacts $env:GITHUB_SHA"
-            git pull --rebase --autostash origin main
-            git push
+            $pushed = $false
+            for ($i = 1; $i -le 3; $i++) {
+              git pull --rebase --autostash origin main
+              git push
+              if ($LASTEXITCODE -eq 0) { $pushed = $true; break }
+              Write-Host "push attempt $i failed, retrying"
+              Start-Sleep -Seconds 5
+            }
+            if (-not $pushed) { throw "could not push the build artifacts after 3 attempts" }
             Write-Host "Build files committed."
           }
 
@@ -301,6 +308,7 @@ jobs:
 
   upgrade-check:
     needs: build
+    if: always()
     runs-on: windows-latest
     steps:
       - name: Download the new installer
@@ -317,11 +325,18 @@ jobs:
           Start-Process -FilePath "$env:TEMP\old-setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
           Write-Host "previous release installed"
 
+      - name: Download the freshly built program
+        uses: actions/download-artifact@v4
+        with:
+          name: CafeCashier-win
+          path: win
+
       - name: Put a database in the old location with data in it
         shell: pwsh
         run: |
-          $exe = "C:\Program Files\GhonemPos\CafeCashier.exe"
-          if (!(Test-Path $exe)) { $exe = "C:\Program Files\CafeCashier\CafeCashier.exe" }
+          Expand-Archive -Path (Get-ChildItem win\*.zip | Select-Object -First 1).FullName -DestinationPath win\app -Force
+          $exe = (Get-ChildItem win\app -Recurse -Filter CafeCashier.exe | Select-Object -First 1).FullName
+          Write-Host "using $exe"
           & $exe --seed-legacy "keep-me-12345" "$env:TEMP\seed.txt"
           Get-Content "$env:TEMP\seed.txt" -ErrorAction SilentlyContinue | Write-Host
           $legacy = Join-Path $env:LOCALAPPDATA "CafeCashier\cafe.db"
