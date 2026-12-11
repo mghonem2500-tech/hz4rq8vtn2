@@ -20,7 +20,7 @@ namespace CafeCashier.Views
         private readonly PadKind _kind;
         private readonly TextBox _target;
         private readonly string _which;
-        private readonly StackPanel _resizeStrip;
+        private StackPanel _resizeStrip;
         private Border _root;
         private double _scale;
 
