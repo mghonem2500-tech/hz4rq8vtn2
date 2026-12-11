@@ -56,7 +56,7 @@
                             </Grid.RowDefinitions>
                         </Grid>
 
-                        <Border Height="1" Background="{StaticResource BorderBrush2}" Margin="0,14,0,14" />
+                        <Border Height="1" Background="{DynamicResource BorderBrush2}" Margin="0,14,0,14" />
 
                         <TextBlock Text="إغلاق الوردية" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <TextBlock Text="النقدية المعدودة فعلياً في الدرج" Style="{StaticResource Muted}" Margin="0,0,0,6" />
