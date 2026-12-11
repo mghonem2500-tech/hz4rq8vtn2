@@ -90,6 +90,24 @@ namespace CafeCashier.Views
 
 
 
+
+        private void RefreshDevices()
+        {
+            var count = NetDevices.Count();
+            DevicesText.Text = count == 0
+                ? "لا يوجد أي جهاز مربوط الآن."
+                : "الأجهزة المربوطة: " + count + ". كل جهاز يدخل باسم المستخدم والرقم السري الخاصين به، والصلاحيات تُفحص على الخادم.";
+        }
+
+        private void RevokeDevices_Click(object sender, RoutedEventArgs e)
+        {
+            var removed = NetDevices.RevokeAll();
+            RefreshDevices();
+            NetStatusText.Text = removed == 0
+                ? "لا توجد أجهزة مربوطة لقطعها."
+                : "تم قطع " + removed + " جهازاً. ستحتاج الأجهزة للربط من جديد برمز الربط.";
+        }
+
         private void RefreshQr()
         {
             try
@@ -120,6 +138,7 @@ namespace CafeCashier.Views
             NetAddressText.Text = NetServer.AddressText();
             NetTokenText.Text = NetServer.Token();
             RefreshQr();
+            RefreshDevices();
             if (NetServer.Running)
                 NetStatusText.Text = "الخادم يعمل الآن. افتح " + NetServer.AddressText() + " من الهاتف وأدخل الرمز " + NetServer.Token() + ".";
             else if (!string.IsNullOrEmpty(NetServer.LastError))
