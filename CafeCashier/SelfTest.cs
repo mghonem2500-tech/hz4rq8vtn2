@@ -406,46 +406,103 @@ namespace CafeCashier
             Check("network server starts", started, NetServer.LastError ?? "");
             if (!started) return;
 
-            var token = NetServer.Token();
+            var code = NetServer.Token();
             var baseUrl = "http://127.0.0.1:" + port;
+            var money = System.Globalization.CultureInfo.InvariantCulture;
 
             try
             {
+                // dedicated users so the test does not depend on the demo seed
+                if (UserRepo.ByUsername("netmgr") == null) UserRepo.Add("مدير الشبكة", "netmgr", "1111", UserRepo.Manager);
+                if (UserRepo.ByUsername("netcash") == null) UserRepo.Add("كاشير الشبكة", "netcash", "2222", UserRepo.Cashier);
+                var viewUser = UserRepo.ByUsername("netview");
+                var viewId = viewUser == null ? UserRepo.Add("مشاهد", "netview", "3333", UserRepo.Cashier) : viewUser.Id;
+                UserRepo.Update(viewId, "مشاهد", "netview", "3333", UserRepo.Cashier, new List<string> { Permissions.Reports });
+
                 var ping = Http(baseUrl + "/api/ping", null, null);
                 Check("network ping answers", ping.Contains("\"ok\":true"), Trim(ping));
 
-                var denied = Http(baseUrl + "/api/bootstrap", null, "000000");
-                Check("network rejects a wrong token", denied.Contains("رمز الدخول"), Trim(denied));
+                var unpaired = Http(baseUrl + "/api/bootstrap", null, null);
+                Check("network refuses an unpaired device", unpaired.Contains("غير مربوط"), Trim(unpaired));
 
-                var boot = Http(baseUrl + "/api/bootstrap", null, token);
-                Check("network bootstrap carries tables and items",
-                    boot.Contains("\"tables\"") && boot.Contains("\"items\"") && boot.Contains("table1"), boot.Length + " bytes");
+                var wrongCode = Http(baseUrl + "/api/pair", "{\"code\":\"000000\",\"username\":\"netmgr\",\"pin\":\"1111\"}", null);
+                Check("network refuses a wrong pairing code", wrongCode.Contains("رمز الربط"), Trim(wrongCode));
+
+                var wrongPin = Http(baseUrl + "/api/pair", "{\"code\":\"" + code + "\",\"username\":\"netmgr\",\"pin\":\"9999\"}", null);
+                Check("network refuses a wrong pin", wrongPin.Contains("الرقم السري"), Trim(wrongPin));
+
+                var managerToken = Pair(baseUrl, code, "netmgr", "1111");
+                Check("manager pairs a device", managerToken.Length == 32, Trim(managerToken));
+                var cashierToken = Pair(baseUrl, code, "netcash", "2222");
+                Check("cashier pairs a device", cashierToken.Length == 32, Trim(cashierToken));
+                var viewToken = Pair(baseUrl, code, "netview", "3333");
+                Check("reports-only user pairs a device", viewToken.Length == 32, Trim(viewToken));
+
+                var cashierBoot = Http(baseUrl + "/api/bootstrap", null, cashierToken);
+                Check("cashier can read the tables", cashierBoot.Contains("\"tables\""), Trim(cashierBoot));
+
+                var viewSettle = Http(baseUrl + "/api/table/settle",
+                    "{\"table\":\"table9\",\"method\":\"cash\",\"discount\":0,\"expectTotal\":0,\"cid\":\"selftest-view-settle\"}", viewToken);
+                Check("a user without the tables permission is refused settle", viewSettle.Contains("لا تملك صلاحية"), Trim(viewSettle));
+
+                var treasury = Http(baseUrl + "/api/treasury", null, managerToken);
+                Check("treasury is not exposed to devices", treasury.Contains("المسار غير معروف"), Trim(treasury));
 
                 var item = ItemRepo.All(true).First();
-                var before = OrderRepo.ForTable("table1").Count;
-                var body = "{\"table\":\"table1\",\"item\":\"" + item.Id + "\",\"qty\":1,\"cid\":\"selftest-add-1\"}";
-                var added = Http(baseUrl + "/api/order/add", body, token);
+                var addBody = "{\"table\":\"table5\",\"item\":\"" + item.Id + "\",\"qty\":1,\"cid\":\"selftest-add-1\"}";
+                var added = Http(baseUrl + "/api/order/add", addBody, cashierToken);
                 Check("network adds an order line", added.Contains("\"ok\":true"), Trim(added));
-                Check("order line reached the database", OrderRepo.ForTable("table1").Count == before + 1,
-                    "before=" + before + " after=" + OrderRepo.ForTable("table1").Count);
+                var lines = OrderRepo.ForTable("table5").Count;
+                var replay = Http(baseUrl + "/api/order/add", addBody, cashierToken);
+                Check("network ignores a replayed add", replay.Contains("\"dup\":true"), Trim(replay));
+                Check("replayed add did not duplicate", OrderRepo.ForTable("table5").Count == lines, "count=" + OrderRepo.ForTable("table5").Count);
 
-                var replay = Http(baseUrl + "/api/order/add", body, token);
-                Check("network ignores a replayed submit", replay.Contains("\"dup\":true"), Trim(replay));
-                Check("replay did not duplicate the line", OrderRepo.ForTable("table1").Count == before + 1,
-                    "count=" + OrderRepo.ForTable("table1").Count);
+                var total5 = OrderRepo.Total("table5").ToString(money);
+                var cashierDiscount = Http(baseUrl + "/api/table/settle",
+                    "{\"table\":\"table5\",\"method\":\"cash\",\"discount\":5,\"expectTotal\":" + total5 + ",\"cid\":\"selftest-cashier-discount\"}", cashierToken);
+                Check("cashier is refused a discount", cashierDiscount.Contains("صلاحية الخصم"), Trim(cashierDiscount));
 
-                PhoneCapture(dir, port, token);
+                var tooBig = Http(baseUrl + "/api/table/settle",
+                    "{\"table\":\"table5\",\"method\":\"cash\",\"discount\":999,\"expectTotal\":" + total5 + ",\"cid\":\"selftest-big-discount\"}", managerToken);
+                Check("discount above the limit is refused", tooBig.Contains("أكبر من المسموح"), Trim(tooBig));
 
-                var settleBody = "{\"table\":\"table1\",\"method\":\"cash\",\"discount\":0,\"cid\":\"selftest-settle-1\"}";
-                var settled = Http(baseUrl + "/api/table/settle", settleBody, token);
-                Check("network settles a table", settled.Contains("\"receipt\"") && settled.Contains("\"invoice\""), Trim(settled));
-                Check("settled table is cleared", OrderRepo.ForTable("table1").Count == 0,
-                    "count=" + OrderRepo.ForTable("table1").Count);
+                PhoneCapture(dir, port, managerToken);
+
+                var settleBody = "{\"table\":\"table5\",\"method\":\"cash\",\"discount\":0,\"expectTotal\":" + total5 + ",\"cid\":\"selftest-settle-1\"}";
+                var settled = Http(baseUrl + "/api/table/settle", settleBody, cashierToken);
+                Check("cashier settles the table", settled.Contains("\"receipt\"") && settled.Contains("\"invoice\""), Trim(settled));
+                Check("settled table is cleared", OrderRepo.ForTable("table5").Count == 0, "count=" + OrderRepo.ForTable("table5").Count);
+
+                var invoices = Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", "table5");
+                var settledAgain = Http(baseUrl + "/api/table/settle", settleBody, cashierToken);
+                Check("replayed settle is acknowledged as a duplicate", settledAgain.Contains("\"dup\":true"), Trim(settledAgain));
+                Check("replayed settle made no second invoice", Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", "table5") == invoices,
+                    "before=" + invoices + " after=" + Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", "table5"));
+
+                // a till holding an old total, while another device changes the table
+                var staleTotal = OrderRepo.Total("table6").ToString(money);
+                var staleBody = "{\"table\":\"table6\",\"method\":\"cash\",\"discount\":0,\"expectTotal\":" + staleTotal + ",\"cid\":\"selftest-settle-stale\"}";
+                Http(baseUrl + "/api/order/add", "{\"table\":\"table6\",\"item\":\"" + item.Id + "\",\"qty\":1,\"cid\":\"selftest-other-till\"}", cashierToken);
+                var staleResult = Http(baseUrl + "/api/table/settle", staleBody, managerToken);
+                Check("a settle with an old total is refused", staleResult.Contains("اتغيرت من جهاز آخر"), Trim(staleResult));
+                Check("the refused settle left the table open", OrderRepo.ForTable("table6").Count > 0, "lines=" + OrderRepo.ForTable("table6").Count);
             }
             finally
             {
                 NetServer.Stop();
             }
+        }
+
+        private static string Pair(string baseUrl, string code, string username, string pin)
+        {
+            var body = "{\"code\":\"" + code + "\",\"username\":\"" + username + "\",\"pin\":\"" + pin + "\",\"device\":\"selftest\"}";
+            var json = Http(baseUrl + "/api/pair", body, null);
+            const string marker = "\"device\":\"";
+            var at = json.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) return json;
+            at += marker.Length;
+            var end = json.IndexOf('"', at);
+            return end > at ? json.Substring(at, end - at) : json;
         }
 
         private static string Trim(string text)
@@ -458,7 +515,7 @@ namespace CafeCashier
         {
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Timeout = 20000;
-            if (!string.IsNullOrEmpty(token)) request.Headers["X-Token"] = token;
+            if (!string.IsNullOrEmpty(token)) request.Headers["X-Device"] = token;
             if (json != null)
             {
                 request.Method = "POST";
@@ -486,7 +543,7 @@ namespace CafeCashier
             }
         }
 
-        private static void PhoneCapture(string dir, int port, string token)
+        private static void PhoneCapture(string dir, int port, string deviceToken)
         {
             var candidates = new string[]
             {
@@ -501,7 +558,7 @@ namespace CafeCashier
             }
 
             var profile = Path.Combine(Path.GetTempPath(), "cc-edge-" + DateTime.Now.ToString("HHmmss"));
-            var root = "http://127.0.0.1:" + port + "/?t=" + token;
+            var root = "http://127.0.0.1:" + port + "/?d=" + deviceToken;
             Capture(edge, profile, root, Path.Combine(dir, "30-phone-tables.png"));
             Capture(edge, profile, root + "#table=table1", Path.Combine(dir, "31-phone-table.png"));
         }
