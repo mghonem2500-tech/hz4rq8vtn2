@@ -28,6 +28,7 @@ namespace CafeCashier.Views
             Rate30Box.Text = Money.Format(RentalRepo.Rate30);
             Rate60Box.Text = Money.Format(RentalRepo.Rate60);
             RateOpenBox.Text = Money.Format(RentalRepo.RateOpen);
+            ThemeBox.SelectedIndex = ThemeManager.Saved() == ThemeManager.Dark ? 1 : 0;
         }
 
         public void LoadPrinters()
@@ -71,7 +72,12 @@ namespace CafeCashier.Views
             var printer = PrinterCombo.SelectedItem as string;
             SettingsRepo.Set("printer_name", printer ?? "");
 
-            StatusText.Text = "تم حفظ الإعدادات.";
+            var theme = ThemeBox.SelectedIndex == 1 ? ThemeManager.Dark : ThemeManager.Light;
+            var themeChanged = !string.Equals(theme, ThemeManager.Saved(), StringComparison.OrdinalIgnoreCase);
+            SettingsRepo.Set("theme", theme);
+            if (themeChanged) ThemeManager.Apply(theme);
+
+            StatusText.Text = themeChanged ? "تم حفظ الإعدادات وتغيير المظهر." : "تم حفظ الإعدادات.";
             if (SettingsChanged != null) SettingsChanged();
         }
 
