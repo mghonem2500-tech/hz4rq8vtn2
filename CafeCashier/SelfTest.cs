@@ -418,6 +418,22 @@ namespace CafeCashier
             login.Prepare();
             RenderWindowContent(login, 820, 500, Path.Combine(dir, "31-login-" + suffix + ".png"));
 
+            var numpad = new OnScreenInput(OnScreenInput.PadKind.Number, null);
+            var numpadRoot = numpad.Content as FrameworkElement;
+            if (numpadRoot != null)
+            {
+                numpad.Content = null;
+                RenderElement(numpadRoot, Path.Combine(dir, "33-numpad-" + suffix + ".png"), 340, 340);
+            }
+
+            var keyboard = new OnScreenInput(OnScreenInput.PadKind.Text, null);
+            var keyboardRoot = keyboard.Content as FrameworkElement;
+            if (keyboardRoot != null)
+            {
+                keyboard.Content = null;
+                RenderElement(keyboardRoot, Path.Combine(dir, "34-keyboard-" + suffix + ".png"), 620, 300);
+            }
+
             for (var step = 0; step <= 5; step++)
             {
                 var setup = new SetupWindow();
