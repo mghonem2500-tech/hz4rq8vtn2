@@ -400,6 +400,9 @@ namespace CafeCashier
             var root = (FrameworkElement)shell.Content;
             root.Measure(new Size(1340, 840));
             root.Arrange(new Rect(0, 0, 1340, 840));
+            root.UpdateLayout();
+            shell.RenderShellChrome(permission);
+            root.UpdateLayout();
             RenderElement(root, Path.Combine(dir, name + suffix + ".png"));
         }
 
