@@ -50,8 +50,25 @@ namespace CafeCashier
                     return;
                 }
 
-                Db.Configure(Db.DefaultPath());
+                if (mode == "upgrade-marker-write" || mode == "seed-legacy")
+                {
+                    Shutdown(UpgradeMarker.Write(e.Args.Length > 1 ? e.Args[1] : "marker", mode == "seed-legacy", e.Args.Length > 2 ? e.Args[2] : null));
+                    return;
+                }
+
+                if (mode == "upgrade-marker-read")
+                {
+                    Shutdown(UpgradeMarker.Read(e.Args.Length > 1 ? e.Args[1] : null));
+                    return;
+                }
+
+                // data first: a stable folder, a one-time copy of older data, a copy before the schema moves
+                var path = Db.ResolvePath();
+                Db.Configure(path);
+                Db.MigrateLegacyIfNeeded(path);
+                Backup.BackupBeforeUpgrade();
                 Db.Initialize();
+                Backup.MarkVersion();
                 ThemeManager.ApplySaved();
                 Backup.RunIfDue();
 
