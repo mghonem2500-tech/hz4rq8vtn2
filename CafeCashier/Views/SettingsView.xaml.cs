@@ -29,10 +29,6 @@ namespace CafeCashier.Views
             Rate60Box.Text = Money.Format(RentalRepo.Rate60);
             RateOpenBox.Text = Money.Format(RentalRepo.RateOpen);
             ThemeBox.SelectedIndex = ThemeManager.Saved() == ThemeManager.Dark ? 1 : 0;
-        }
-
-        public void LoadValues()
-        {
             NegativeStockCheck.IsChecked = StockRules.AllowSellingBeyondStock;
         }
 
