@@ -42,15 +42,25 @@ jobs:
       - name: Apply source fixes
         shell: pwsh
         run: |
+          function Patch-File([string]$path, [string]$find, [string]$replace) {
+            if (!(Test-Path $path)) { return }
+            $text = Get-Content $path -Raw
+            if ($text.Contains($find)) {
+              Set-Content -Path $path -Value ($text.Replace($find, $replace)) -NoNewline -Encoding UTF8
+              Write-Host "Patched $path"
+            }
+          }
+
           $alias = "using MenuItem = CafeCashier.Data.MenuItem;`r`n"
           foreach ($f in @("CafeCashier/Views/ItemsView.xaml.cs", "CafeCashier/Views/TableDetailView.xaml.cs")) {
             $text = Get-Content $f -Raw
-            if ($text -notmatch [regex]::Escape("using MenuItem = CafeCashier.Data.MenuItem;")) {
-              $text = $alias + $text
-              Set-Content -Path $f -Value $text -NoNewline -Encoding UTF8
-              Write-Host "Patched $f"
+            if (!$text.Contains("using MenuItem = CafeCashier.Data.MenuItem;")) {
+              Set-Content -Path $f -Value ($alias + $text) -NoNewline -Encoding UTF8
+              Write-Host "Aliased MenuItem in $f"
             }
           }
+
+          Patch-File "CafeCashier/Services/ReceiptRenderer.cs" "AddColumns(totalGrid, 1, 1);" "AddColumns(totalGrid, 1, 1, 0.0001, 0.0001);"
 
       - name: Fetch bundled Arabic font
         shell: pwsh
@@ -66,7 +76,7 @@ jobs:
           }
 
       - name: Publish source tree (one time)
-        if: ${{ inputs.publish_tree == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_tree == true }}
         shell: pwsh
         run: |
           git config user.name "cafecashier-bot"
