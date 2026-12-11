@@ -131,13 +131,21 @@
 
 <div id="gate">
   <div class="box">
-    <h2>الكاشير على الهاتف</h2>
-    <p>أدخل رمز الدخول المعروض على شاشة الكمبيوتر الرئيسي في الإعدادات، قسم الشبكة.</p>
+    <h2>ربط الجهاز بالكاشير</h2>
+    <p>خذ رمز الربط من شاشة الكمبيوتر الرئيسي (الإعدادات، قسم الشبكة)، ثم ادخل باسم المستخدم والرقم السري الخاصين بك.</p>
     <div class="field">
-      <label>رمز الدخول</label>
-      <input id="tokenInput" inputmode="numeric" autocomplete="off" placeholder="000000">
+      <label>رمز الربط</label>
+      <input id="codeInput" inputmode="numeric" autocomplete="off" placeholder="000000">
     </div>
-    <button class="btn brass" style="width:100%" onclick="saveToken()">دخول</button>
+    <div class="field">
+      <label>اسم المستخدم</label>
+      <input id="userInput" autocomplete="username" autocapitalize="off" placeholder="اسم المستخدم">
+    </div>
+    <div class="field">
+      <label>الرقم السري</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+    </div>
+    <button class="btn brass" style="width:100%" onclick="pairDevice()">ربط الجهاز</button>
     <div id="gateErr" style="color:#f0b3ad;font-size:13px;margin-top:10px;display:none"></div>
   </div>
 </div>
@@ -213,7 +221,9 @@
 
 <script>
 var S = {
-  token: localStorage.getItem('cc_token') || '',
+  code: localStorage.getItem('cc_code') || '',
+  device: localStorage.getItem('cc_device') || '',
+  me: null,
   data: null,
   table: null,
   detail: null,
@@ -237,7 +247,7 @@ function setOnline(on){
 }
 
 function api(path, body, isMutation){
-  var opts = { method: body ? 'POST' : 'GET', headers: { 'X-Token': S.token } };
+  var opts = { method: body ? 'POST' : 'GET', headers: { 'X-Device': S.device } };
   if (body) {
     body.cid = body.cid || cid();
     opts.headers['Content-Type'] = 'application/json';
@@ -250,7 +260,7 @@ function api(path, body, isMutation){
       return j;
     });
   }).catch(function(err){
-    if (err && err.status === 401) { showGate(); throw err; }
+    if (err && (err.status === 401)) { showGate(); throw err; }
     setOnline(false);
     if (isMutation && body) enqueue(path, body);
     throw err;
@@ -274,13 +284,29 @@ function flush(){
   }).catch(function(){});
 }
 
-function saveToken(){
-  var t = $('tokenInput').value.trim();
-  if (!t) return;
-  S.token = t;
-  localStorage.setItem('cc_token', t);
-  api('/api/ping').then(function(){ $('gate').style.display = 'none'; refresh(true); })
-    .catch(function(){ $('gateErr').style.display = 'block'; $('gateErr').textContent = 'تعذر الاتصال بالكمبيوتر الرئيسي على هذه الشبكة.'; });
+function pairDevice(){
+  var code = $('codeInput').value.trim();
+  var username = $('userInput').value.trim();
+  var pin = $('pinInput').value;
+  var err = $('gateErr');
+  err.style.display = 'none';
+  if (!code || !username) { err.style.display='block'; err.textContent='أدخل رمز الربط واسم المستخدم.'; return; }
+  fetch('/api/pair', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: code, username: username, pin: pin, device: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'هاتف' })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (!j.ok) { err.style.display='block'; err.textContent = j.error || 'تعذر الربط.'; return; }
+    S.device = j.device;
+    S.me = j.user;
+    localStorage.setItem('cc_device', S.device);
+    localStorage.setItem('cc_code', code);
+    $('gate').style.display = 'none';
+    refresh(true);
+  }).catch(function(){
+    err.style.display='block';
+    err.textContent='تعذر الوصول للكمبيوتر الرئيسي. تأكد أنك على نفس شبكة المحل وأن الخادم يعمل.';
+  });
 }
 
 function showGate(){ $('gate').style.display = 'flex'; }
@@ -478,7 +504,7 @@ function doSettle(){
   var discount = Number($('discountInput').value || 0);
   var due = Number(S.detail.total) - discount;
   $('settleDue').textContent = money(due);
-  api('/api/table/settle', { table: S.table, method: S.method, discount: discount }, true).then(function(j){
+  api('/api/table/settle', { table: S.table, method: S.method, discount: discount, expectTotal: Number(S.detail.total) }, true).then(function(j){
     S.data = j.data;
     closeSettle();
     showReceipt(j.receipt);
@@ -486,8 +512,10 @@ function doSettle(){
     $('sheet').className = '';
     render();
   }).catch(function(e){
-    if (!S.online) { closeSettle(); toastOffline(); }
-    else alert(e.message || 'تعذر إتمام الدفع');
+    if (!S.online) { closeSettle(); toastOffline(); return; }
+    closeSettle();
+    alert(e.message || 'تعذر إتمام الدفع');
+    refresh(false);
   });
 }
 
@@ -514,8 +542,10 @@ function toastOffline(){
 }
 
 function tokenFromUrl(){
-  var m = /[?&]t=([0-9A-Za-z]+)/.exec(location.search || '');
-  if (m) { S.token = m[1]; localStorage.setItem('cc_token', S.token); }
+  var c = /[?&]t=([0-9A-Za-z]+)/.exec(location.search || '');
+  if (c) { S.code = c[1]; localStorage.setItem('cc_code', S.code); }
+  var d = /[?&]d=([0-9a-f]{32})/.exec(location.search || '');
+  if (d) { S.device = d[1]; localStorage.setItem('cc_device', S.device); }
 }
 
 function tableFromHash(){
@@ -525,7 +555,8 @@ function tableFromHash(){
 
 (function start(){
   tokenFromUrl();
-  if (!S.token) { showGate(); return; }
+  if (S.code) $('codeInput').value = S.code;
+  if (!S.device) { showGate(); return; }
   $('gate').style.display = 'none';
   refresh(true).then(function(){
     var deep = tableFromHash();
