@@ -380,7 +380,7 @@ namespace CafeCashier
 
             var supplierId = SupplierRepo.Add("شركة النور للتوريدات", "0100 111 2233", "");
             var supplier2 = SupplierRepo.Add("مخبز الحرمين", "0122 555 8899", "");
-            PurchaseRepo.Add(supplierId, "INV-1042", 900m, "", new List<PurchaseLine>
+            PurchaseRepo.Add(supplierId, "INV-1042", 300m, "", new List<PurchaseLine>
             {
                 new PurchaseLine { MaterialId = colaStock, MaterialName = "بيبسي علب", Qty = 48m, UnitCost = 9m },
                 new PurchaseLine { MaterialId = iceStock, MaterialName = "ثلج", Qty = 6m, UnitCost = 15m }
