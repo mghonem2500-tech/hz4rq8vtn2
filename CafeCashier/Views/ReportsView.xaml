@@ -1,0 +1,78 @@
+<UserControl x:Class="CafeCashier.Views.ReportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
+            <TextBlock Text="التقارير" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <TextBlock Text="من" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="18,0,6,0" />
+            <TextBox x:Name="FromBox" Width="120" VerticalContentAlignment="Center" Height="34" />
+            <TextBlock Text="إلى" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,6,0" />
+            <TextBox x:Name="ToBox" Width="120" VerticalContentAlignment="Center" Height="34" />
+            <Button Content="عرض" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Padding="22,7" Click="Show_Click" />
+            <TextBlock x:Name="RangeHint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,10">
+                    <StackPanel>
+                        <TextBlock Text="ملخص الفترة" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                        <StackPanel x:Name="SummaryPanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="المبيعات حسب القسم" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                        <StackPanel x:Name="CategoryPanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,10">
+                    <StackPanel>
+                        <TextBlock Text="أكثر الأصناف مبيعاً" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                        <StackPanel x:Name="ItemPanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="المبيعات حسب الترابيزة" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                        <StackPanel x:Name="TablePanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="المبيعات حسب الوردية" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                        <StackPanel x:Name="ShiftPanel" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}" Margin="0">
+                    <StackPanel>
+                        <TextBlock Text="المصروفات حسب النوع" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                        <StackPanel x:Name="ExpensePanel" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
