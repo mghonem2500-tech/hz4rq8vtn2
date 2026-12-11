@@ -441,7 +441,7 @@ namespace CafeCashier
                 Child = content,
                 FlowDirection = FlowDirection.RightToLeft
             };
-            RenderElement(host, path);
+            RenderElement(host, path, width, height);
         }
 
         private static void NetworkTest(string dir)
