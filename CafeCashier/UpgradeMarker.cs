@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using CafeCashier.Data;
+using CafeCashier.Services;
 
 namespace CafeCashier
 {
