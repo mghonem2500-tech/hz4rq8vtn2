@@ -210,6 +210,8 @@ namespace CafeCashier
 
                 var receipt = BuildDemoReceipt();
                 SavePng(ReceiptRenderer.Render(receipt), Path.Combine(dir, "07-receipt.png"));
+                SavePng(ReceiptRenderer.RenderProbe(), Path.Combine(dir, "08-probe.png"));
+                SavePng(ReceiptRenderer.Render(BuildStressReceipt()), Path.Combine(dir, "09-test-receipt.png"));
 
                 Line("rendered to " + dir);
                 File.WriteAllText(Path.Combine(dir, "render.log"), Log.ToString(), Encoding.UTF8);
@@ -272,6 +274,30 @@ namespace CafeCashier
             model.Lines.Add(new ReceiptLine { Name = "شاي", Quantity = 2, Price = 10m, Total = 20m, Notes = "سكر زيادة" });
             model.Lines.Add(new ReceiptLine { Name = "عصير مانجو", Quantity = 2, Price = 35m, Total = 70m });
             model.Lines.Add(new ReceiptLine { Name = "إيجار بلايستيشن 1 (ساعة)", Quantity = 1, Price = 30m, Total = 30m });
+            return model;
+        }
+
+        /// <summary>A receipt that stresses the layout: long item names, a three-digit total and a discount.</summary>
+        private static ReceiptModel BuildStressReceipt()
+        {
+            var model = new ReceiptModel
+            {
+                BusinessName = SettingsRepo.CafeName,
+                InvoiceNo = "INV-20261211-0042",
+                ClosedAt = new DateTime(2026, 12, 11, 21, 45, 0),
+                Cashier = "محمد",
+                TableName = "ترابيزة 12",
+                CustomerName = "أحمد سيد عبد الرحمن",
+                PaymentMethod = "cash",
+                FooterMessage = SettingsRepo.Footer,
+                Subtotal = 280m,
+                Discount = 25m,
+                Total = 255m
+            };
+            model.Lines.Add(new ReceiptLine { Name = "إيجار بلايستيشن 1 (ساعة ونصف إضافية)", Quantity = 1, Price = 45m, Total = 45m });
+            model.Lines.Add(new ReceiptLine { Name = "شيشة تفاحتين مميزة", Quantity = 2, Price = 45m, Total = 90m, Notes = "فحم زيادة" });
+            model.Lines.Add(new ReceiptLine { Name = "عصير مانجو طازج", Quantity = 3, Price = 35m, Total = 105m });
+            model.Lines.Add(new ReceiptLine { Name = "شاي", Quantity = 4, Price = 10m, Total = 40m });
             return model;
         }
 
