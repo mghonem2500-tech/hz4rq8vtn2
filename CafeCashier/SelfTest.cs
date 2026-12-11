@@ -170,6 +170,54 @@ namespace CafeCashier
                 Check("report invoice count", ReportRepo.InvoiceCount(today, today) == 2,
                     ReportRepo.InvoiceCount(today, today).ToString());
 
+                // --- inventory, recipes, purchases (stage two, batch B) ---
+                var shift2 = ShiftRepo.Open("تست", 0m);
+                var colaStock = MaterialRepo.Add("بيبسي علب", "علبة", 24m, 6m, 9m);
+                var iceStock = MaterialRepo.Add("ثلج", "كيس", 3m, 1m, 15m);
+                RecipeRepo.Set(cola.Id, colaStock, 1m);
+                RecipeRepo.Set(cola.Id, iceStock, 0.1m);
+                Check("recipe saved", RecipeRepo.ForItem(cola.Id).Count == 2,
+                    RecipeRepo.ForItem(cola.Id).Count.ToString());
+
+                OrderRepo.Add("table8", cola.Id, cola.Name, cola.Price, 3m, "", shift2.ShiftId);
+                var colaBefore = MaterialRepo.Get(colaStock).Stock;
+                var iceBefore = MaterialRepo.Get(iceStock).Stock;
+                SaleRepo.Settle("table8", "cash", 0m, shift2, "تست");
+                CheckMoney("recipe deducts material", MaterialRepo.Get(colaStock).Stock, colaBefore - 3m);
+                CheckMoney("recipe deducts fractional", MaterialRepo.Get(iceStock).Stock, iceBefore - 0.3m);
+
+                MaterialRepo.SetStock(iceStock, 0.5m);
+                Check("low stock flagged", MaterialRepo.Low().Exists(m => m.Id == iceStock));
+
+                OrderRepo.Add("table10", cola.Id, cola.Name, cola.Price, 500m, "", shift2.ShiftId);
+                var blocked = false;
+                try { SaleRepo.Settle("table10", "cash", 0m, shift2, "تست"); }
+                catch (InvalidOperationException) { blocked = true; }
+                Check("selling beyond stock is blocked", blocked);
+
+                StockRules.AllowSellingBeyondStock = true;
+                Check("setting allows selling beyond stock", StockRules.AllowSellingBeyondStock);
+                var oversold = SaleRepo.Settle("table10", "cash", 0m, shift2, "تست");
+                Check("oversell completes when allowed", oversold != null && oversold.Total > 0);
+                StockRules.AllowSellingBeyondStock = false;
+
+                var supplierId = SupplierRepo.Add("مورد تجريبي", "0100 000 0000", "");
+                var sugarId = MaterialRepo.Add("سكر", "كجم", 2m, 0.5m, 26m);
+                var sugarBefore = MaterialRepo.Get(sugarId).Stock;
+                PurchaseRepo.Add(supplierId, "INV-1", 100m, "", new List<PurchaseLine>
+                {
+                    new PurchaseLine { MaterialId = sugarId, MaterialName = "سكر", Qty = 10m, UnitCost = 25m },
+                    new PurchaseLine { MaterialId = iceStock, MaterialName = "ثلج", Qty = 4m, UnitCost = 15m }
+                });
+                CheckMoney("purchase adds stock", MaterialRepo.Get(sugarId).Stock, sugarBefore + 10m);
+                CheckMoney("purchase sets material cost", MaterialRepo.Get(sugarId).Cost, 25m);
+                CheckMoney("supplier invoice total", PurchaseRepo.TotalFor(supplierId), 310m);
+                CheckMoney("supplier paid", PurchaseRepo.PaidFor(supplierId), 100m);
+                CheckMoney("supplier balance", PurchaseRepo.TotalFor(supplierId) - PurchaseRepo.PaidFor(supplierId), 210m);
+                Check("purchase listed for supplier", PurchaseRepo.ForSupplier(supplierId, 10).Count == 1);
+                Check("purchase lines stored", PurchaseRepo.Lines(PurchaseRepo.ForSupplier(supplierId, 1)[0].Id).Count == 2);
+                ShiftRepo.Close(shift2.ShiftId, 0m);
+
                 // --- backup ---
                 var backupPath = Backup.BackupNow();
                 Check("backup file", File.Exists(backupPath), backupPath);
@@ -247,6 +295,14 @@ namespace CafeCashier
                     var treasuryView = new TreasuryView();
                     treasuryView.Refresh();
                     RenderElement(treasuryView, Path.Combine(dir, "12-treasury" + suffix + ".png"));
+
+                    var inventoryView = new InventoryView();
+                    inventoryView.Refresh();
+                    RenderElement(inventoryView, Path.Combine(dir, "13-inventory" + suffix + ".png"));
+
+                    var purchasesView = new PurchasesView();
+                    purchasesView.Refresh();
+                    RenderElement(purchasesView, Path.Combine(dir, "14-purchases" + suffix + ".png"));
                 }
 
                 ThemeManager.Apply(ThemeManager.Light);
@@ -309,6 +365,30 @@ namespace CafeCashier
 
             ShiftRepo.AddMove(shift.ShiftId, "in", 200m, "إيداع من المدير");
             ShiftRepo.AddMove(shift.ShiftId, "out", 75m, "شراء ثلج");
+
+            var colaStock = MaterialRepo.Add("بيبسي علب", "علبة", 36m, 12m, 9m);
+            var iceStock = MaterialRepo.Add("ثلج", "كيس", 4m, 2m, 15m);
+            var sugarStock = MaterialRepo.Add("سكر", "كجم", 7m, 2m, 26m);
+            var teaStock = MaterialRepo.Add("شاي فتلة", "كجم", 1.5m, 0.4m, 180m);
+            var coalStock = MaterialRepo.Add("فحم", "شيكارة", 2m, 1m, 120m);
+            var colaItem = items.First(i => i.Name == "بيبسي");
+            RecipeRepo.Set(colaItem.Id, colaStock, 1m);
+            RecipeRepo.Set(colaItem.Id, iceStock, 0.1m);
+            RecipeRepo.Set(items[0].Id, teaStock, 0.005m);
+            RecipeRepo.Set(items[0].Id, sugarStock, 0.01m);
+            RecipeRepo.Set(items[9].Id, coalStock, 0.05m);
+
+            var supplierId = SupplierRepo.Add("شركة النور للتوريدات", "0100 111 2233", "");
+            var supplier2 = SupplierRepo.Add("مخبز الحرمين", "0122 555 8899", "");
+            PurchaseRepo.Add(supplierId, "INV-1042", 900m, "", new List<PurchaseLine>
+            {
+                new PurchaseLine { MaterialId = colaStock, MaterialName = "بيبسي علب", Qty = 48m, UnitCost = 9m },
+                new PurchaseLine { MaterialId = iceStock, MaterialName = "ثلج", Qty = 6m, UnitCost = 15m }
+            });
+            PurchaseRepo.Add(supplier2, "INV-2210", 250m, "", new List<PurchaseLine>
+            {
+                new PurchaseLine { MaterialId = sugarStock, MaterialName = "سكر", Qty = 10m, UnitCost = 26m }
+            });
 
             ExpenseRepo.Add("كهرباء ومياه", "فاتورة كهرباء شهر ديسمبر", 1250m, shift.ShiftId);
             ExpenseRepo.Add("مستلزمات", "أكواب وشيش", 320m, shift.ShiftId);
