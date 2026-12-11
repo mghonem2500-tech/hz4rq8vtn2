@@ -557,12 +557,19 @@ namespace CafeCashier.Data
                 var invoiceNo = NextInvoiceNo(conn, businessDate, DateTime.Now.ToString("HH:mm:ss"));
                 receipt.InvoiceNo = invoiceNo;
 
-                var grossRows = new List<Tuple<string, decimal, decimal, string, string>>(); // name, qty, gross, kind, notes
+                var categories = new Dictionary<string, string>();
+                foreach (var item in ItemRepo.All(false)) categories[item.Id] = item.Category ?? "";
+
+                var grossRows = new List<Tuple<string, decimal, decimal, string, string, string>>(); // name, qty, gross, kind, notes, category
                 foreach (var line in lines)
-                    grossRows.Add(Tuple.Create(line.ItemName, line.Quantity, line.LineTotal, "item", line.Notes));
+                {
+                    string category;
+                    if (line.ItemId == null || !categories.TryGetValue(line.ItemId, out category)) category = "";
+                    grossRows.Add(Tuple.Create(line.ItemName, line.Quantity, line.LineTotal, "item", line.Notes, category));
+                }
                 if (rental != null)
                     grossRows.Add(Tuple.Create("إيجار " + table.Name + " (" + RentalMath.TypeLabel(rental.RentalType) + ")",
-                        1m, quote.Amount, "rental", ""));
+                        1m, quote.Amount, "rental", "", "إيجار"));
 
                 var grossSum = grossRows.Sum(r => r.Item3);
                 var remainingDiscount = discount;
@@ -577,11 +584,11 @@ namespace CafeCashier.Data
                     remainingDiscount -= rowDiscount;
 
                     using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
-                                                     line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id)
-                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15)",
+                                                     line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id, category)
+                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16)",
                         "sale_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, groupId, tableId, table.Name,
                         row.Item1, row.Item2 <= 0 ? 0m : row.Item3 / row.Item2, row.Item2, row.Item3, row.Item4,
-                        paymentMethod, table.CustomerName ?? "", rowDiscount, businessDate, DateTime.Now, shiftId))
+                        paymentMethod, table.CustomerName ?? "", rowDiscount, businessDate, DateTime.Now, shiftId, row.Item6))
                         cmd.ExecuteNonQuery();
 
                     receipt.Lines.Add(new ReceiptLine
