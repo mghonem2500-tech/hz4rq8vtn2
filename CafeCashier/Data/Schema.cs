@@ -82,6 +82,23 @@ CREATE TABLE IF NOT EXISTS drawer_moves (
     created_at TEXT NOT NULL,
     business_date TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY,
+    category TEXT,
+    description TEXT,
+    amount REAL NOT NULL DEFAULT 0,
+    business_date TEXT NOT NULL,
+    shift_id TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS treasury_moves (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    reason TEXT,
+    business_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sales (
     id TEXT PRIMARY KEY,
     invoice_no TEXT,
@@ -98,7 +115,8 @@ CREATE TABLE IF NOT EXISTS sales (
     discount REAL NOT NULL DEFAULT 0,
     business_date TEXT NOT NULL,
     closed_at TEXT NOT NULL,
-    shift_id TEXT
+    shift_id TEXT,
+    category TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS invoice_seq (
     business_date TEXT PRIMARY KEY,
@@ -113,6 +131,8 @@ CREATE INDEX IF NOT EXISTS ix_rentals_table ON rentals(table_id, status);
 CREATE INDEX IF NOT EXISTS ix_sales_business_date ON sales(business_date);
 CREATE INDEX IF NOT EXISTS ix_sales_shift ON sales(shift_id);
 CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
+CREATE INDEX IF NOT EXISTS ix_expenses_date ON expenses(business_date);
+CREATE INDEX IF NOT EXISTS ix_treasury_date ON treasury_moves(business_date);
 ";
 
         public static void Ensure(SQLiteConnection conn)
@@ -123,6 +143,8 @@ CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
                 cmd.ExecuteNonQuery();
             }
 
+            EnsureColumn(conn, "sales", "category", "TEXT DEFAULT ''");
+
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM items") == 0) SeedItems(conn);
             SeedSettings(conn);
@@ -131,6 +153,34 @@ CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
             {
                 cmd.CommandText = "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', @v)";
                 cmd.Parameters.AddWithValue("@v", Version.ToString());
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private static void EnsureColumn(SQLiteConnection conn, string table, string column, string definition)
+        {
+            var exists = false;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info(" + table + ")";
+                using (var reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        var name = Convert.ToString(reader["name"]);
+                        if (string.Equals(name, column, StringComparison.OrdinalIgnoreCase))
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (exists) return;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition;
                 cmd.ExecuteNonQuery();
             }
         }
@@ -243,6 +293,7 @@ CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
                 {"auto_backup_enabled", "1"},
                 {"business_day_start_hour", "7"},
                 {"last_backup_date", ""},
+                {"theme", "light"},
                 {"last_update_check", ""}
             };
 
