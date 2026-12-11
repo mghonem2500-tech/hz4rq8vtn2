@@ -17,6 +17,7 @@ namespace CafeCashier.Services
     public static class ReceiptRenderer
     {
         public const double DotWidth80mm = 576;
+        private const double SideMargin = 26;
 
         private static FontFamily AppFont
         {
@@ -29,7 +30,16 @@ namespace CafeCashier.Services
 
         public static BitmapSource Render(ReceiptModel model, double dotWidth = DotWidth80mm)
         {
-            var visual = Build(model, dotWidth);
+            return RenderElement(Build(model, dotWidth), dotWidth);
+        }
+
+        public static BitmapSource RenderProbe(double dotWidth = DotWidth80mm)
+        {
+            return RenderElement(BuildProbe(dotWidth), dotWidth);
+        }
+
+        private static BitmapSource RenderElement(FrameworkElement visual, double dotWidth)
+        {
             visual.Measure(new Size(dotWidth, double.PositiveInfinity));
             var height = Math.Ceiling(visual.DesiredSize.Height);
             if (height < 1) height = 1;
@@ -46,84 +56,108 @@ namespace CafeCashier.Services
             return bitmap;
         }
 
+        // ---------------------------------------------------------------- receipt
+
         public static FrameworkElement Build(ReceiptModel model, double dotWidth)
         {
+            var contentWidth = dotWidth - (SideMargin * 2);
             var root = new StackPanel
             {
                 Width = dotWidth,
                 Background = Brushes.White,
                 FlowDirection = FlowDirection.RightToLeft,
-                Margin = new Thickness(26, 20, 26, 26)
+                Margin = new Thickness(SideMargin, 20, SideMargin, 26)
             };
 
             root.Children.Add(Text(model.BusinessName, 40, FontWeights.Bold, TextAlignment.Center, 0));
             root.Children.Add(Text("فاتورة بيع", 24, FontWeights.Normal, TextAlignment.Center, 2));
-            root.Children.Add(Separator(dotWidth - 52, false, 10));
+            root.Children.Add(Rule(contentWidth, false, 10));
 
-            var info = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-            info.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            info.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            // header: one label per line, so nothing can collide
+            root.Children.Add(InfoLine("رقم الفاتورة: " + Safe(model.InvoiceNo)));
+            root.Children.Add(InfoLine("التاريخ: " + model.ClosedAt.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)
+                + "   الوقت: " + model.ClosedAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)));
+            root.Children.Add(InfoLine("الكاشير: " + Safe(model.Cashier)));
+            root.Children.Add(InfoLine("الترابيزة: " + Safe(model.TableName)));
+            if (!string.IsNullOrWhiteSpace(model.CustomerName))
+                root.Children.Add(InfoLine("العميل: " + model.CustomerName));
 
-            AddInfo(info, 0, "رقم الفاتورة", model.InvoiceNo, 0);
-            AddInfo(info, 1, "التاريخ", model.ClosedAt.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture), 0);
-            AddInfo(info, 0, "الوقت", model.ClosedAt.ToString("hh:mm tt", CultureInfo.InvariantCulture), 1);
-            AddInfo(info, 1, "الكاشير", string.IsNullOrWhiteSpace(model.Cashier) ? "-" : model.Cashier, 1);
-            AddInfo(info, 0, "الترابيزة", model.TableName, 2);
-            AddInfo(info, 1, "العميل", string.IsNullOrWhiteSpace(model.CustomerName) ? "-" : model.CustomerName, 2);
-            root.Children.Add(info);
+            root.Children.Add(Rule(contentWidth, true, 10));
 
-            root.Children.Add(Separator(dotWidth - 52, true, 10));
-
-            var header = new Grid { Margin = new Thickness(0, 2, 0, 4) };
-            AddColumns(header, 3.2, 1.0, 1.4, 1.6);
-            header.Children.Add(Cell("الصنف", 0, 0, 22, FontWeights.Bold, TextAlignment.Right));
-            header.Children.Add(Cell("الكمية", 1, 0, 22, FontWeights.Bold, TextAlignment.Center));
-            header.Children.Add(Cell("السعر", 2, 0, 22, FontWeights.Bold, TextAlignment.Center));
-            header.Children.Add(Cell("الإجمالي", 3, 0, 22, FontWeights.Bold, TextAlignment.Left));
+            // items
+            var header = new Grid { Margin = new Thickness(0, 2, 0, 4), Width = contentWidth };
+            AddColumns(header, 3.0, 1.0, 1.4, 1.6);
+            header.Children.Add(Cell("الصنف", 0, 22, FontWeights.Bold, TextAlignment.Right));
+            header.Children.Add(Cell("الكمية", 1, 22, FontWeights.Bold, TextAlignment.Center));
+            header.Children.Add(Cell("السعر", 2, 22, FontWeights.Bold, TextAlignment.Center));
+            header.Children.Add(Cell("الإجمالي", 3, 22, FontWeights.Bold, TextAlignment.Left));
             root.Children.Add(header);
 
             foreach (var line in model.Lines)
             {
-                var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-                AddColumns(row, 3.2, 1.0, 1.4, 1.6);
-                row.Children.Add(Cell(line.Name, 0, 0, 24, FontWeights.Normal, TextAlignment.Right));
-                row.Children.Add(Cell(Money.Qty(line.Quantity), 1, 0, 24, FontWeights.Normal, TextAlignment.Center));
-                row.Children.Add(Cell(Money.Format(line.Price), 2, 0, 24, FontWeights.Normal, TextAlignment.Center));
-                row.Children.Add(Cell(Money.Format(line.Total), 3, 0, 24, FontWeights.Normal, TextAlignment.Left));
+                var name = line.Name ?? "";
+                var nameSize = name.Length > 22 ? 19 : (name.Length > 16 ? 21 : 24);
+
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3), Width = contentWidth };
+                AddColumns(row, 3.0, 1.0, 1.4, 1.6);
+
+                var nameCell = Cell(name, 0, nameSize, FontWeights.Normal, TextAlignment.Right);
+                ((TextBlock)nameCell).TextWrapping = TextWrapping.Wrap;
+                row.Children.Add(nameCell);
+                row.Children.Add(Cell(Money.Qty(line.Quantity), 1, 24, FontWeights.Normal, TextAlignment.Center));
+                row.Children.Add(Cell(Money.Format(line.Price), 2, 24, FontWeights.Normal, TextAlignment.Center));
+                row.Children.Add(Cell(Money.Format(line.Total), 3, 24, FontWeights.Normal, TextAlignment.Left));
                 root.Children.Add(row);
 
                 if (!string.IsNullOrWhiteSpace(line.Notes))
                 {
                     var notes = Text("• " + line.Notes, 20, FontWeights.Normal, TextAlignment.Right, 0);
                     notes.Margin = new Thickness(0, 0, 6, 4);
-                    notes.Foreground = Brushes.Black;
                     root.Children.Add(notes);
                 }
             }
 
-            root.Children.Add(Separator(dotWidth - 52, true, 10));
+            root.Children.Add(Rule(contentWidth, true, 10));
 
-            root.Children.Add(TotalRow("المجموع", Money.Format(model.Subtotal), false));
+            root.Children.Add(MoneyRow("المجموع", Money.Format(model.Subtotal), contentWidth, 24, FontWeights.Normal));
             if (model.Discount > 0)
-                root.Children.Add(TotalRow("الخصم", "-" + Money.Format(model.Discount), false));
+                root.Children.Add(MoneyRow("خصم", Money.Format(model.Discount), contentWidth, 24, FontWeights.Normal));
 
-            var totalBand = new Border
+            // total band: label above, amount below, so they can never overlap
+            var band = new Border
             {
                 Background = Brushes.Black,
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(12, 8, 12, 8),
-                Margin = new Thickness(0, 6, 0, 6)
+                Margin = new Thickness(0, 8, 0, 8),
+                Width = contentWidth
             };
-            var totalGrid = new Grid();
-            totalGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            totalGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            totalGrid.Children.Add(Cell("الإجمالي", 0, 0, 30, FontWeights.Bold, TextAlignment.Right, Brushes.White));
-            totalGrid.Children.Add(Cell(Money.Format(model.Total) + " " + Money.Currency, 1, 0, 30, FontWeights.Bold, TextAlignment.Right, Brushes.White));
-            totalBand.Child = totalGrid;
-            root.Children.Add(totalBand);
+            var bandStack = new StackPanel();
+            bandStack.Children.Add(new TextBlock
+            {
+                Text = "الإجمالي",
+                FontFamily = AppFont,
+                FontSize = 24,
+                Foreground = Brushes.White,
+                TextAlignment = TextAlignment.Center,
+                FlowDirection = FlowDirection.RightToLeft
+            });
+            bandStack.Children.Add(new TextBlock
+            {
+                Text = Money.Format(model.Total) + " " + Money.Currency,
+                FontFamily = AppFont,
+                FontSize = 34,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White,
+                TextAlignment = TextAlignment.Center,
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+            band.Child = bandStack;
+            root.Children.Add(band);
 
-            root.Children.Add(TotalRow("طريقة الدفع", PaymentLabel(model.PaymentMethod), false));
-            root.Children.Add(Separator(dotWidth - 52, false, 8));
+            root.Children.Add(MoneyRow("طريقة الدفع", PaymentLabel(model.PaymentMethod), contentWidth, 24, FontWeights.Normal));
+            root.Children.Add(Rule(contentWidth, false, 8));
 
             root.Children.Add(Text(string.IsNullOrWhiteSpace(model.FooterMessage) ? "شكراً لزيارتكم" : model.FooterMessage,
                 22, FontWeights.Normal, TextAlignment.Center, 4));
@@ -137,15 +171,105 @@ namespace CafeCashier.Services
             return string.Equals(method, "transfer", StringComparison.OrdinalIgnoreCase) ? "تحويل" : "كاش";
         }
 
-        private static void AddColumns(Grid grid, double a, double b, double c, double d)
+        // ---------------------------------------------------------------- probe
+
+        /// <summary>Renders the three candidate money-row layouts side by side for a visual check.</summary>
+        public static FrameworkElement BuildProbe(double dotWidth)
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(a, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(b, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(c, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(d, GridUnitType.Star) });
+            var contentWidth = dotWidth - (SideMargin * 2);
+            var root = new StackPanel
+            {
+                Width = dotWidth,
+                Background = Brushes.White,
+                FlowDirection = FlowDirection.RightToLeft,
+                Margin = new Thickness(SideMargin, 20, SideMargin, 20)
+            };
+
+            root.Children.Add(Text("probe A: star+auto, both TextAlignment.Right", 18, FontWeights.Normal, TextAlignment.Center, 6));
+            root.Children.Add(ProbeRow("المجموع", "1234.00", contentWidth, 0));
+            root.Children.Add(Text("probe B: star+auto, label Right, value Left", 18, FontWeights.Normal, TextAlignment.Center, 10));
+            root.Children.Add(ProbeRow("المجموع", "1234.00", contentWidth, 1));
+            root.Children.Add(Text("probe C: LTR row, value left / label right", 18, FontWeights.Normal, TextAlignment.Center, 10));
+            root.Children.Add(ProbeRow("المجموع", "1234.00", contentWidth, 2));
+            root.Children.Add(Text("probe D: DockPanel, label docked right", 18, FontWeights.Normal, TextAlignment.Center, 10));
+            root.Children.Add(ProbeRow("المجموع", "1234.00", contentWidth, 3));
+            return root;
         }
 
-        private static TextBlock Text(string value, double size, FontWeight weight, TextAlignment align, double topMargin)
+        private static FrameworkElement ProbeRow(string label, string value, double width, int variant)
+        {
+            var host = new Border
+            {
+                Width = width,
+                BorderBrush = Brushes.LightGray,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 3, 0, 3)
+            };
+            host.Child = MoneyRowCore(label, value, 26, FontWeights.Normal, variant);
+            return host;
+        }
+
+        // ---------------------------------------------------------------- rows
+
+        private static FrameworkElement MoneyRow(string label, string value, double width, double size, FontWeight weight)
+        {
+            var host = new Border { Width = width, Margin = new Thickness(0, 3, 0, 3) };
+            host.Child = MoneyRowCore(label, value, size, weight, 2);
+            return host;
+        }
+
+        private static FrameworkElement MoneyRowCore(string label, string value, double size, FontWeight weight, int variant)
+        {
+            if (variant == 3)
+            {
+                var dock = new DockPanel { LastChildFill = false };
+                var valueText = MakeText(value, size, weight, TextAlignment.Left);
+                DockPanel.SetDock(valueText, Dock.Right);
+                dock.Children.Add(valueText);
+                var labelText = MakeText(label, size, weight, TextAlignment.Right);
+                DockPanel.SetDock(labelText, Dock.Left);
+                dock.Children.Add(labelText);
+                return dock;
+            }
+
+            var grid = new Grid();
+            if (variant == 2) grid.FlowDirection = FlowDirection.LeftToRight;
+
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var labelAlignment = TextAlignment.Right;
+            var valueAlignment = variant == 1 ? TextAlignment.Left : TextAlignment.Right;
+
+            var left = MakeText(label, size, weight, labelAlignment);
+            var right = MakeText(value, size, weight, valueAlignment);
+
+            if (variant == 2)
+            {
+                // left-to-right container: the amount goes in the first column, the label in the second
+                Grid.SetColumn(right, 0);
+                Grid.SetColumn(left, 1);
+                grid.Children.Add(right);
+                grid.Children.Add(left);
+            }
+            else
+            {
+                Grid.SetColumn(left, 0);
+                Grid.SetColumn(right, 1);
+                grid.Children.Add(left);
+                grid.Children.Add(right);
+            }
+            return grid;
+        }
+
+        private static FrameworkElement InfoLine(string text)
+        {
+            var block = MakeText(text, 22, FontWeights.Normal, TextAlignment.Right);
+            block.Margin = new Thickness(0, 2, 0, 2);
+            return block;
+        }
+
+        private static TextBlock MakeText(string value, double size, FontWeight weight, TextAlignment align)
         {
             return new TextBlock
             {
@@ -156,40 +280,38 @@ namespace CafeCashier.Services
                 Foreground = Brushes.Black,
                 TextAlignment = align,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, topMargin, 0, 0),
                 FlowDirection = FlowDirection.RightToLeft
             };
         }
 
-        private static UIElement Cell(string value, int column, int row, double size, FontWeight weight, TextAlignment align, Brush brush = null)
+        private static string Safe(string value)
         {
-            var tb = Text(value, size, weight, align, 0);
-            tb.Foreground = brush ?? Brushes.Black;
+            return string.IsNullOrWhiteSpace(value) ? "-" : value;
+        }
+
+        private static void AddColumns(Grid grid, double a, double b, double c, double d)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(a, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(b, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(c, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(d, GridUnitType.Star) });
+        }
+
+        private static TextBlock Text(string value, double size, FontWeight weight, TextAlignment align, double topMargin)
+        {
+            var block = MakeText(value, size, weight, align);
+            block.Margin = new Thickness(0, topMargin, 0, 0);
+            return block;
+        }
+
+        private static UIElement Cell(string value, int column, double size, FontWeight weight, TextAlignment align)
+        {
+            var tb = MakeText(value, size, weight, align);
             Grid.SetColumn(tb, column);
-            Grid.SetRow(tb, row);
             return tb;
         }
 
-        private static void AddInfo(Grid grid, int column, string label, string value, int row)
-        {
-            if (grid.RowDefinitions.Count <= row)
-            {
-                while (grid.RowDefinitions.Count <= row)
-                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-
-            var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-            var l = Text(label + ": ", 22, FontWeights.Normal, TextAlignment.Right, 0);
-            l.Foreground = Brushes.DimGray;
-            var v = Text(string.IsNullOrWhiteSpace(value) ? "-" : value, 22, FontWeights.SemiBold, TextAlignment.Right, 0);
-            panel.Children.Add(l);
-            panel.Children.Add(v);
-            Grid.SetColumn(panel, column);
-            Grid.SetRow(panel, row);
-            grid.Children.Add(panel);
-        }
-
-        private static FrameworkElement Separator(double width, bool dashed, double margin)
+        private static FrameworkElement Rule(double width, bool dashed, double margin)
         {
             if (dashed)
             {
@@ -210,17 +332,6 @@ namespace CafeCashier.Services
                 Background = Brushes.Black,
                 Margin = new Thickness(0, margin, 0, margin)
             };
-        }
-
-        private static FrameworkElement TotalRow(string label, string value, bool bold)
-        {
-            var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var weight = bold ? FontWeights.Bold : FontWeights.Normal;
-            grid.Children.Add(Cell(label, 0, 0, 24, weight, TextAlignment.Right));
-            grid.Children.Add(Cell(value, 1, 0, 24, weight, TextAlignment.Right));
-            return grid;
         }
     }
 }
