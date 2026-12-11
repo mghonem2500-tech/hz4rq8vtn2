@@ -117,7 +117,7 @@ namespace CafeCashier.Services
             var totalGrid = new Grid();
             AddColumns(totalGrid, 1, 1, 0.0001, 0.0001);
             totalGrid.Children.Add(Cell("الإجمالي", 0, 0, 30, FontWeights.Bold, TextAlignment.Right, Brushes.White));
-            totalGrid.Children.Add(Cell(Money.Format(model.Total) + " " + Money.Currency, 1, 0, 30, FontWeights.Bold, TextAlignment.Left, Brushes.White));
+            totalGrid.Children.Add(Cell(Money.Format(model.Total) + " " + Money.Currency, 1, 0, 30, FontWeights.Bold, TextAlignment.Right, Brushes.White));
             totalBand.Child = totalGrid;
             root.Children.Add(totalBand);
 
@@ -217,7 +217,7 @@ namespace CafeCashier.Services
             AddColumns(grid, 1, 1, 0.0001, 0.0001);
             var weight = bold ? FontWeights.Bold : FontWeights.Normal;
             grid.Children.Add(Cell(label, 0, 0, 24, weight, TextAlignment.Right));
-            var valueCell = Cell(value, 1, 0, 24, weight, TextAlignment.Left);
+            var valueCell = Cell(value, 1, 0, 24, weight, TextAlignment.Right);
             Grid.SetColumnSpan(valueCell, 3);
             grid.Children.Add(valueCell);
             return grid;
