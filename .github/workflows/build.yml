@@ -1,0 +1,157 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      publish_tree:
+        description: "Publish the assembled source into the repository tree and delete the bundle"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble source
+        shell: pwsh
+        run: |
+          $parts = @(Get-ChildItem "bundle/part*.b64" -ErrorAction SilentlyContinue | Sort-Object Name)
+          if ($parts.Count -gt 0) {
+            $b64 = ($parts | ForEach-Object { (Get-Content $_.FullName -Raw).Trim() }) -join ''
+            $bytes = [Convert]::FromBase64String($b64)
+            $zip = Join-Path $env:RUNNER_TEMP "source.zip"
+            [IO.File]::WriteAllBytes($zip, $bytes)
+            Expand-Archive -Path $zip -DestinationPath "." -Force
+            Write-Host "Source assembled from $($parts.Count) bundle parts."
+          } elseif (Test-Path "cafe-cashier.zip") {
+            Expand-Archive -Path "cafe-cashier.zip" -DestinationPath "." -Force
+            Write-Host "Source assembled from cafe-cashier.zip."
+          } else {
+            Write-Host "No bundle; building the checked-in tree."
+          }
+          if (!(Test-Path "CafeCashier/CafeCashier.csproj")) { throw "CafeCashier.csproj not found after assembly" }
+
+      - name: Fetch bundled Arabic font
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "CafeCashier/Fonts" | Out-Null
+          $base = "https://raw.githubusercontent.com/IBM/plex/master/packages/plex-sans-arabic/fonts/complete/ttf"
+          foreach ($f in @("IBMPlexSansArabic-Regular.ttf", "IBMPlexSansArabic-SemiBold.ttf", "IBMPlexSansArabic-Bold.ttf")) {
+            $target = "CafeCashier/Fonts/$f"
+            if (!(Test-Path $target)) {
+              Invoke-WebRequest -Uri "$base/$f" -OutFile $target
+              Write-Host "Downloaded $f"
+            }
+          }
+
+      - name: Publish source tree (one time)
+        if: ${{ inputs.publish_tree == true }}
+        shell: pwsh
+        run: |
+          git config user.name "cafecashier-bot"
+          git config user.email "bot@users.noreply.github.com"
+          if (Test-Path "bundle") { Remove-Item "bundle" -Recurse -Force }
+          if (Test-Path "cafe-cashier.zip") { Remove-Item "cafe-cashier.zip" -Force }
+          git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Nothing to publish."
+          } else {
+            git commit -m "Publish the CafeCashier source tree"
+            git push
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore
+        shell: pwsh
+        run: msbuild CafeCashier.sln /t:restore /p:Configuration=Release /v:minimal /nologo
+
+      - name: Build (Release)
+        shell: pwsh
+        run: msbuild CafeCashier.sln /p:Configuration=Release /v:minimal /nologo /m
+
+      - name: Verify output
+        shell: pwsh
+        run: |
+          $out = "CafeCashier/bin/Release/net48"
+          Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host
+          if (!(Test-Path "$out/CafeCashier.exe")) { throw "CafeCashier.exe missing" }
+          if (!(Test-Path "$out/System.Data.SQLite.dll")) { throw "System.Data.SQLite.dll missing" }
+          if (!(Test-Path "$out/x64/SQLite.Interop.dll")) { throw "x64 SQLite.Interop.dll missing" }
+          if (!(Test-Path "$out/x86/SQLite.Interop.dll")) { throw "x86 SQLite.Interop.dll missing" }
+
+      - name: Self test (scripted cashier flow on a throwaway database)
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "selftest.log"
+          $exe = Join-Path (Get-Location) "CafeCashier/bin/Release/net48/CafeCashier.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest `"$log`"" -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log | Write-Host }
+          if ($p.ExitCode -ne 0) { throw "self test failed (exit $($p.ExitCode))" }
+
+      - name: Render screens
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "screens"
+          $exe = Join-Path (Get-Location) "CafeCashier/bin/Release/net48/CafeCashier.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--render `"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path "$dir/render-error.txt") { Get-Content "$dir/render-error.txt" | Write-Host }
+            throw "render failed (exit $($p.ExitCode))"
+          }
+          Get-ChildItem $dir | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "CafeCashier/bin/Release/net48"
+          $stage = Join-Path $env:RUNNER_TEMP "stage/CafeCashier"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "$out/*" $stage -Recurse -Force
+          Copy-Item "README.md" $stage -Force -ErrorAction SilentlyContinue
+          $zip = Join-Path $env:RUNNER_TEMP "CafeCashier-win.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path $stage -DestinationPath $zip
+          Write-Host "Packaged $zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CafeCashier-win
+          path: ${{ runner.temp }}/CafeCashier-win.zip
+
+      - name: Upload screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens/**
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: CafeCashier v${{ steps.ver.outputs.version }}
+          body: |
+            نسخة ويندوز من كاشير الكافيه (C# WPF / .NET Framework 4.8).
+
+            - يعمل على Windows 7 SP1 و 8.1 و 10 و 11 (يحتاج .NET Framework 4.8).
+            - فك ضغط الملف وشغّل CafeCashier.exe
+          files: ${{ runner.temp }}/CafeCashier-win.zip
+          fail_on_unmatched_files: true
