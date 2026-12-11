@@ -294,6 +294,13 @@ namespace CafeCashier
                     ThemeManager.Apply(theme);
                     var suffix = theme == ThemeManager.Dark ? "-dark" : "-light";
 
+                    var shell = new MainWindow();
+                    shell.ShowTables();
+                    var shellRoot = (FrameworkElement)shell.Content;
+                    shellRoot.Measure(new Size(1340, 840));
+                    shellRoot.Arrange(new Rect(0, 0, 1340, 840));
+                    RenderElement(shellRoot, Path.Combine(dir, "00-shell" + suffix + ".png"));
+
                     var tables = new TablesView();
                     tables.Build();
                     RenderElement(tables, Path.Combine(dir, "01-tables" + suffix + ".png"));
