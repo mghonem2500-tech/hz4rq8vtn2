@@ -63,12 +63,7 @@ namespace CafeCashier
                 }
 
                 // data first: a stable folder, a one-time copy of older data, a copy before the schema moves
-                var path = Db.ResolvePath();
-                Db.Configure(path);
-                Db.MigrateLegacyIfNeeded(path);
-                Backup.BackupBeforeUpgrade();
-                Db.Initialize();
-                Backup.MarkVersion();
+                AppData.Prepare();
                 ThemeManager.ApplySaved();
                 Backup.RunIfDue();
 
