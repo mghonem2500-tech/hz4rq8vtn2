@@ -25,14 +25,17 @@
   <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.118.0" />
+    <PackageReference Include="QRCoder" Version="1.4.3" />
   </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />
+    <EmbeddedResource Include="Net\*.html" />
   </ItemGroup>
 
   
