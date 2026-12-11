@@ -58,6 +58,7 @@
         <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}"
                 BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="0,0,0,1" Padding="18,8">
             <WrapPanel x:Name="NavBar" Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button x:Name="NavDashboard" Style="{StaticResource GhostButton}" Content="لوحة اليوم" Click="NavDashboard_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الترابيزات" Click="NavTables_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="3,2" Padding="18,7" />
