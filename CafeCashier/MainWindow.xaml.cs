@@ -20,7 +20,6 @@ namespace CafeCashier
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             CafeNameText.Text = SettingsRepo.CafeName;
-            if (UserRepo.Count() > 0 && Session.Current == null && !AskSignIn()) return;
             ApplyPermissions();
             RefreshHeader();
             StartNetwork();
