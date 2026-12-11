@@ -48,6 +48,7 @@ namespace CafeCashier
 
                 Db.Configure(Db.DefaultPath());
                 Db.Initialize();
+                ThemeManager.ApplySaved();
                 Backup.RunIfDue();
 
                 var window = new MainWindow();
