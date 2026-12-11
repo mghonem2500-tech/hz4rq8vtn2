@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Linq;
 using System.Text;
 using System.Windows;
@@ -369,6 +370,8 @@ namespace CafeCashier
 
                 ThemeManager.Apply(ThemeManager.Light);
 
+                NetworkTest(dir);
+
                 var receipt = BuildDemoReceipt();
                 SavePng(ReceiptRenderer.Render(receipt), Path.Combine(dir, "07-receipt.png"));
                 SavePng(ReceiptRenderer.RenderProbe(), Path.Combine(dir, "08-probe.png"));
@@ -387,6 +390,138 @@ namespace CafeCashier
                 }
                 catch { }
                 return 1;
+            }
+        }
+
+
+        /// <summary>
+        /// Starts the shop server on a test port and drives the same calls the phone page
+        /// makes, then captures the page itself with headless Edge so the phone UI can be seen.
+        /// </summary>
+        private static void NetworkTest(string dir)
+        {
+            const int port = 8799;
+            var started = NetServer.Start(port);
+            Check("network server starts", started, NetServer.LastError ?? "");
+            if (!started) return;
+
+            var token = NetServer.Token();
+            var baseUrl = "http://127.0.0.1:" + port;
+
+            try
+            {
+                var ping = Http(baseUrl + "/api/ping", null, null);
+                Check("network ping answers", ping.Contains("\"ok\":true"), Trim(ping));
+
+                var denied = Http(baseUrl + "/api/bootstrap", null, "000000");
+                Check("network rejects a wrong token", denied.Contains("رمز الدخول"), Trim(denied));
+
+                var boot = Http(baseUrl + "/api/bootstrap", null, token);
+                Check("network bootstrap carries tables and items",
+                    boot.Contains("\"tables\"") && boot.Contains("\"items\"") && boot.Contains("table1"), boot.Length + " bytes");
+
+                var item = ItemRepo.All(true).First();
+                var before = OrderRepo.ForTable("table1").Count;
+                var body = "{\"table\":\"table1\",\"item\":\"" + item.Id + "\",\"qty\":1,\"cid\":\"selftest-add-1\"}";
+                var added = Http(baseUrl + "/api/order/add", body, token);
+                Check("network adds an order line", added.Contains("\"ok\":true"), Trim(added));
+                Check("order line reached the database", OrderRepo.ForTable("table1").Count == before + 1,
+                    "before=" + before + " after=" + OrderRepo.ForTable("table1").Count);
+
+                var replay = Http(baseUrl + "/api/order/add", body, token);
+                Check("network ignores a replayed submit", replay.Contains("\"dup\":true"), Trim(replay));
+                Check("replay did not duplicate the line", OrderRepo.ForTable("table1").Count == before + 1,
+                    "count=" + OrderRepo.ForTable("table1").Count);
+
+                PhoneCapture(dir, port, token);
+
+                var settleBody = "{\"table\":\"table1\",\"method\":\"cash\",\"discount\":0,\"cid\":\"selftest-settle-1\"}";
+                var settled = Http(baseUrl + "/api/table/settle", settleBody, token);
+                Check("network settles a table", settled.Contains("\"receipt\"") && settled.Contains("\"invoice\""), Trim(settled));
+                Check("settled table is cleared", OrderRepo.ForTable("table1").Count == 0,
+                    "count=" + OrderRepo.ForTable("table1").Count);
+            }
+            finally
+            {
+                NetServer.Stop();
+            }
+        }
+
+        private static string Trim(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            return text.Length > 160 ? text.Substring(0, 160) + "…" : text;
+        }
+
+        private static string Http(string url, string json, string token)
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Timeout = 20000;
+            if (!string.IsNullOrEmpty(token)) request.Headers["X-Token"] = token;
+            if (json != null)
+            {
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                var bytes = Encoding.UTF8.GetBytes(json);
+                request.ContentLength = bytes.Length;
+                using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
+            }
+
+            try
+            {
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                {
+                    return reader.ReadToEnd();
+                }
+            }
+            catch (WebException ex)
+            {
+                if (ex.Response == null) throw;
+                using (var reader = new StreamReader(ex.Response.GetResponseStream(), Encoding.UTF8))
+                {
+                    return reader.ReadToEnd();
+                }
+            }
+        }
+
+        private static void PhoneCapture(string dir, int port, string token)
+        {
+            var candidates = new string[]
+            {
+                @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                @"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
+            };
+            var edge = candidates.FirstOrDefault(File.Exists);
+            if (edge == null)
+            {
+                Line("phone capture: msedge not found on this machine");
+                return;
+            }
+
+            var profile = Path.Combine(Path.GetTempPath(), "cc-edge-" + DateTime.Now.ToString("HHmmss"));
+            var root = "http://127.0.0.1:" + port + "/?t=" + token;
+            Capture(edge, profile, root, Path.Combine(dir, "30-phone-tables.png"));
+            Capture(edge, profile, root + "#table=table1", Path.Combine(dir, "31-phone-table.png"));
+        }
+
+        private static void Capture(string edge, string profile, string url, string outPath)
+        {
+            try
+            {
+                var args = "--headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check " +
+                           "--user-data-dir=\"" + profile + "\" --window-size=390,900 " +
+                           "--virtual-time-budget=6000 --screenshot=\"" + outPath + "\" \"" + url + "\"";
+                var info = new ProcessStartInfo(edge, args) { UseShellExecute = false, CreateNoWindow = true };
+                var process = Process.Start(info);
+                process.WaitForExit(90000);
+                var ok = File.Exists(outPath) && new FileInfo(outPath).Length > 5000;
+                Check("phone capture " + Path.GetFileName(outPath), ok,
+                    File.Exists(outPath) ? new FileInfo(outPath).Length + " bytes" : "missing");
+            }
+            catch (Exception ex)
+            {
+                Line("phone capture failed: " + ex.Message);
             }
         }
 
