@@ -192,22 +192,34 @@ namespace CafeCashier.Services
                     response["app"] = "CafeCashier";
                     response["version"] = UpdateChecker.CurrentVersion;
                 }
+                else if (path == "/api/pair")
+                {
+                    status = Pair(ReadBody(ctx), response);
+                }
                 else
                 {
-                    var token = ctx.Request.Headers["X-Token"];
-                    if (string.IsNullOrEmpty(token)) token = ctx.Request.QueryString["t"];
-                    if (!string.Equals(token, Token(), StringComparison.Ordinal))
+                    var device = ctx.Request.Headers["X-Device"];
+                    if (string.IsNullOrEmpty(device)) device = ctx.Request.QueryString["d"];
+                    var user = NetDevices.Resolve(device);
+                    if (user == null)
                     {
                         status = 401;
                         response["ok"] = false;
-                        response["error"] = "رمز الدخول غير صحيح";
+                        response["error"] = "الجهاز غير مربوط. اربطه من شاشة الإعدادات برمز الربط واسم المستخدم والرقم السري.";
                     }
                     else
                     {
                         var body = ReadBody(ctx);
-                        status = Dispatch(path, body, response);
+                        status = Dispatch(path, body, response, user);
                     }
                 }
+            }
+            catch (ApiError apiError)
+            {
+                status = apiError.Status;
+                response.Clear();
+                response["ok"] = false;
+                response["error"] = apiError.Message;
             }
             catch (Exception ex)
             {
@@ -224,8 +236,22 @@ namespace CafeCashier.Services
             catch { try { ctx.Response.Abort(); } catch { } }
         }
 
-        private static int Dispatch(string path, Dictionary<string, object> body, Dictionary<string, object> response)
+        private static int Dispatch(string path, Dictionary<string, object> body, Dictionary<string, object> response, User user)
         {
+            var required = RequiredPermission(path);
+            if (required == null)
+            {
+                response["ok"] = false;
+                response["error"] = "المسار غير معروف: " + path;
+                return 404;
+            }
+            if (!UserRepo.Can(user, required))
+            {
+                response["ok"] = false;
+                response["error"] = "لا تملك صلاحية هذا الإجراء: " + Permissions.Label(required);
+                return 403;
+            }
+
             response["ok"] = true;
             switch (path)
             {
@@ -278,7 +304,7 @@ namespace CafeCashier.Services
                     return Mutate(body, delegate { RentalRepo.Cancel(Str(body, "table")); }, response);
 
                 case "/api/table/settle":
-                    return Settle(body, response);
+                    return Settle(body, response, user);
 
                 case "/api/shift/open":
                     return Mutate(body, delegate { ShiftRepo.Open(Str(body, "cashier"), Dec(body, "cash", 0m)); }, response);
@@ -292,20 +318,87 @@ namespace CafeCashier.Services
             return 404;
         }
 
-        private static int Settle(Dictionary<string, object> body, Dictionary<string, object> response)
+        private static int Settle(Dictionary<string, object> body, Dictionary<string, object> response, User user)
         {
             var table = Str(body, "table");
-            var shift = RequireShift();
             var method = Str(body, "method");
             if (string.IsNullOrEmpty(method)) method = "cash";
+            if (method != "cash" && method != "transfer") throw new ApiError(400, "طريقة الدفع غير معروفة.");
             var discount = Dec(body, "discount", 0m);
+            var expected = Dec(body, "expectTotal", -1m);
+
             ReceiptModel receipt = null;
             var applied = Mutate(body, delegate
             {
-                receipt = SaleRepo.Settle(table, method, discount, shift, shift.CashierName);
+                var shift = RequireShift();
+                if (expected < 0m) throw new ApiError(400, "لم تُرسل قيمة الفاتورة المتوقعة من الشاشة.");
+                var subtotal = OrderRepo.Total(table);
+                if (Math.Abs(expected - subtotal) > 0.005m)
+                    throw new ApiError(409, "الترابيزة اتغيرت من جهاز آخر. حدّث الشاشة ثم أعد المحاولة.");
+                if (discount < 0m) throw new ApiError(400, "الخصم لا يكون بالسالب.");
+                var maxPercent = SettingsRepo.GetDecimal("max_discount_percent", 20m);
+                var maxAllowed = Math.Round(subtotal * maxPercent / 100m, 2);
+                if (discount > maxAllowed)
+                    throw new ApiError(400, "الخصم أكبر من المسموح (" + maxPercent.ToString("0.##") + "% = " + Money.Format(maxAllowed) + ").");
+                if (discount > 0m && !CanDiscount(user)) throw new ApiError(403, "لا تملك صلاحية الخصم على الفاتورة.");
+                receipt = SaleRepo.Settle(table, method, discount, shift, user != null && !string.IsNullOrEmpty(user.Name) ? user.Name : shift.CashierName);
             }, response);
+
             if (receipt != null) response["receipt"] = ReceiptJson(receipt);
             return applied;
+        }
+
+        private static bool CanDiscount(User user)
+        {
+            if (user == null) return false;
+            if (string.Equals(user.Role, UserRepo.Manager, StringComparison.OrdinalIgnoreCase)) return true;
+            return UserRepo.Can(user, Permissions.Discount);
+        }
+
+        private static int Pair(Dictionary<string, object> body, Dictionary<string, object> response)
+        {
+            User user;
+            string error;
+            var token = NetDevices.Pair(Str(body, "code"), Str(body, "username"), Str(body, "pin"), Str(body, "device"), out user, out error);
+            if (token == null)
+            {
+                response["ok"] = false;
+                response["error"] = error;
+                return 403;
+            }
+            response["ok"] = true;
+            response["device"] = token;
+            var info = new Dictionary<string, object>();
+            info["name"] = user.Name;
+            info["role"] = user.Role;
+            info["canSettle"] = UserRepo.Can(user, Permissions.Tables);
+            info["canDiscount"] = CanDiscount(user);
+            response["user"] = info;
+            return 200;
+        }
+
+        private static string RequiredPermission(string path)
+        {
+            switch (path)
+            {
+                case "/api/bootstrap":
+                case "/api/table":
+                case "/api/order/add":
+                case "/api/order/qty":
+                case "/api/order/remove":
+                case "/api/order/notes":
+                case "/api/table/customer":
+                case "/api/rental/start":
+                case "/api/rental/addtime":
+                case "/api/rental/cancel":
+                case "/api/table/settle":
+                    return Permissions.Tables;
+                case "/api/shift/open":
+                case "/api/shift/close":
+                    return Permissions.Shift;
+                default:
+                    return null;
+            }
         }
 
         private static int Mutate(Dictionary<string, object> body, Action work, Dictionary<string, object> response)
@@ -514,6 +607,12 @@ namespace CafeCashier.Services
             object value;
             if (body != null && body.TryGetValue(key, out value) && value != null) return Convert.ToString(value);
             return null;
+        }
+
+        private sealed class ApiError : Exception
+        {
+            public int Status { get; private set; }
+            public ApiError(int status, string message) : base(message) { Status = status; }
         }
 
         private static decimal Dec(Dictionary<string, object> body, string key, decimal fallback)
