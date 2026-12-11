@@ -91,6 +91,8 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
           if (Test-Path "bundle") { Remove-Item "bundle" -Recurse -Force }
           if (Test-Path "cafe-cashier.zip") { Remove-Item "cafe-cashier.zip" -Force }
+          # GITHUB_TOKEN may not modify workflow files, so keep the repository's own .github directory.
+          git checkout -- .github
           git add -A
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) {
