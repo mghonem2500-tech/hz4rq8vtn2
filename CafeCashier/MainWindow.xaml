@@ -45,6 +45,8 @@
                     <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الترابيزات" Click="NavTables_Click" Margin="3,0" />
                     <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="3,0" />
                     <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="3,0" />
+                    <Button x:Name="NavInventory" Style="{StaticResource GhostButton}" Content="المخزون" Click="NavInventory_Click" Margin="3,0" />
+                    <Button x:Name="NavPurchases" Style="{StaticResource GhostButton}" Content="المشتريات" Click="NavPurchases_Click" Margin="3,0" />
                     <Button x:Name="NavReports" Style="{StaticResource GhostButton}" Content="التقارير" Click="NavReports_Click" Margin="3,0" />
                     <Button x:Name="NavTreasury" Style="{StaticResource GhostButton}" Content="الخزنة" Click="NavTreasury_Click" Margin="3,0" />
                     <Button x:Name="NavExpenses" Style="{StaticResource GhostButton}" Content="المصروفات" Click="NavExpenses_Click" Margin="3,0" />
