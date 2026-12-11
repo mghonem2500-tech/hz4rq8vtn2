@@ -191,6 +191,13 @@ CREATE TABLE IF NOT EXISTS net_ops (
     cid TEXT PRIMARY KEY,
     at TEXT
 );
+CREATE TABLE IF NOT EXISTS net_devices (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT,
+    created_at TEXT,
+    last_seen TEXT
+);
 CREATE INDEX IF NOT EXISTS ix_order_lines_table ON order_lines(table_id);
 CREATE INDEX IF NOT EXISTS ix_rentals_table ON rentals(table_id, status);
 CREATE INDEX IF NOT EXISTS ix_sales_business_date ON sales(business_date);
@@ -369,7 +376,8 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
                 {"last_update_check", ""},
                 {"server_enabled", "0"},
                 {"server_port", "8787"},
-                {"server_token", ""}
+                {"server_token", ""},
+                {"max_discount_percent", "20"}
             };
 
             for (int i = 0; i < defaults.GetLength(0); i++)
