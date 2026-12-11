@@ -67,13 +67,13 @@ namespace CafeCashier.Views
             Brush border = (Brush)FindResource("BorderBrush2");
             if (status.ActiveRental != null)
             {
-                background = new SolidColorBrush(Color.FromRgb(0x1E, 0x2A, 0x28));
-                border = new SolidColorBrush(Color.FromRgb(0x3F, 0x7F, 0x76));
+                background = (Brush)FindResource("RentalBgBrush");
+                border = (Brush)FindResource("RentalBorderBrush");
             }
             else if (occupied)
             {
-                background = new SolidColorBrush(Color.FromRgb(0x2B, 0x25, 0x18));
-                border = (Brush)FindResource("BrassBrush");
+                background = (Brush)FindResource("OccupiedBgBrush");
+                border = (Brush)FindResource("OccupiedBorderBrush");
             }
 
             var card = new Border
@@ -147,7 +147,7 @@ namespace CafeCashier.Views
                     FontSize = 20,
                     FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(0, 6, 0, 0),
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x7F, 0xD1, 0xC6))
+                    Foreground = (Brush)FindResource("RentalTextBrush")
                 };
                 Grid.SetRow(timer, 2);
                 grid.Children.Add(timer);
