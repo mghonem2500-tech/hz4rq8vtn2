@@ -20,9 +20,92 @@ namespace CafeCashier
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             CafeNameText.Text = SettingsRepo.CafeName;
+            if (UserRepo.Count() > 0 && Session.Current == null && !AskSignIn()) return;
+            ApplyPermissions();
             RefreshHeader();
-            if (ShiftRepo.Active() == null) ShowShift();
-            else ShowTables();
+            if (ShiftRepo.Active() == null && Session.Can(Permissions.Shift)) ShowShift();
+            else if (Session.Can(Permissions.Tables)) ShowTables();
+            else ShowFirstAllowed();
+        }
+
+        private bool AskSignIn()
+        {
+            var login = new LoginWindow { Owner = this };
+            var ok = login.ShowDialog() == true;
+            if (!ok) Close();
+            return ok;
+        }
+
+        private void SignIn_Click(object sender, RoutedEventArgs e)
+        {
+            if (UserRepo.Count() == 0)
+            {
+                MessageBox.Show("لا يوجد موظفون مسجلون بعد. أضفهم من صفحة الموظفين.", "المستخدمون",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var login = new LoginWindow { Owner = this };
+            if (login.ShowDialog() == true)
+            {
+                ApplyPermissions();
+                RefreshHeader();
+                ShowFirstAllowed();
+            }
+        }
+
+        private void ApplyPermissions()
+        {
+            NavTables.Visibility = Visible(Session.Can(Permissions.Tables));
+            NavShift.Visibility = Visible(Session.Can(Permissions.Shift));
+            NavItems.Visibility = Visible(Session.Can(Permissions.Items));
+            NavInventory.Visibility = Visible(Session.Can(Permissions.Inventory));
+            NavPurchases.Visibility = Visible(Session.Can(Permissions.Purchases));
+            NavReports.Visibility = Visible(Session.Can(Permissions.Reports));
+            NavTreasury.Visibility = Visible(Session.Can(Permissions.Treasury));
+            NavExpenses.Visibility = Visible(Session.Can(Permissions.Expenses));
+            NavStaff.Visibility = Visible(Session.Can(Permissions.Staff));
+            NavSettings.Visibility = Visible(Session.Can(Permissions.Settings));
+        }
+
+        private static Visibility Visible(bool allowed)
+        {
+            return allowed ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ShowFirstAllowed()
+        {
+            if (Session.Can(Permissions.Tables)) { ShowTables(); return; }
+            if (Session.Can(Permissions.Shift)) { ShowShift(); return; }
+            if (Session.Can(Permissions.Items)) { ShowItems(); return; }
+            if (Session.Can(Permissions.Inventory)) { ShowInventory(); return; }
+            if (Session.Can(Permissions.Purchases)) { ShowPurchases(); return; }
+            if (Session.Can(Permissions.Reports)) { ShowReports(); return; }
+            if (Session.Can(Permissions.Treasury)) { ShowTreasury(); return; }
+            if (Session.Can(Permissions.Expenses)) { ShowExpenses(); return; }
+            if (Session.Can(Permissions.Staff)) { ShowStaff(); return; }
+            if (Session.Can(Permissions.Settings)) { ShowSettings(); return; }
+        }
+
+        private void SetActive(string key)
+        {
+            var buttons = new System.Collections.Generic.Dictionary<string, System.Windows.Controls.Button>
+            {
+                { Permissions.Tables, NavTables },
+                { Permissions.Shift, NavShift },
+                { Permissions.Items, NavItems },
+                { Permissions.Inventory, NavInventory },
+                { Permissions.Purchases, NavPurchases },
+                { Permissions.Reports, NavReports },
+                { Permissions.Treasury, NavTreasury },
+                { Permissions.Expenses, NavExpenses },
+                { Permissions.Staff, NavStaff },
+                { Permissions.Settings, NavSettings }
+            };
+
+            foreach (var pair in buttons)
+            {
+                pair.Value.Style = (Style)FindResource(pair.Key == key ? "PrimaryButton" : "GhostButton");
+            }
         }
 
         public void RefreshHeader()
@@ -50,6 +133,9 @@ namespace CafeCashier
             }
             catch { }
             OccupiedChipText.Text = "مشغولة: " + occupied.ToString();
+
+            var user = Session.Current;
+            UserChipText.Text = user == null ? "بدون مستخدم" : user.Name + " · " + user.RoleLabel;
         }
 
         public void ShowUpdateBanner(UpdateInfo info)
@@ -69,6 +155,7 @@ namespace CafeCashier
 
         public void ShowTables()
         {
+            SetActive(Permissions.Tables);
             var view = new TablesView();
             view.TableOpened += ShowTable;
             ContentHost.Content = view;
@@ -85,6 +172,7 @@ namespace CafeCashier
 
         public void ShowShift()
         {
+            SetActive(Permissions.Shift);
             var view = new ShiftView();
             view.ShiftChanged += () => { RefreshHeader(); ShowTables(); };
             ContentHost.Content = view;
@@ -93,47 +181,64 @@ namespace CafeCashier
 
         public void ShowItems()
         {
+            SetActive(Permissions.Items);
             ContentHost.Content = new ItemsView();
             RefreshHeader();
         }
 
         public void ShowSettings()
         {
+            SetActive(Permissions.Settings);
             var view = new SettingsView();
             view.SettingsChanged += () => { RefreshHeader(); ShowSettings(); };
             ContentHost.Content = view;
             RefreshHeader();
         }
 
+        public void ShowStaff()
+        {
+            var view = new StaffView();
+            view.StaffChanged += () => { ApplyPermissions(); RefreshHeader(); };
+            ContentHost.Content = view;
+            SetActive(Permissions.Staff);
+            RefreshHeader();
+        }
+
+        private void NavStaff_Click(object sender, RoutedEventArgs e) { ShowStaff(); }
         private void NavTables_Click(object sender, RoutedEventArgs e) { ShowTables(); }
         private void NavShift_Click(object sender, RoutedEventArgs e) { ShowShift(); }
         private void NavItems_Click(object sender, RoutedEventArgs e) { ShowItems(); }
         public void ShowReports()
         {
+            SetActive(Permissions.Reports);
             ContentHost.Content = new ReportsView();
             RefreshHeader();
         }
 
         public void ShowTreasury()
         {
+            SetActive(Permissions.Treasury);
             ContentHost.Content = new TreasuryView();
             RefreshHeader();
         }
 
         public void ShowExpenses()
         {
+            SetActive(Permissions.Expenses);
             ContentHost.Content = new ExpensesView();
             RefreshHeader();
         }
 
         public void ShowInventory()
         {
+            SetActive(Permissions.Inventory);
             ContentHost.Content = new InventoryView();
             RefreshHeader();
         }
 
         public void ShowPurchases()
         {
+            SetActive(Permissions.Purchases);
             ContentHost.Content = new PurchasesView();
             RefreshHeader();
         }
