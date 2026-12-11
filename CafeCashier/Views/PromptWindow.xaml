@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="إدخال" Width="440" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" WindowStyle="ToolWindow"
-        Background="{StaticResource SurfaceBrush}" FlowDirection="RightToLeft"
+        Background="{DynamicResource SurfaceBrush}" FlowDirection="RightToLeft"
         FontFamily="{StaticResource AppFont}">
     <StackPanel Margin="20">
         <TextBlock x:Name="TitleText" Style="{StaticResource H2}" Margin="0,0,0,10" Text="" />
