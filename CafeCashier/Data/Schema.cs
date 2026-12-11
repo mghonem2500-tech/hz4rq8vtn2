@@ -82,6 +82,48 @@ CREATE TABLE IF NOT EXISTS drawer_moves (
     created_at TEXT NOT NULL,
     business_date TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS materials (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    unit TEXT,
+    stock REAL NOT NULL DEFAULT 0,
+    low_stock REAL NOT NULL DEFAULT 0,
+    cost REAL NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipes (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    material_id TEXT NOT NULL,
+    qty REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS suppliers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchases (
+    id TEXT PRIMARY KEY,
+    invoice_no TEXT,
+    supplier_id TEXT,
+    business_date TEXT NOT NULL,
+    total REAL NOT NULL DEFAULT 0,
+    paid REAL NOT NULL DEFAULT 0,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchase_lines (
+    id TEXT PRIMARY KEY,
+    purchase_id TEXT NOT NULL,
+    material_id TEXT NOT NULL,
+    material_name TEXT,
+    qty REAL NOT NULL DEFAULT 0,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    line_total REAL NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     category TEXT,
@@ -133,6 +175,10 @@ CREATE INDEX IF NOT EXISTS ix_sales_shift ON sales(shift_id);
 CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
 CREATE INDEX IF NOT EXISTS ix_expenses_date ON expenses(business_date);
 CREATE INDEX IF NOT EXISTS ix_treasury_date ON treasury_moves(business_date);
+CREATE INDEX IF NOT EXISTS ix_recipes_item ON recipes(item_id);
+CREATE INDEX IF NOT EXISTS ix_purchases_date ON purchases(business_date);
+CREATE INDEX IF NOT EXISTS ix_purchases_supplier ON purchases(supplier_id);
+CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
 ";
 
         public static void Ensure(SQLiteConnection conn)
@@ -294,6 +340,7 @@ CREATE INDEX IF NOT EXISTS ix_treasury_date ON treasury_moves(business_date);
                 {"business_day_start_hour", "7"},
                 {"last_backup_date", ""},
                 {"theme", "light"},
+                {"allow_negative_stock", "0"},
                 {"last_update_check", ""}
             };
 
