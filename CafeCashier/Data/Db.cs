@@ -91,12 +91,17 @@ namespace CafeCashier.Data
                     var dir = Path.GetDirectoryName(targetPath);
                     if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-                    // copy the database and its write-ahead log if it is there
+                    // copy the database first, then its write-ahead log best effort, so a
+                    // side-file problem can never leave the main copy half done
                     File.Copy(legacy, targetPath, false);
                     foreach (var suffix in new[] { "-wal", "-shm" })
                     {
-                        var side = legacy + suffix;
-                        if (File.Exists(side)) File.Copy(side, targetPath + suffix, true);
+                        try
+                        {
+                            var side = legacy + suffix;
+                            if (File.Exists(side)) File.Copy(side, targetPath + suffix, true);
+                        }
+                        catch { }
                     }
 
                     try
