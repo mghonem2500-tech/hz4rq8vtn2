@@ -301,12 +301,7 @@ namespace CafeCashier
                         view.Load();
                         return view;
                     });
-                    RenderShell(dir, suffix, Permissions.Tables, "00b-shell-tables", delegate
-                    {
-                        var view = new TablesView();
-                        view.Build();
-                        return view;
-                    });
+                    RenderShellTables(dir, suffix);
                     RenderShell(dir, suffix, Permissions.Expenses, "00c-shell-expenses", delegate
                     {
                         var view = new ExpensesView();
@@ -393,6 +388,20 @@ namespace CafeCashier
                 catch { }
                 return 1;
             }
+        }
+
+        private static void RenderShellTables(string dir, string suffix)
+        {
+            // goes through the real navigation entry point, so the nav highlight is exercised too
+            var shell = new MainWindow();
+            shell.ShowTables();
+            var tables = shell.ContentHost.Content as TablesView;
+            if (tables != null) tables.Build();
+            var root = (FrameworkElement)shell.Content;
+            root.Measure(new Size(1340, 840));
+            root.Arrange(new Rect(0, 0, 1340, 840));
+            root.UpdateLayout();
+            RenderElement(root, Path.Combine(dir, "00b-shell-tables" + suffix + ".png"));
         }
 
         private static void RenderTextBoxProbe(string dir, string suffix)
