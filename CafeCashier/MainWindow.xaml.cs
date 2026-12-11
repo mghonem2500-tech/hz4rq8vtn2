@@ -126,6 +126,20 @@ namespace CafeCashier
             RefreshHeader();
         }
 
+        public void ShowInventory()
+        {
+            ContentHost.Content = new InventoryView();
+            RefreshHeader();
+        }
+
+        public void ShowPurchases()
+        {
+            ContentHost.Content = new PurchasesView();
+            RefreshHeader();
+        }
+
+        private void NavInventory_Click(object sender, RoutedEventArgs e) { ShowInventory(); }
+        private void NavPurchases_Click(object sender, RoutedEventArgs e) { ShowPurchases(); }
         private void NavReports_Click(object sender, RoutedEventArgs e) { ShowReports(); }
         private void NavTreasury_Click(object sender, RoutedEventArgs e) { ShowTreasury(); }
         private void NavExpenses_Click(object sender, RoutedEventArgs e) { ShowExpenses(); }
