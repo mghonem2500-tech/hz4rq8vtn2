@@ -37,6 +37,10 @@ namespace CafeCashier.Views
             if (from.Length == 0) from = BusinessDate.Key();
             if (to.Length == 0) to = from;
 
+            // the boxes always show the range that is actually applied
+            FromBox.Text = from;
+            ToBox.Text = to;
+
             try
             {
                 BuildSummary(from, to);
