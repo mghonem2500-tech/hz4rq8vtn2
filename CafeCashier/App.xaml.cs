@@ -24,7 +24,7 @@ namespace CafeCashier
 
             FrameworkElement.LanguageProperty.OverrideMetadata(
                 typeof(FrameworkElement),
-                new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("ar-EG")));
+                new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("en-US")));
 
             string mode = e.Args.Length > 0 ? e.Args[0].TrimStart('-').ToLowerInvariant() : "";
 
