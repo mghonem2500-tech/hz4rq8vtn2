@@ -94,14 +94,24 @@ namespace CafeCashier.Views
 
         private void LoadTouch()
         {
-            var mode = TouchSettings.Mode;
-            TouchModeBox.SelectedIndex = mode == TouchSettings.ModeOn ? 1 : (mode == TouchSettings.ModeOff ? 2 : 0);
-            TouchLockCheck.IsChecked = TouchSettings.Locked;
-            TouchStateText.Text = TouchSettings.TouchCapable
-                ? "هذا الجهاز به شاشة لمس. الحالة الآن: " + (TouchSettings.Enabled ? "يعمل" : "متوقف")
-                  + (TouchSettings.Locked ? " · مقفول" : " · يمكن تغيير الحجم والموضع")
-                : "هذا الجهاز لا يحتوي شاشة لمس، لذا يبقى الإدخال باللمس متوقفاً في الوضع التلقائي."
-                  + (TouchSettings.Enabled ? " (مفعل يدوياً)" : "");
+            try
+            {
+                var mode = TouchSettings.Mode;
+                var index = mode == TouchSettings.ModeOn ? 1 : (mode == TouchSettings.ModeOff ? 2 : 0);
+                if (TouchModeBox.Items.Count > index) TouchModeBox.SelectedIndex = index;
+                TouchLockCheck.IsChecked = TouchSettings.Locked;
+
+                var state = TouchSettings.TouchCapable
+                    ? "هذا الجهاز به شاشة لمس. الحالة الآن: " + (TouchSettings.Enabled ? "يعمل" : "متوقف")
+                      + (TouchSettings.Locked ? " · مقفول: لا يمكن تغيير الحجم أو الموضع" : " · يمكن تغيير الحجم والموضع")
+                    : "هذا الجهاز لا يحتوي شاشة لمس، لذا يبقى الإدخال باللمس متوقفاً في الوضع التلقائي."
+                      + (TouchSettings.Enabled ? " (مفعّل يدوياً)" : "");
+                TouchStateText.Text = state;
+            }
+            catch (Exception ex)
+            {
+                TouchStateText.Text = "تعذر تحميل إعدادات اللمس: " + ex.Message;
+            }
         }
 
         private void SaveTouch_Click(object sender, RoutedEventArgs e)
