@@ -115,7 +115,8 @@ namespace CafeCashier.Services
                 Margin = new Thickness(0, 6, 0, 6)
             };
             var totalGrid = new Grid();
-            AddColumns(totalGrid, 1, 1, 0.0001, 0.0001);
+            totalGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            totalGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             totalGrid.Children.Add(Cell("الإجمالي", 0, 0, 30, FontWeights.Bold, TextAlignment.Right, Brushes.White));
             totalGrid.Children.Add(Cell(Money.Format(model.Total) + " " + Money.Currency, 1, 0, 30, FontWeights.Bold, TextAlignment.Right, Brushes.White));
             totalBand.Child = totalGrid;
@@ -214,12 +215,11 @@ namespace CafeCashier.Services
         private static FrameworkElement TotalRow(string label, string value, bool bold)
         {
             var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-            AddColumns(grid, 1, 1, 0.0001, 0.0001);
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var weight = bold ? FontWeights.Bold : FontWeights.Normal;
             grid.Children.Add(Cell(label, 0, 0, 24, weight, TextAlignment.Right));
-            var valueCell = Cell(value, 1, 0, 24, weight, TextAlignment.Right);
-            Grid.SetColumnSpan(valueCell, 3);
-            grid.Children.Add(valueCell);
+            grid.Children.Add(Cell(value, 1, 0, 24, weight, TextAlignment.Right));
             return grid;
         }
     }
