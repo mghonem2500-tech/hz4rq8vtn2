@@ -396,12 +396,7 @@ namespace CafeCashier
 
         private static void RenderTextBoxProbe(string dir, string suffix)
         {
-            var panel = new System.Windows.Controls.StackPanel
-            {
-                Background = (Brush)Application.Current.Resources["BgBrush"],
-                Width = 620,
-                Margin = new Thickness(0)
-            };
+            var panel = new System.Windows.Controls.StackPanel { Width = 620 };
 
             var title = new TextBlock { Text = "قيم مكتوبة داخل الحقول", FontSize = 16, Margin = new Thickness(18, 16, 18, 10) };
             title.Foreground = (Brush)Application.Current.Resources["TextBrush"];
@@ -411,7 +406,12 @@ namespace CafeCashier
             panel.Children.Add(FieldRow("مبلغ المصروف", "125.50", 1));
             panel.Children.Add(FieldRow("رصيد افتتاح الوردية", "500.00", 2));
 
-            var host = new Border { Padding = new Thickness(18, 0, 18, 18), Child = panel };
+            var host = new Border
+            {
+                Background = (Brush)Application.Current.Resources["BgBrush"],
+                Padding = new Thickness(0, 0, 0, 18),
+                Child = panel
+            };
             RenderElement(host, Path.Combine(dir, "99-textboxes" + suffix + ".png"));
         }
 
