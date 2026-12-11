@@ -364,6 +364,8 @@ namespace CafeCashier
                     purchasesView.Refresh();
                     RenderElement(purchasesView, Path.Combine(dir, "14-purchases" + suffix + ".png"));
 
+                    RenderTextBoxProbe(dir, suffix);
+
                     var staffView = new StaffView();
                     staffView.Refresh();
                     RenderElement(staffView, Path.Combine(dir, "15-staff" + suffix + ".png"));
@@ -390,6 +392,44 @@ namespace CafeCashier
                 catch { }
                 return 1;
             }
+        }
+
+        private static void RenderTextBoxProbe(string dir, string suffix)
+        {
+            var panel = new System.Windows.Controls.StackPanel
+            {
+                Background = (Brush)Application.Current.Resources["BgBrush"],
+                Width = 620,
+                Margin = new Thickness(0)
+            };
+
+            var title = new TextBlock { Text = "قيم مكتوبة داخل الحقول", FontSize = 16, Margin = new Thickness(18, 16, 18, 10) };
+            title.Foreground = (Brush)Application.Current.Resources["TextBrush"];
+            panel.Children.Add(title);
+
+            panel.Children.Add(FieldRow("اسم الصنف", "شيشة تفاحتين", 0));
+            panel.Children.Add(FieldRow("مبلغ المصروف", "125.50", 1));
+            panel.Children.Add(FieldRow("رصيد افتتاح الوردية", "500.00", 2));
+
+            var host = new Border { Padding = new Thickness(18, 0, 18, 18), Child = panel };
+            RenderElement(host, Path.Combine(dir, "99-textboxes" + suffix + ".png"));
+        }
+
+        private static FrameworkElement FieldRow(string label, string value, int row)
+        {
+            var grid = new Grid { Margin = new Thickness(18, 0, 18, 12) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var caption = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+            caption.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+            grid.Children.Add(caption);
+
+            var box = new TextBox { Text = value, Height = 38 };
+            Grid.SetColumn(box, 1);
+            grid.Children.Add(box);
+
+            return grid;
         }
 
         private static void RenderShell(string dir, string suffix, string permission, string name, Func<FrameworkElement> build)
