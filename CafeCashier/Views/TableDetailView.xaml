@@ -1,0 +1,178 @@
+<UserControl x:Class="CafeCashier.Views.TableDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,16,22,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0" Content="رجوع" Style="{StaticResource GhostButton}" Click="Back_Click" Margin="0,0,12,0" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="TableNameText" Style="{StaticResource H1}" Text="" />
+                <Border x:Name="RentalBadge" Style="{StaticResource Chip}" Margin="10,0,0,0" Visibility="Collapsed">
+                    <TextBlock Text="طاولة إيجار" FontSize="12" Foreground="{StaticResource InfoBrush}" />
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="اسم العميل" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="CustomerBox" Width="220" VerticalAlignment="Center" />
+                <Button Content="حفظ" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="12,7" Click="SaveCustomer_Click" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="MoveButton" Content="نقل ترابيزة" Style="{StaticResource GhostButton}" Margin="3,0" Click="Move_Click" />
+                <Button x:Name="MergeButton" Content="دمج ترابيزة" Style="{StaticResource GhostButton}" Margin="3,0" Click="Merge_Click" />
+                <Button x:Name="SettleButton" Content="الحساب" Style="{StaticResource PrimaryButton}" Margin="3,0" Click="Settle_Click" />
+            </StackPanel>
+        </Grid>
+
+        <Border x:Name="RentalPanel" Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="Collapsed" Padding="16,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="الوقت" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock x:Name="RentalTimerText" Text="00:00:00" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource BrassBrush}" />
+                    <TextBlock x:Name="RentalStateText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="12,0,0,8" />
+                </StackPanel>
+
+                <StackPanel x:Name="RentalStartPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="بدء الإيجار" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Button Content="نصف ساعة" Style="{StaticResource GhostButton}" Margin="3,0" Click="StartRental30_Click" />
+                    <Button Content="ساعة" Style="{StaticResource GhostButton}" Margin="3,0" Click="StartRental60_Click" />
+                    <Button Content="مفتوح" Style="{StaticResource GhostButton}" Margin="3,0" Click="StartRentalOpen_Click" />
+                </StackPanel>
+
+                <StackPanel x:Name="RentalActivePanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button Content="+ نصف ساعة" Style="{StaticResource GhostButton}" Margin="3,0" Click="AddTime30_Click" />
+                    <Button Content="+ ساعة" Style="{StaticResource GhostButton}" Margin="3,0" Click="AddTime60_Click" />
+                    <Button Content="إلغاء الإيجار" Style="{StaticResource DangerButton}" Margin="3,0" Click="CancelRental_Click" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="قيمة الإيجار" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock x:Name="RentalAmountText" Style="{StaticResource Money}" Text="0.00" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="430" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <WrapPanel x:Name="CategoriesPanel" Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10" />
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <WrapPanel x:Name="ItemsPanel" Orientation="Horizontal" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="الحساب" Style="{StaticResource H2}" />
+                        <TextBlock x:Name="CartCountText" Style="{StaticResource Muted}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="CartPanel" />
+                    </ScrollViewer>
+
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <Border Height="1" Background="{StaticResource BorderBrush2}" Margin="0,0,0,10" />
+                        <Grid>
+                            <TextBlock Text="الإجمالي" Style="{StaticResource H2}" />
+                            <TextBlock x:Name="CartTotalText" Style="{StaticResource Money}" FontSize="22" HorizontalAlignment="Left" Text="0.00" />
+                        </Grid>
+                        <Button Content="الحساب والدفع" Style="{StaticResource PrimaryButton}" Margin="0,12,0,0" Click="Settle_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border x:Name="SettlePanel" Grid.Row="2" Visibility="Collapsed" Background="#F00E0F12">
+            <Border Style="{StaticResource Card}" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                <StackPanel>
+                    <TextBlock Text="إتمام الحساب" Style="{StaticResource H1}" Margin="0,0,0,16" />
+
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="المجموع" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SettleSubtotalText" HorizontalAlignment="Left" FontSize="16" Text="0.00" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="خصم" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="DiscountBox" Width="140" HorizontalAlignment="Left" Text="0" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="طريقة الدفع" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="PaymentBox" Width="160" HorizontalAlignment="Left" SelectedIndex="0">
+                            <ComboBoxItem Content="كاش" />
+                            <ComboBoxItem Content="تحويل" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Border Height="1" Background="{StaticResource BorderBrush2}" Margin="0,8,0,12" />
+
+                    <Grid Margin="0,0,0,18">
+                        <TextBlock Text="الإجمالي المطلوب" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SettleTotalText" Style="{StaticResource Money}" FontSize="26" HorizontalAlignment="Left" Text="0.00" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button Content="تأكيد الدفع" Style="{StaticResource PrimaryButton}" Padding="26,10" Click="ConfirmSettle_Click" />
+                        <Button Content="إلغاء" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="CancelSettle_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <Border x:Name="MovePanel" Grid.Row="2" Visibility="Collapsed" Background="#F00E0F12">
+            <Border Style="{StaticResource Card}" Width="640" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                <StackPanel>
+                    <TextBlock x:Name="MoveTitleText" Text="نقل الترابيزة" Style="{StaticResource H1}" Margin="0,0,0,6" />
+                    <TextBlock x:Name="MoveHintText" Style="{StaticResource Muted}" Margin="0,0,0,16" Text="اختر الترابيزة المطلوبة" />
+                    <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                        <WrapPanel x:Name="MoveTargetsPanel" Orientation="Horizontal" />
+                    </ScrollViewer>
+                    <Button Content="إلغاء" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="CancelMove_Click" />
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,119 @@
+using System;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using CafeCashier.Data;
+using CafeCashier.Services;
+
+namespace CafeCashier.Views
+{
+    public partial class SettingsView : UserControl
+    {
+        public event Action SettingsChanged;
+
+        public SettingsView()
+        {
+            InitializeComponent();
+            Loaded += (s, e) => { LoadValues(); LoadPrinters(); };
+        }
+
+        public void LoadValues()
+        {
+            VersionText.Text = "الإصدار " + UpdateChecker.CurrentVersion;
+            CafeNameBox.Text = SettingsRepo.CafeName;
+            CurrencyBox.Text = SettingsRepo.Get("currency", "ج.م");
+            FooterBox.Text = SettingsRepo.Footer;
+            DayStartBox.Text = BusinessDate.StartHour.ToString();
+            BackupCheck.IsChecked = SettingsRepo.GetInt("auto_backup_enabled", 1) == 1;
+            Rate30Box.Text = Money.Format(RentalRepo.Rate30);
+            Rate60Box.Text = Money.Format(RentalRepo.Rate60);
+            RateOpenBox.Text = Money.Format(RentalRepo.RateOpen);
+        }
+
+        public void LoadPrinters()
+        {
+            PrinterCombo.Items.Clear();
+            var printers = EscPosPrinter.InstalledPrinters();
+            foreach (var printer in printers) PrinterCombo.Items.Add(printer);
+
+            var configured = SettingsRepo.PrinterName;
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                if (!PrinterCombo.Items.Contains(configured)) PrinterCombo.Items.Add(configured);
+                PrinterCombo.SelectedItem = configured;
+            }
+            else if (PrinterCombo.Items.Count > 0)
+            {
+                var def = EscPosPrinter.DefaultPrinter();
+                PrinterCombo.SelectedItem = PrinterCombo.Items.Contains(def) ? def : PrinterCombo.Items[0];
+            }
+
+            if (printers.Count == 0)
+                StatusText.Text = "لم يتم العثور على طابعات مثبتة على هذا الجهاز.";
+        }
+
+        private void RefreshPrinters_Click(object sender, RoutedEventArgs e)
+        {
+            LoadPrinters();
+        }
+
+        private void Save_Click(object sender, RoutedEventArgs e)
+        {
+            SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
+            SettingsRepo.Set("currency", CurrencyBox.Text.Trim());
+            SettingsRepo.Set("receipt_footer", FooterBox.Text.Trim());
+            SettingsRepo.Set("business_day_start_hour", DayStartBox.Text.Trim());
+            SettingsRepo.Set("auto_backup_enabled", BackupCheck.IsChecked == true ? "1" : "0");
+            SettingsRepo.Set("rental_price_30min", Money.Format(Money.Parse(Rate30Box.Text)));
+            SettingsRepo.Set("rental_price_60min", Money.Format(Money.Parse(Rate60Box.Text)));
+            SettingsRepo.Set("rental_price_open_half_hour", Money.Format(Money.Parse(RateOpenBox.Text)));
+
+            var printer = PrinterCombo.SelectedItem as string;
+            SettingsRepo.Set("printer_name", printer ?? "");
+
+            StatusText.Text = "تم حفظ الإعدادات.";
+            if (SettingsChanged != null) SettingsChanged();
+        }
+
+        private void Backup_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var path = Backup.BackupNow();
+                StatusText.Text = "تم إنشاء نسخة احتياطية: " + path;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "تعذر إنشاء النسخة الاحتياطية: " + ex.Message;
+            }
+        }
+
+        private void CheckUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            StatusText.Text = "جاري فحص التحديثات...";
+            try
+            {
+                var info = UpdateChecker.Check();
+                if (info == null) StatusText.Text = "لا يوجد تحديث جديد. الإصدار الحالي " + UpdateChecker.CurrentVersion;
+                else StatusText.Text = "يوجد تحديث جديد: " + info.Version + " — " + info.Url;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "تعذر فحص التحديثات: " + ex.Message;
+            }
+        }
+
+        private void OpenData_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var folder = System.IO.Path.GetDirectoryName(Db.DbPath);
+                Process.Start("explorer.exe", "\"" + folder + "\"");
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "تعذر فتح المجلد: " + ex.Message;
+            }
+        }
+    }
+}

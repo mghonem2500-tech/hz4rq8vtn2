@@ -1,0 +1,260 @@
+using System;
+using System.Data.SQLite;
+
+namespace CafeCashier.Data
+{
+    public static class Schema
+    {
+        public const int Version = 1;
+
+        private const string Ddl = @"
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+CREATE TABLE IF NOT EXISTS cafe_tables (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'regular',
+    section TEXT NOT NULL DEFAULT 'main',
+    capacity INTEGER NOT NULL DEFAULT 4,
+    customer_name TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS items (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price REAL NOT NULL DEFAULT 0,
+    category TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS order_lines (
+    id TEXT PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    item_id TEXT,
+    item_name TEXT NOT NULL,
+    price REAL NOT NULL DEFAULT 0,
+    quantity REAL NOT NULL DEFAULT 1,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    shift_id TEXT,
+    business_date TEXT
+);
+CREATE TABLE IF NOT EXISTS rentals (
+    id TEXT PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    rental_type TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    duration_seconds INTEGER NOT NULL DEFAULT 0,
+    price REAL NOT NULL DEFAULT 0,
+    rate_30 REAL NOT NULL DEFAULT 0,
+    rate_60 REAL NOT NULL DEFAULT 0,
+    rate_open REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    shift_id TEXT,
+    business_date TEXT,
+    closed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS shifts (
+    shift_id TEXT PRIMARY KEY,
+    cashier_name TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT,
+    start_cash REAL NOT NULL DEFAULT 0,
+    counted_cash REAL,
+    expected_cash REAL,
+    status TEXT NOT NULL DEFAULT 'open',
+    business_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS drawer_moves (
+    id TEXT PRIMARY KEY,
+    shift_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    reason TEXT,
+    created_at TEXT NOT NULL,
+    business_date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sales (
+    id TEXT PRIMARY KEY,
+    invoice_no TEXT,
+    sale_group_id TEXT,
+    table_id TEXT,
+    table_name TEXT,
+    item_name TEXT NOT NULL,
+    price REAL NOT NULL DEFAULT 0,
+    quantity REAL NOT NULL DEFAULT 1,
+    line_total REAL NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL DEFAULT 'item',
+    payment_method TEXT NOT NULL DEFAULT 'cash',
+    customer_name TEXT,
+    discount REAL NOT NULL DEFAULT 0,
+    business_date TEXT NOT NULL,
+    closed_at TEXT NOT NULL,
+    shift_id TEXT
+);
+CREATE TABLE IF NOT EXISTS invoice_seq (
+    business_date TEXT PRIMARY KEY,
+    last_no INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_order_lines_table ON order_lines(table_id);
+CREATE INDEX IF NOT EXISTS ix_rentals_table ON rentals(table_id, status);
+CREATE INDEX IF NOT EXISTS ix_sales_business_date ON sales(business_date);
+CREATE INDEX IF NOT EXISTS ix_sales_shift ON sales(shift_id);
+CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
+";
+
+        public static void Ensure(SQLiteConnection conn)
+        {
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = Ddl;
+                cmd.ExecuteNonQuery();
+            }
+
+            if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
+            if (Count(conn, "SELECT COUNT(*) FROM items") == 0) SeedItems(conn);
+            SeedSettings(conn);
+
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', @v)";
+                cmd.Parameters.AddWithValue("@v", Version.ToString());
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private static int Count(SQLiteConnection conn, string sql)
+        {
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = sql;
+                var v = cmd.ExecuteScalar();
+                return v == null || v == DBNull.Value ? 0 : Convert.ToInt32(v);
+            }
+        }
+
+        private static void SeedTables(SQLiteConnection conn)
+        {
+            var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            for (int i = 1; i <= 20; i++)
+            {
+                InsertTable(conn, "table" + i.ToString(), "ترابيزة " + i.ToString(), "regular", i, now);
+            }
+            InsertTable(conn, "ps1", "بلايستيشن 1", "rental", 21, now);
+            InsertTable(conn, "ps2", "بلايستيشن 2", "rental", 22, now);
+            InsertTable(conn, "billiard1", "بلياردو", "rental", 23, now);
+        }
+
+        private static void InsertTable(SQLiteConnection conn, string id, string name, string type, int sort, string now)
+        {
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = @"INSERT INTO cafe_tables(id, name, type, section, capacity, customer_name, sort_order, is_active, created_at, updated_at)
+                                    VALUES(@id, @name, @type, 'main', 4, '', @sort, 1, @now, @now)";
+                cmd.Parameters.AddWithValue("@id", id);
+                cmd.Parameters.AddWithValue("@name", name);
+                cmd.Parameters.AddWithValue("@type", type);
+                cmd.Parameters.AddWithValue("@sort", sort);
+                cmd.Parameters.AddWithValue("@now", now);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private static void SeedItems(SQLiteConnection conn)
+        {
+            // A starter menu for the cafe: drinks, fruit, shisha. Mohamed edits these in "الأصناف".
+            string[,] data = new string[,] {
+                {"شاي", "10", "مشروبات ساخنة"},
+                {"شاي بالنعناع", "12", "مشروبات ساخنة"},
+                {"قهوة تركي", "20", "مشروبات ساخنة"},
+                {"قهوة فرنساوي", "25", "مشروبات ساخنة"},
+                {"إسبريسو", "30", "مشروبات ساخنة"},
+                {"نسكافيه", "25", "مشروبات ساخنة"},
+                {"كابتشينو", "35", "مشروبات ساخنة"},
+                {"لاتيه", "35", "مشروبات ساخنة"},
+                {"سحلب", "30", "مشروبات ساخنة"},
+                {"بيبسي", "15", "مشروبات باردة"},
+                {"كوكاكولا", "15", "مشروبات باردة"},
+                {"سبرايت", "15", "مشروبات باردة"},
+                {"مياه معدنية", "7", "مشروبات باردة"},
+                {"ريد بول", "45", "مشروبات باردة"},
+                {"آيس كوفي", "40", "مشروبات باردة"},
+                {"ميلك شيك", "40", "مشروبات باردة"},
+                {"عصير برتقال", "30", "عصائر"},
+                {"عصير مانجو", "35", "عصائر"},
+                {"عصير فراولة", "35", "عصائر"},
+                {"عصير جوافة", "30", "عصائر"},
+                {"ليمون بالنعناع", "25", "عصائر"},
+                {"عصير مشكل", "40", "عصائر"},
+                {"فواكه مشكلة", "60", "فواكه"},
+                {"طبق بطيخ", "35", "فواكه"},
+                {"طبق مانجو", "45", "فواكه"},
+                {"شيشة تفاحتين", "45", "شيشة"},
+                {"شيشة عنب", "45", "شيشة"},
+                {"شيشة معسل", "40", "شيشة"},
+                {"شيشة ليمون نعناع", "50", "شيشة"},
+                {"رأس زيادة", "15", "شيشة"},
+                {"بطاطس شيبسي", "15", "سناكس"},
+                {"ساندوتش جبنة", "25", "سناكس"},
+                {"ساندوتش بسطرمة", "35", "سناكس"},
+                {"مكسرات", "40", "سناكس"}
+            };
+
+            var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            for (int i = 0; i < data.GetLength(0); i++)
+            {
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"INSERT INTO items(id, name, price, category, sort_order, is_active, created_at, updated_at)
+                                        VALUES(@id, @name, @price, @cat, @sort, 1, @now, @now)";
+                    cmd.Parameters.AddWithValue("@id", "itm_" + (i + 1).ToString("000"));
+                    cmd.Parameters.AddWithValue("@name", data[i, 0]);
+                    cmd.Parameters.AddWithValue("@price", double.Parse(data[i, 1], System.Globalization.CultureInfo.InvariantCulture));
+                    cmd.Parameters.AddWithValue("@cat", data[i, 2]);
+                    cmd.Parameters.AddWithValue("@sort", i + 1);
+                    cmd.Parameters.AddWithValue("@now", now);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static void SeedSettings(SQLiteConnection conn)
+        {
+            string[,] defaults = new string[,] {
+                {"cafe_name", "كافيه العميد"},
+                {"currency", "ج.م"},
+                {"printer_name", ""},
+                {"receipt_footer", "شكراً لزيارتكم - نتشرف بخدمتكم"},
+                {"rental_price_30min", "15"},
+                {"rental_price_60min", "30"},
+                {"rental_price_open_half_hour", "15"},
+                {"auto_backup_enabled", "1"},
+                {"business_day_start_hour", "7"},
+                {"last_backup_date", ""},
+                {"last_update_check", ""}
+            };
+
+            for (int i = 0; i < defaults.GetLength(0); i++)
+            {
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "INSERT OR IGNORE INTO settings(key, value) VALUES(@k, @v)";
+                    cmd.Parameters.AddWithValue("@k", defaults[i, 0]);
+                    cmd.Parameters.AddWithValue("@v", defaults[i, 1]);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+    }
+}

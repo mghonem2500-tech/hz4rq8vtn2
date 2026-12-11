@@ -1,0 +1,62 @@
+using System;
+using CafeCashier.Data;
+
+namespace CafeCashier.Services
+{
+    public class RentalQuote
+    {
+        public decimal Amount { get; set; }
+        public TimeSpan Display { get; set; }
+        public bool Expired { get; set; }
+        public bool CountUp { get; set; }
+        public int HalfHours { get; set; }
+        public string TypeLabel { get; set; }
+    }
+
+    public static class RentalMath
+    {
+        public const int GraceMinutes = 5;
+
+        public static string TypeLabel(string rentalType)
+        {
+            switch ((rentalType ?? "").ToLowerInvariant())
+            {
+                case "30min": return "نصف ساعة";
+                case "60min": return "ساعة";
+                case "open": return "مفتوح";
+                default: return rentalType;
+            }
+        }
+
+        public static RentalQuote Quote(Rental rental, DateTime now)
+        {
+            var quote = new RentalQuote { TypeLabel = TypeLabel(rental.RentalType) };
+            if (rental == null) return quote;
+
+            var elapsed = now - rental.StartTime;
+            if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+
+            if (rental.IsOpenMode)
+            {
+                var minutes = (int)Math.Floor(elapsed.TotalMinutes);
+                var chargeable = Math.Max(0, minutes - GraceMinutes);
+                var halfHours = chargeable / 30;
+                if (minutes > 0 && halfHours == 0) halfHours = 1;
+                quote.HalfHours = halfHours;
+                quote.Amount = halfHours * rental.Rate30;
+                quote.Display = elapsed;
+                quote.CountUp = true;
+                quote.Expired = false;
+            }
+            else
+            {
+                var remaining = TimeSpan.FromSeconds(rental.DurationSeconds) - elapsed;
+                quote.Display = remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
+                quote.Amount = rental.Price;
+                quote.Expired = remaining <= TimeSpan.Zero;
+                quote.CountUp = false;
+            }
+            return quote;
+        }
+    }
+}

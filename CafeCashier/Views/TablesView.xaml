@@ -1,0 +1,24 @@
+<UserControl x:Class="CafeCashier.Views.TablesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="الترابيزات" Style="{StaticResource H1}" />
+                <TextBlock x:Name="SummaryText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="14,0,0,5" />
+            </StackPanel>
+            <Button Content="تحديث" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Refresh_Click" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <WrapPanel x:Name="TablesPanel" Orientation="Horizontal" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,607 @@
+using System;
+using System.Collections.Generic;
+using System.Data.SQLite;
+using System.Globalization;
+using System.Linq;
+using CafeCashier.Services;
+
+namespace CafeCashier.Data
+{
+    public static class SettingsRepo
+    {
+        private static Dictionary<string, string> _cache;
+        private static readonly object _lock = new object();
+
+        public static void Invalidate()
+        {
+            lock (_lock) { _cache = null; }
+        }
+
+        private static Dictionary<string, string> All()
+        {
+            lock (_lock)
+            {
+                if (_cache != null) return _cache;
+                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var row in Db.Query("SELECT key, value FROM settings", r =>
+                    new KeyValuePair<string, string>(Db.S(r, "key"), Db.S(r, "value"))))
+                {
+                    if (row.Key != null) map[row.Key] = row.Value;
+                }
+                _cache = map;
+                return map;
+            }
+        }
+
+        public static string Get(string key, string fallback)
+        {
+            string v;
+            if (All().TryGetValue(key, out v) && v != null) return v;
+            return fallback;
+        }
+
+        public static void Set(string key, string value)
+        {
+            Db.Exec("INSERT INTO settings(key, value) VALUES(@p0, @p1) " +
+                    "ON CONFLICT(key) DO UPDATE SET value = @p1", key, value);
+            Invalidate();
+        }
+
+        public static decimal GetDecimal(string key, decimal fallback)
+        {
+            var raw = Get(key, null);
+            if (string.IsNullOrWhiteSpace(raw)) return fallback;
+            decimal v;
+            if (decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out v)) return v;
+            return fallback;
+        }
+
+        public static int GetInt(string key, int fallback)
+        {
+            var raw = Get(key, null);
+            if (string.IsNullOrWhiteSpace(raw)) return fallback;
+            int v;
+            if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return v;
+            return fallback;
+        }
+
+        public static string CafeName { get { return Get("cafe_name", "كافيه العميد"); } }
+        public static string PrinterName { get { return Get("printer_name", ""); } }
+        public static string Footer { get { return Get("receipt_footer", "شكراً لزيارتكم"); } }
+    }
+
+    public static class TableRepo
+    {
+        private static CafeTable Map(SQLiteDataReader r)
+        {
+            return new CafeTable
+            {
+                Id = Db.S(r, "id"),
+                Name = Db.S(r, "name"),
+                Type = Db.S(r, "type"),
+                Section = Db.S(r, "section"),
+                Capacity = Db.I(r, "capacity"),
+                CustomerName = Db.S(r, "customer_name"),
+                SortOrder = Db.I(r, "sort_order")
+            };
+        }
+
+        public static List<CafeTable> All()
+        {
+            return Db.Query("SELECT * FROM cafe_tables WHERE is_active = 1 ORDER BY sort_order, name", Map);
+        }
+
+        public static CafeTable Get(string id)
+        {
+            return Db.QuerySingle("SELECT * FROM cafe_tables WHERE id = @p0", Map, id);
+        }
+
+        public static void SetCustomer(string tableId, string customerName)
+        {
+            Db.Exec("UPDATE cafe_tables SET customer_name = @p0, updated_at = @p1 WHERE id = @p2",
+                customerName ?? "", DateTime.Now, tableId);
+        }
+
+        public static List<TableStatus> Statuses()
+        {
+            var tables = All();
+            var orderTotals = new Dictionary<string, Tuple<decimal, int>>();
+            foreach (var row in Db.Query(
+                "SELECT table_id, SUM(price * quantity) AS total, COUNT(*) AS cnt FROM order_lines GROUP BY table_id",
+                r => new { Id = Db.S(r, "table_id"), Total = Db.D(r, "total"), Count = Db.I(r, "cnt") }))
+            {
+                orderTotals[row.Id] = Tuple.Create(row.Total, row.Count);
+            }
+
+            var rentals = new Dictionary<string, Rental>();
+            foreach (var rental in Db.Query("SELECT * FROM rentals WHERE status = 'active'", RentalRepo.Map))
+            {
+                rentals[rental.TableId] = rental;
+            }
+
+            var result = new List<TableStatus>();
+            foreach (var t in tables)
+            {
+                var status = new TableStatus { Table = t, CustomerName = t.CustomerName ?? "" };
+                Tuple<decimal, int> agg;
+                if (orderTotals.TryGetValue(t.Id, out agg))
+                {
+                    status.OrdersTotal = agg.Item1;
+                    status.OrderCount = agg.Item2;
+                }
+                Rental active;
+                if (rentals.TryGetValue(t.Id, out active)) status.ActiveRental = active;
+                result.Add(status);
+            }
+            return result;
+        }
+
+        /// <summary>Moves the whole open session (orders, rental timer, customer) to another table.</summary>
+        public static void MoveSession(string fromId, string toId)
+        {
+            var source = Get(fromId);
+            var target = Get(toId);
+            if (source == null || target == null) throw new InvalidOperationException("ترابيزة غير موجودة");
+
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, "UPDATE order_lines SET table_id = @p0 WHERE table_id = @p1", toId, fromId))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE rentals SET table_id = @p0 WHERE table_id = @p1 AND status = 'active'", toId, fromId))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = @p0, updated_at = @p1 WHERE id = @p2",
+                    source.CustomerName ?? "", DateTime.Now, toId))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = '', updated_at = @p0 WHERE id = @p1", DateTime.Now, fromId))
+                    cmd.ExecuteNonQuery();
+            });
+        }
+
+        /// <summary>Merges another table's session into this one, joining the customer names.</summary>
+        public static void MergeSession(string fromId, string toId)
+        {
+            var source = Get(fromId);
+            var target = Get(toId);
+            if (source == null || target == null) throw new InvalidOperationException("ترابيزة غير موجودة");
+
+            var name = (target.CustomerName ?? "").Trim();
+            var other = (source.CustomerName ?? "").Trim();
+            if (name.Length == 0) name = other;
+            else if (other.Length > 0 && !string.Equals(name, other, StringComparison.Ordinal)) name = name + " + " + other;
+
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, "UPDATE order_lines SET table_id = @p0 WHERE table_id = @p1", toId, fromId))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE rentals SET table_id = @p0 WHERE table_id = @p1 AND status = 'active'", toId, fromId))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = @p0, updated_at = @p1 WHERE id = @p2", name, DateTime.Now, toId))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = '', updated_at = @p0 WHERE id = @p1", DateTime.Now, fromId))
+                    cmd.ExecuteNonQuery();
+            });
+        }
+    }
+
+    public static class ItemRepo
+    {
+        private static MenuItem Map(SQLiteDataReader r)
+        {
+            return new MenuItem
+            {
+                Id = Db.S(r, "id"),
+                Name = Db.S(r, "name"),
+                Price = Db.D(r, "price"),
+                Category = Db.S(r, "category"),
+                SortOrder = Db.I(r, "sort_order"),
+                IsActive = Db.B(r, "is_active")
+            };
+        }
+
+        public static List<MenuItem> All(bool onlyActive)
+        {
+            var sql = onlyActive
+                ? "SELECT * FROM items WHERE is_active = 1 ORDER BY category, sort_order, name"
+                : "SELECT * FROM items ORDER BY category, sort_order, name";
+            return Db.Query(sql, Map);
+        }
+
+        public static List<string> Categories()
+        {
+            var list = Db.Query("SELECT DISTINCT category FROM items WHERE is_active = 1 AND category <> '' ORDER BY category",
+                r => Db.S(r, "category"));
+            return list.Where(c => !string.IsNullOrWhiteSpace(c)).ToList();
+        }
+
+        public static void Save(MenuItem item)
+        {
+            if (string.IsNullOrWhiteSpace(item.Id)) item.Id = "itm_" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            Db.Exec(@"INSERT INTO items(id, name, price, category, sort_order, is_active, created_at, updated_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p6)
+                      ON CONFLICT(id) DO UPDATE SET name = @p1, price = @p2, category = @p3,
+                        sort_order = @p4, is_active = @p5, updated_at = @p6",
+                item.Id, item.Name, item.Price, item.Category ?? "", item.SortOrder, item.IsActive ? 1 : 0, DateTime.Now);
+        }
+
+        public static void Delete(string id)
+        {
+            Db.Exec("DELETE FROM items WHERE id = @p0", id);
+        }
+    }
+
+    public static class OrderRepo
+    {
+        private static OrderLine Map(SQLiteDataReader r)
+        {
+            return new OrderLine
+            {
+                Id = Db.S(r, "id"),
+                TableId = Db.S(r, "table_id"),
+                ItemId = Db.S(r, "item_id"),
+                ItemName = Db.S(r, "item_name"),
+                Price = Db.D(r, "price"),
+                Quantity = Db.D(r, "quantity"),
+                Notes = Db.S(r, "notes"),
+                CreatedAt = Db.Dt(r, "created_at")
+            };
+        }
+
+        public static List<OrderLine> ForTable(string tableId)
+        {
+            return Db.Query("SELECT * FROM order_lines WHERE table_id = @p0 ORDER BY created_at", Map, tableId);
+        }
+
+        public static void Add(string tableId, string itemId, string itemName, decimal price, decimal qty, string notes, string shiftId)
+        {
+            Db.Exec(@"INSERT INTO order_lines(id, table_id, item_id, item_name, price, quantity, notes, created_at, shift_id, business_date)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9)",
+                "ord_" + Guid.NewGuid().ToString("N").Substring(0, 12), tableId, itemId, itemName, price, qty,
+                notes ?? "", DateTime.Now, shiftId, BusinessDate.Key());
+        }
+
+        public static void SetQuantity(string lineId, decimal qty)
+        {
+            if (qty <= 0)
+            {
+                Db.Exec("DELETE FROM order_lines WHERE id = @p0", lineId);
+                return;
+            }
+            Db.Exec("UPDATE order_lines SET quantity = @p0 WHERE id = @p1", qty, lineId);
+        }
+
+        public static void SetNotes(string lineId, string notes)
+        {
+            Db.Exec("UPDATE order_lines SET notes = @p0 WHERE id = @p1", notes ?? "", lineId);
+        }
+
+        public static void Remove(string lineId)
+        {
+            Db.Exec("DELETE FROM order_lines WHERE id = @p0", lineId);
+        }
+
+        public static decimal Total(string tableId)
+        {
+            return Db.ScalarDecimal("SELECT COALESCE(SUM(price * quantity), 0) FROM order_lines WHERE table_id = @p0", tableId);
+        }
+
+        public static void Clear(string tableId)
+        {
+            Db.Exec("DELETE FROM order_lines WHERE table_id = @p0", tableId);
+        }
+    }
+
+    public static class RentalRepo
+    {
+        internal static Rental Map(SQLiteDataReader r)
+        {
+            return new Rental
+            {
+                Id = Db.S(r, "id"),
+                TableId = Db.S(r, "table_id"),
+                RentalType = Db.S(r, "rental_type"),
+                StartTime = Db.Dt(r, "start_time"),
+                DurationSeconds = Db.I(r, "duration_seconds"),
+                Price = Db.D(r, "price"),
+                Rate30 = Db.D(r, "rate_30"),
+                Rate60 = Db.D(r, "rate_60"),
+                RateOpen = Db.D(r, "rate_open"),
+                Status = Db.S(r, "status"),
+                ShiftId = Db.S(r, "shift_id"),
+                BusinessDate = Db.S(r, "business_date")
+            };
+        }
+
+        public static Rental Active(string tableId)
+        {
+            return Db.QuerySingle("SELECT * FROM rentals WHERE table_id = @p0 AND status = 'active' ORDER BY start_time DESC LIMIT 1", Map, tableId);
+        }
+
+        public static decimal Rate30 { get { return SettingsRepo.GetDecimal("rental_price_30min", 15m); } }
+        public static decimal Rate60 { get { return SettingsRepo.GetDecimal("rental_price_60min", 30m); } }
+        public static decimal RateOpen { get { return SettingsRepo.GetDecimal("rental_price_open_half_hour", 15m); } }
+
+        public static Rental Start(string tableId, string rentalType, string shiftId)
+        {
+            if (Active(tableId) != null) throw new InvalidOperationException("يوجد إيجار نشط على هذه الطاولة");
+
+            decimal price = 0m;
+            int duration = 0;
+            switch ((rentalType ?? "").ToLowerInvariant())
+            {
+                case "30min": price = Rate30; duration = 30 * 60; break;
+                case "60min": price = Rate60; duration = 60 * 60; break;
+                case "open": price = 0m; duration = 0; break;
+                default: throw new InvalidOperationException("نوع الإيجار غير معروف");
+            }
+
+            var rental = new Rental
+            {
+                Id = "rnt_" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                TableId = tableId,
+                RentalType = rentalType.ToLowerInvariant(),
+                StartTime = DateTime.Now,
+                DurationSeconds = duration,
+                Price = price,
+                Rate30 = Rate30,
+                Rate60 = Rate60,
+                RateOpen = RateOpen,
+                Status = "active",
+                ShiftId = shiftId,
+                BusinessDate = BusinessDate.Key()
+            };
+
+            Db.Exec(@"INSERT INTO rentals(id, table_id, rental_type, start_time, duration_seconds, price, rate_30, rate_60, rate_open, status, shift_id, business_date, closed_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, 'active', @p9, @p10, NULL)",
+                rental.Id, rental.TableId, rental.RentalType, rental.StartTime, rental.DurationSeconds,
+                rental.Price, rental.Rate30, rental.Rate60, rental.RateOpen, rental.ShiftId, rental.BusinessDate);
+            return rental;
+        }
+
+        public static void AddTime(string tableId, string extraType)
+        {
+            var rental = Active(tableId);
+            if (rental == null) throw new InvalidOperationException("لا يوجد إيجار نشط لهذه الطاولة");
+            if (rental.IsOpenMode) throw new InvalidOperationException("الإيجار المفتوح لا يقبل إضافة وقت");
+
+            int extraDuration = 0;
+            decimal extraPrice = 0m;
+            switch ((extraType ?? "").ToLowerInvariant())
+            {
+                case "30min": extraDuration = 30 * 60; extraPrice = rental.Rate30; break;
+                case "60min": extraDuration = 60 * 60; extraPrice = rental.Rate60; break;
+                default: throw new InvalidOperationException("نوع الوقت غير معروف");
+            }
+
+            Db.Exec("UPDATE rentals SET duration_seconds = duration_seconds + @p0, price = price + @p1 WHERE id = @p2",
+                extraDuration, extraPrice, rental.Id);
+        }
+
+        public static void Cancel(string tableId)
+        {
+            var rental = Active(tableId);
+            if (rental == null) return;
+            Db.Exec("UPDATE rentals SET status = 'cancelled', closed_at = @p0 WHERE id = @p1", DateTime.Now, rental.Id);
+        }
+
+        internal static void Close(SQLiteConnection conn, string rentalId)
+        {
+            using (var cmd = Db.Cmd(conn, "UPDATE rentals SET status = 'closed', closed_at = @p0 WHERE id = @p1", DateTime.Now, rentalId))
+                cmd.ExecuteNonQuery();
+        }
+    }
+
+    public static class ShiftRepo
+    {
+        private static Shift Map(SQLiteDataReader r)
+        {
+            return new Shift
+            {
+                ShiftId = Db.S(r, "shift_id"),
+                CashierName = Db.S(r, "cashier_name"),
+                StartTime = Db.Dt(r, "start_time"),
+                EndTime = Db.DtNull(r, "end_time"),
+                StartCash = Db.D(r, "start_cash"),
+                CountedCash = Db.DNull(r, "counted_cash"),
+                ExpectedCash = Db.DNull(r, "expected_cash"),
+                Status = Db.S(r, "status"),
+                BusinessDate = Db.S(r, "business_date")
+            };
+        }
+
+        public static Shift Active()
+        {
+            return Db.QuerySingle("SELECT * FROM shifts WHERE status = 'open' ORDER BY start_time DESC LIMIT 1", Map);
+        }
+
+        public static Shift Get(string id)
+        {
+            return Db.QuerySingle("SELECT * FROM shifts WHERE shift_id = @p0", Map, id);
+        }
+
+        public static Shift Open(string cashierName, decimal startCash)
+        {
+            var shift = new Shift
+            {
+                ShiftId = "SH_" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                CashierName = string.IsNullOrWhiteSpace(cashierName) ? "كاشير" : cashierName.Trim(),
+                StartTime = DateTime.Now,
+                StartCash = startCash,
+                Status = "open",
+                BusinessDate = BusinessDate.Key()
+            };
+            Db.Exec(@"INSERT INTO shifts(shift_id, cashier_name, start_time, start_cash, status, business_date)
+                      VALUES(@p0, @p1, @p2, @p3, 'open', @p4)",
+                shift.ShiftId, shift.CashierName, shift.StartTime, shift.StartCash, shift.BusinessDate);
+            return shift;
+        }
+
+        public static void AddMove(string shiftId, string kind, decimal amount, string reason)
+        {
+            Db.Exec(@"INSERT INTO drawer_moves(id, shift_id, kind, amount, reason, created_at, business_date)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                "mv_" + Guid.NewGuid().ToString("N").Substring(0, 10), shiftId, kind, amount, reason ?? "",
+                DateTime.Now, BusinessDate.Key());
+        }
+
+        public static List<DrawerMove> Moves(string shiftId)
+        {
+            return Db.Query("SELECT * FROM drawer_moves WHERE shift_id = @p0 ORDER BY created_at", r => new DrawerMove
+            {
+                Id = Db.S(r, "id"),
+                ShiftId = Db.S(r, "shift_id"),
+                Kind = Db.S(r, "kind"),
+                Amount = Db.D(r, "amount"),
+                Reason = Db.S(r, "reason"),
+                CreatedAt = Db.Dt(r, "created_at"),
+                BusinessDate = Db.S(r, "business_date")
+            }, shiftId);
+        }
+
+        public static ShiftTotals Totals(Shift shift)
+        {
+            var totals = new ShiftTotals();
+            if (shift == null) return totals;
+
+            totals.SalesTotal = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
+            totals.CashSales = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'cash'", shift.ShiftId);
+            totals.TransferSales = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'transfer'", shift.ShiftId);
+            totals.DiscountTotal = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(discount), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
+            totals.ItemsTotal = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND kind = 'item'", shift.ShiftId);
+            totals.RentalTotal = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND kind = 'rental'", shift.ShiftId);
+            totals.InvoiceCount = Db.ScalarInt(
+                "SELECT COUNT(DISTINCT sale_group_id) FROM sales WHERE shift_id = @p0", shift.ShiftId);
+
+            foreach (var move in Moves(shift.ShiftId))
+            {
+                if (string.Equals(move.Kind, "in", StringComparison.OrdinalIgnoreCase)) totals.CashIn += move.Amount;
+                else totals.CashOut += move.Amount;
+            }
+
+            totals.ExpectedDrawer = shift.StartCash + totals.CashSales + totals.CashIn - totals.CashOut;
+            return totals;
+        }
+
+        public static ShiftTotals Close(string shiftId, decimal countedCash)
+        {
+            var shift = Get(shiftId);
+            if (shift == null) throw new InvalidOperationException("الوردية غير موجودة");
+            var totals = Totals(shift);
+
+            Db.Exec("UPDATE shifts SET status = 'closed', end_time = @p0, counted_cash = @p1, expected_cash = @p2 WHERE shift_id = @p3",
+                DateTime.Now, countedCash, totals.ExpectedDrawer, shiftId);
+            return totals;
+        }
+    }
+
+    public static class SaleRepo
+    {
+        private static string NextInvoiceNo(SQLiteConnection conn, string businessDate, string now)
+        {
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO invoice_seq(business_date, last_no) VALUES(@p0, 1)
+                                            ON CONFLICT(business_date) DO UPDATE SET last_no = last_no + 1", businessDate))
+                cmd.ExecuteNonQuery();
+
+            int last;
+            using (var cmd = Db.Cmd(conn, "SELECT last_no FROM invoice_seq WHERE business_date = @p0", businessDate))
+                last = Convert.ToInt32(cmd.ExecuteScalar());
+
+            return "INV-" + businessDate.Replace("-", "") + "-" + last.ToString("0000");
+        }
+
+        /// <summary>
+        /// Closes a table: writes the sale rows, frees the orders, ends the rental and returns the receipt model.
+        /// </summary>
+        public static ReceiptModel Settle(string tableId, string paymentMethod, decimal discount, Shift shift, string cashierName)
+        {
+            var table = TableRepo.Get(tableId);
+            if (table == null) throw new InvalidOperationException("الترابيزة غير موجودة");
+
+            var lines = OrderRepo.ForTable(tableId);
+            var rental = RentalRepo.Active(tableId);
+            var quote = rental == null ? null : RentalMath.Quote(rental, DateTime.Now);
+
+            if (lines.Count == 0 && rental == null)
+                throw new InvalidOperationException("لا يوجد حساب على هذه الترابيزة");
+
+            var subtotal = lines.Sum(l => l.LineTotal) + (quote != null ? quote.Amount : 0m);
+            if (discount < 0) discount = 0;
+            if (discount > subtotal) discount = subtotal;
+            var total = subtotal - discount;
+
+            var receipt = new ReceiptModel
+            {
+                BusinessName = SettingsRepo.CafeName,
+                ClosedAt = DateTime.Now,
+                Cashier = cashierName ?? (shift != null ? shift.CashierName : ""),
+                TableName = table.Name,
+                CustomerName = table.CustomerName ?? "",
+                PaymentMethod = paymentMethod,
+                FooterMessage = SettingsRepo.Footer,
+                Subtotal = subtotal,
+                Discount = discount,
+                Total = total
+            };
+
+            var businessDate = BusinessDate.Key();
+            var groupId = "sg_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var shiftId = shift != null ? shift.ShiftId : null;
+
+            Db.Tx(conn =>
+            {
+                var invoiceNo = NextInvoiceNo(conn, businessDate, DateTime.Now.ToString("HH:mm:ss"));
+                receipt.InvoiceNo = invoiceNo;
+
+                var grossRows = new List<Tuple<string, decimal, decimal, string, string>>(); // name, qty, gross, kind, notes
+                foreach (var line in lines)
+                    grossRows.Add(Tuple.Create(line.ItemName, line.Quantity, line.LineTotal, "item", line.Notes));
+                if (rental != null)
+                    grossRows.Add(Tuple.Create("إيجار " + table.Name + " (" + RentalMath.TypeLabel(rental.RentalType) + ")",
+                        1m, quote.Amount, "rental", ""));
+
+                var grossSum = grossRows.Sum(r => r.Item3);
+                var remainingDiscount = discount;
+                for (int i = 0; i < grossRows.Count; i++)
+                {
+                    var row = grossRows[i];
+                    decimal rowDiscount;
+                    if (i == grossRows.Count - 1) rowDiscount = remainingDiscount;
+                    else if (grossSum <= 0) rowDiscount = 0;
+                    else rowDiscount = Math.Round(discount * (row.Item3 / grossSum), 2);
+                    if (rowDiscount > remainingDiscount) rowDiscount = remainingDiscount;
+                    remainingDiscount -= rowDiscount;
+
+                    using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
+                                                     line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id)
+                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15)",
+                        "sale_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, groupId, tableId, table.Name,
+                        row.Item1, row.Item2 <= 0 ? 0m : row.Item3 / row.Item2, row.Item2, row.Item3, row.Item4,
+                        paymentMethod, table.CustomerName ?? "", rowDiscount, businessDate, DateTime.Now, shiftId))
+                        cmd.ExecuteNonQuery();
+
+                    receipt.Lines.Add(new ReceiptLine
+                    {
+                        Name = row.Item1,
+                        Quantity = row.Item2,
+                        Price = row.Item2 <= 0 ? row.Item3 : Math.Round(row.Item3 / row.Item2, 2),
+                        Total = row.Item3,
+                        Notes = row.Item5
+                    });
+                }
+
+                using (var cmd = Db.Cmd(conn, "DELETE FROM order_lines WHERE table_id = @p0", tableId))
+                    cmd.ExecuteNonQuery();
+                if (rental != null) RentalRepo.Close(conn, rental.Id);
+                using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = '', updated_at = @p0 WHERE id = @p1", DateTime.Now, tableId))
+                    cmd.ExecuteNonQuery();
+            });
+
+            return receipt;
+        }
+    }
+}
