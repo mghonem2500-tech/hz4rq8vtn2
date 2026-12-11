@@ -21,9 +21,98 @@ namespace CafeCashier.Data
 
         public static string DefaultPath()
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CafeCashier");
-            return Path.Combine(dir, "cafe.db");
+            return Path.Combine(ProgramDataFolder(), "cafe.db");
+        }
+
+        /// <summary>
+        /// The shop's data lives in a per-machine folder that no install, upgrade or uninstall touches.
+        /// </summary>
+        public static string ProgramDataFolder()
+        {
+            var root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            return Path.Combine(root, "GhonemPos", "data");
+        }
+
+        public static string FallbackFolder()
+        {
+            var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(root, "GhonemPos");
+        }
+
+        /// <summary>
+        /// Where earlier builds kept the file. Used once, to copy the data to its new home.
+        /// </summary>
+        public static List<string> LegacyPaths()
+        {
+            var list = new List<string>();
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            list.Add(Path.Combine(local, "CafeCashier", "cafe.db"));
+            list.Add(Path.Combine(local, "GhonemPos", "cafe.db"));
+            return list;
+        }
+
+        public static string ResolvePath()
+        {
+            var preferred = ProgramDataFolder();
+            if (CanWrite(preferred)) return Path.Combine(preferred, "cafe.db");
+
+            var fallback = FallbackFolder();
+            try { Directory.CreateDirectory(fallback); } catch { }
+            return Path.Combine(fallback, "cafe.db");
+        }
+
+        private static bool CanWrite(string folder)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                var probe = Path.Combine(folder, ".write-test");
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Copies an older data file into the new location once. The old file is never moved or deleted.
+        /// Returns the path it copied from, or null when there was nothing to copy.
+        /// </summary>
+        public static string MigrateLegacyIfNeeded(string targetPath)
+        {
+            if (string.IsNullOrEmpty(targetPath)) return null;
+            if (File.Exists(targetPath)) return null;
+
+            foreach (var legacy in LegacyPaths())
+            {
+                try
+                {
+                    if (!File.Exists(legacy)) continue;
+                    var dir = Path.GetDirectoryName(targetPath);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+
+                    // copy the database and its write-ahead log if it is there
+                    File.Copy(legacy, targetPath, false);
+                    foreach (var suffix in new[] { "-wal", "-shm" })
+                    {
+                        var side = legacy + suffix;
+                        if (File.Exists(side)) File.Copy(side, targetPath + suffix, true);
+                    }
+
+                    try
+                    {
+                        var note = Path.Combine(Path.GetDirectoryName(targetPath), "migrated-from.txt");
+                        File.WriteAllText(note,
+                            "Copied the cafe data from: " + legacy + Environment.NewLine +
+                            "Copied at: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + Environment.NewLine +
+                            "The original file was left untouched." + Environment.NewLine);
+                    }
+                    catch { }
+                    return legacy;
+                }
+                catch { }
+            }
+            return null;
         }
 
         public static SQLiteConnection Open()
