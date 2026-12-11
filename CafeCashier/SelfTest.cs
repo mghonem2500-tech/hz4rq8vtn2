@@ -448,7 +448,7 @@ namespace CafeCashier
             for (int di = 0; di < dropItems.Length; di++)
             {
                 var it = new ComboBoxItem { Content = dropItems[di] };
-                if (di == 0) it.IsHighlighted = true;
+                if (di == 0) it.IsSelected = true;
                 dropStack.Children.Add(it);
             }
             dropMock.Child = dropStack;
