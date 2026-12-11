@@ -1,5 +1,6 @@
 using System;
 using System.Data.SQLite;
+using System.Globalization;
 
 namespace CafeCashier.Data
 {
@@ -149,7 +150,7 @@ CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
             var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             for (int i = 1; i <= 20; i++)
             {
-                InsertTable(conn, "table" + i.ToString(), "ترابيزة " + i.ToString(), "regular", i, now);
+                InsertTable(conn, "table" + i.ToString(CultureInfo.InvariantCulture), "ترابيزة " + i.ToString(CultureInfo.InvariantCulture), "regular", i, now);
             }
             InsertTable(conn, "ps1", "بلايستيشن 1", "rental", 21, now);
             InsertTable(conn, "ps2", "بلايستيشن 2", "rental", 22, now);
