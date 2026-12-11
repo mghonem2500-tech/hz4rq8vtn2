@@ -7,7 +7,6 @@ using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text;
 using System.Threading;
-using System.Web.Script.Serialization;
 using CafeCashier.Data;
 
 namespace CafeCashier.Services
@@ -22,7 +21,6 @@ namespace CafeCashier.Services
         private static HttpListener _listener;
         private static Thread _worker;
         private static volatile bool _running;
-        private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         private static string _page;
 
         public static bool Running { get { return _running; } }
@@ -495,7 +493,7 @@ namespace CafeCashier.Services
             {
                 var text = reader.ReadToEnd();
                 if (string.IsNullOrWhiteSpace(text)) return new Dictionary<string, object>();
-                var parsed = Json.Deserialize<Dictionary<string, object>>(text);
+                var parsed = Json.ParseObject(text);
                 return parsed ?? new Dictionary<string, object>();
             }
         }
