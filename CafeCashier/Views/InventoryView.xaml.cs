@@ -114,7 +114,6 @@ namespace CafeCashier.Views
             var selectedMaterial = RecipeMaterialBox.SelectedValue as string;
             RecipeMaterialBox.ItemsSource = null;
             RecipeMaterialBox.ItemsSource = materials;
-            RecipeMaterialBox.DisplayMemberPath = "Label";
             RecipeMaterialBox.SelectedValuePath = "Id";
             if (selectedMaterial != null) RecipeMaterialBox.SelectedValue = selectedMaterial;
 
@@ -122,7 +121,6 @@ namespace CafeCashier.Views
             _loadingRecipeItem = true;
             RecipeItemBox.ItemsSource = null;
             RecipeItemBox.ItemsSource = ItemRepo.All(false);
-            RecipeItemBox.DisplayMemberPath = "Name";
             RecipeItemBox.SelectedValuePath = "Id";
             if (selectedItem != null) RecipeItemBox.SelectedValue = selectedItem;
             if (RecipeItemBox.SelectedItem == null && RecipeItemBox.Items.Count > 0) RecipeItemBox.SelectedIndex = 0;
