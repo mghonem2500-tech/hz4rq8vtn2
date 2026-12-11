@@ -189,6 +189,26 @@ jobs:
           Compress-Archive -Path $stage -DestinationPath $zip
           Write-Host "Packaged $zip"
 
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y | Out-Null
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "ISCC.exe not found" }
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          & $iscc "/DAppVersion=$version" "installer\CafeCashier.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $setup = Get-ChildItem "installer\dist\*.exe" | Select-Object -First 1
+          if ($null -eq $setup) { throw "installer output not found" }
+          Copy-Item $setup.FullName (Join-Path $env:RUNNER_TEMP $setup.Name) -Force
+          Write-Host "Built installer $($setup.Name) ($($setup.Length) bytes)"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: ${{ runner.temp }}/CafeCashier-*-setup.exe
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -237,9 +257,11 @@ jobs:
           body: |
             نسخة ويندوز من كاشير الكافيه (C# WPF / .NET Framework 4.8).
 
-            - يعمل على Windows 7 SP1 و 8.1 و 10 و 11 (يحتاج .NET Framework 4.8).
-            - فك ضغط الملف وشغّل CafeCashier.exe
+            - مثبت ويندوز: شغّل ملف الـ setup.exe المرفق (يثبت .NET Framework 4.8 تلقائياً إن لم يكن موجوداً).
+            - يعمل على Windows 7 SP1 و 8.1 و 10 و 11.
+            - أيضاً نسخة محمولة (zip) وصور الشاشات.
           files: |
+            ${{ runner.temp }}/CafeCashier-*-setup.exe
             ${{ runner.temp }}/CafeCashier-win.zip
             ${{ runner.temp }}/CafeCashier-screens.zip
           fail_on_unmatched_files: true
