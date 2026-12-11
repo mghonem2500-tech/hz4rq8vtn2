@@ -147,6 +147,29 @@ namespace CafeCashier
                 ShiftRepo.Close(shift.ShiftId, totals.ExpectedDrawer);
                 Check("shift closed", ShiftRepo.Active() == null);
 
+                // --- expenses, treasury and reports (stage two, batch A) ---
+                var today = BusinessDate.Key();
+                ExpenseRepo.Add("كهرباء ومياه", "فاتورة كهرباء تجريبية", 75m, shift.ShiftId);
+                CheckMoney("expense total", ExpenseRepo.Total(today, today), 75m);
+                Check("expense category", ExpenseRepo.TotalsByCategory(today, today).Count == 1);
+
+                TreasuryRepo.Add("in", 500m, "رأس مال");
+                TreasuryRepo.Add("out", 200m, "مشتريات");
+                CheckMoney("treasury balance", TreasuryRepo.Balance(), 300m);
+                CheckMoney("treasury in", TreasuryRepo.InTotal(today, today), 500m);
+                CheckMoney("treasury out", TreasuryRepo.OutTotal(today, today), 200m);
+
+                var reportSales = ReportRepo.SalesTotal(today, today);
+                CheckMoney("report sales total", reportSales, (expected - 5m) + rentalReceipt.Total);
+                var byCategory = ReportRepo.SalesByCategory(today, today);
+                Check("report by category", byCategory.Count >= 2, byCategory.Count.ToString());
+                Check("report has the rental category", byCategory.Exists(r => r.Name == "إيجار"));
+                Check("report by item", ReportRepo.SalesByItem(today, today, 10).Count > 0);
+                Check("report by table", ReportRepo.SalesByTable(today, today).Count > 0);
+                Check("report by shift", ReportRepo.SalesByShift(today, today).Count > 0);
+                Check("report invoice count", ReportRepo.InvoiceCount(today, today) == 2,
+                    ReportRepo.InvoiceCount(today, today).ToString());
+
                 // --- backup ---
                 var backupPath = Backup.BackupNow();
                 Check("backup file", File.Exists(backupPath), backupPath);
@@ -183,30 +206,50 @@ namespace CafeCashier
 
                 Directory.CreateDirectory(dir);
 
-                var tables = new TablesView();
-                tables.Build();
-                RenderElement(tables, Path.Combine(dir, "01-tables.png"));
+                foreach (var theme in new[] { ThemeManager.Light, ThemeManager.Dark })
+                {
+                    ThemeManager.Apply(theme);
+                    var suffix = theme == ThemeManager.Dark ? "-dark" : "-light";
 
-                var detail = new TableDetailView("table1");
-                detail.Load();
-                RenderElement(detail, Path.Combine(dir, "02-order.png"));
+                    var tables = new TablesView();
+                    tables.Build();
+                    RenderElement(tables, Path.Combine(dir, "01-tables" + suffix + ".png"));
 
-                var rentalView = new TableDetailView("ps1");
-                rentalView.Load();
-                RenderElement(rentalView, Path.Combine(dir, "03-rental.png"));
+                    var detail = new TableDetailView("table1");
+                    detail.Load();
+                    RenderElement(detail, Path.Combine(dir, "02-order" + suffix + ".png"));
 
-                var shiftView = new ShiftView();
-                shiftView.Refresh();
-                RenderElement(shiftView, Path.Combine(dir, "04-shift.png"));
+                    var rentalView = new TableDetailView("ps1");
+                    rentalView.Load();
+                    RenderElement(rentalView, Path.Combine(dir, "03-rental" + suffix + ".png"));
 
-                var itemsView = new ItemsView();
-                itemsView.Refresh();
-                RenderElement(itemsView, Path.Combine(dir, "05-items.png"));
+                    var shiftView = new ShiftView();
+                    shiftView.Refresh();
+                    RenderElement(shiftView, Path.Combine(dir, "04-shift" + suffix + ".png"));
 
-                var settingsView = new SettingsView();
-                settingsView.LoadValues();
-                settingsView.LoadPrinters();
-                RenderElement(settingsView, Path.Combine(dir, "06-settings.png"));
+                    var itemsView = new ItemsView();
+                    itemsView.Refresh();
+                    RenderElement(itemsView, Path.Combine(dir, "05-items" + suffix + ".png"));
+
+                    var settingsView = new SettingsView();
+                    settingsView.LoadValues();
+                    settingsView.LoadPrinters();
+                    RenderElement(settingsView, Path.Combine(dir, "06-settings" + suffix + ".png"));
+
+                    var reportsView = new ReportsView();
+                    reportsView.Load();
+                    RenderElement(reportsView, Path.Combine(dir, "10-reports" + suffix + ".png"));
+
+                    var expensesView = new ExpensesView();
+                    expensesView.Refresh();
+                    RenderElement(expensesView, Path.Combine(dir, "11-expenses" + suffix + ".png"));
+
+                    var treasuryView = new TreasuryView();
+                    treasuryView.Refresh();
+                    RenderElement(treasuryView, Path.Combine(dir, "12-treasury" + suffix + ".png"));
+                }
+
+                ThemeManager.Apply(ThemeManager.Light);
 
                 var receipt = BuildDemoReceipt();
                 SavePng(ReceiptRenderer.Render(receipt), Path.Combine(dir, "07-receipt.png"));
@@ -251,6 +294,12 @@ namespace CafeCashier
 
             ShiftRepo.AddMove(shift.ShiftId, "in", 200m, "إيداع من المدير");
             ShiftRepo.AddMove(shift.ShiftId, "out", 75m, "شراء ثلج");
+
+            ExpenseRepo.Add("كهرباء ومياه", "فاتورة كهرباء شهر ديسمبر", 1250m, shift.ShiftId);
+            ExpenseRepo.Add("مستلزمات", "أكواب وشيش", 320m, shift.ShiftId);
+            ExpenseRepo.Add("صيانة", "صيانة ماكينة القهوة", 450m, shift.ShiftId);
+            TreasuryRepo.Add("in", 3000m, "رأس مال افتتاحي");
+            TreasuryRepo.Add("out", 900m, "مشتريات من السوق");
         }
 
         private static ReceiptModel BuildDemoReceipt()
