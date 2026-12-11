@@ -511,7 +511,7 @@ namespace CafeCashier
             try
             {
                 var args = "--headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check " +
-                           "--user-data-dir=\"" + profile + "\" --window-size=390,900 " +
+                           "--user-data-dir=\"" + profile + "\" --force-device-scale-factor=1 --window-size=500,1000 " +
                            "--virtual-time-budget=6000 --screenshot=\"" + outPath + "\" \"" + url + "\"";
                 var info = new ProcessStartInfo(edge, args) { UseShellExecute = false, CreateNoWindow = true };
                 var process = Process.Start(info);
