@@ -371,6 +371,11 @@ namespace CafeCashier
 
                 ThemeManager.Apply(ThemeManager.Light);
 
+                RenderFirstRun(dir, "light");
+                ThemeManager.Apply(ThemeManager.Dark);
+                RenderFirstRun(dir, "dark");
+                ThemeManager.Apply(ThemeManager.Light);
+
                 NetworkTest(dir);
 
                 var receipt = BuildDemoReceipt();
@@ -399,6 +404,46 @@ namespace CafeCashier
         /// Starts the shop server on a test port and drives the same calls the phone page
         /// makes, then captures the page itself with headless Edge so the phone UI can be seen.
         /// </summary>
+
+        /// <summary>
+        /// The first-run set: splash, each setup step, and the login screen.
+        /// Rendered offscreen, so the windows' own Prepare() is called instead of Loaded.
+        /// </summary>
+        private static void RenderFirstRun(string dir, string suffix)
+        {
+            var splash = new SplashWindow();
+            RenderWindowContent(splash, 560, 320, Path.Combine(dir, "30-splash-" + suffix + ".png"));
+
+            var login = new LoginWindow();
+            login.Prepare();
+            RenderWindowContent(login, 820, 500, Path.Combine(dir, "31-login-" + suffix + ".png"));
+
+            for (var step = 0; step <= 5; step++)
+            {
+                var setup = new SetupWindow();
+                setup.Prepare();
+                setup.ShowStepForRender(step);
+                RenderWindowContent(setup, 900, 600, Path.Combine(dir, "32-setup-" + step.ToString() + "-" + suffix + ".png"));
+            }
+        }
+
+        private static void RenderWindowContent(Window window, int width, int height, string path)
+        {
+            var content = window.Content as FrameworkElement;
+            if (content == null) return;
+            window.Content = null;
+
+            var host = new Border
+            {
+                Width = width,
+                Height = height,
+                Background = (Brush)Application.Current.Resources["BgBrush"],
+                Child = content,
+                FlowDirection = FlowDirection.RightToLeft
+            };
+            RenderElement(host, path);
+        }
+
         private static void NetworkTest(string dir)
         {
             const int port = 8799;
