@@ -38,6 +38,36 @@ namespace CafeCashier.Services
             return target;
         }
 
+        /// <summary>
+        /// Takes a timestamped copy of the database before a new version touches the schema.
+        /// Returns the backup path, or null when this is the same version as last run.
+        /// </summary>
+        public static string BackupBeforeUpgrade()
+        {
+            try
+            {
+                if (!File.Exists(Db.DbPath)) return null;
+                var lastVersion = "";
+                try { lastVersion = SettingsRepo.Get("app_version", ""); } catch { return null; }
+                if (string.Equals(lastVersion, UpdateChecker.CurrentVersion, StringComparison.Ordinal)) return null;
+                if (string.IsNullOrEmpty(lastVersion)) return null;   // brand new database, nothing to protect
+
+                var path = BackupNow();
+                SettingsRepo.Set("previous_app_version", lastVersion);
+                SettingsRepo.Set("app_version", UpdateChecker.CurrentVersion);
+                return path;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public static void MarkVersion()
+        {
+            try { SettingsRepo.Set("app_version", UpdateChecker.CurrentVersion); } catch { }
+        }
+
         public static void RunIfDue()
         {
             if (SettingsRepo.GetInt("auto_backup_enabled", 1) != 1) return;
