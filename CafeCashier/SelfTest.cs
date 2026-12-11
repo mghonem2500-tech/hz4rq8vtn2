@@ -294,12 +294,30 @@ namespace CafeCashier
                     ThemeManager.Apply(theme);
                     var suffix = theme == ThemeManager.Dark ? "-dark" : "-light";
 
-                    var shell = new MainWindow();
-                    shell.ShowTables();
-                    var shellRoot = (FrameworkElement)shell.Content;
-                    shellRoot.Measure(new Size(1340, 840));
-                    shellRoot.Arrange(new Rect(0, 0, 1340, 840));
-                    RenderElement(shellRoot, Path.Combine(dir, "00-shell" + suffix + ".png"));
+                    RenderShell(dir, suffix, Permissions.Reports, "00-shell-reports", delegate
+                    {
+                        var view = new ReportsView();
+                        view.Load();
+                        return view;
+                    });
+                    RenderShell(dir, suffix, Permissions.Tables, "00b-shell-tables", delegate
+                    {
+                        var view = new TablesView();
+                        view.Build();
+                        return view;
+                    });
+                    RenderShell(dir, suffix, Permissions.Expenses, "00c-shell-expenses", delegate
+                    {
+                        var view = new ExpensesView();
+                        view.Refresh();
+                        return view;
+                    });
+                    RenderShell(dir, suffix, Permissions.Treasury, "00d-shell-treasury", delegate
+                    {
+                        var view = new TreasuryView();
+                        view.Refresh();
+                        return view;
+                    });
 
                     var tables = new TablesView();
                     tables.Build();
@@ -372,6 +390,17 @@ namespace CafeCashier
                 catch { }
                 return 1;
             }
+        }
+
+        private static void RenderShell(string dir, string suffix, string permission, string name, Func<FrameworkElement> build)
+        {
+            var shell = new MainWindow();
+            shell.ContentHost.Content = build();
+            shell.RenderShellChrome(permission);
+            var root = (FrameworkElement)shell.Content;
+            root.Measure(new Size(1340, 840));
+            root.Arrange(new Rect(0, 0, 1340, 840));
+            RenderElement(root, Path.Combine(dir, name + suffix + ".png"));
         }
 
         private static void SeedDemo()
