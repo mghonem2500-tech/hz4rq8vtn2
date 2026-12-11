@@ -218,6 +218,41 @@ namespace CafeCashier
                 Check("purchase lines stored", PurchaseRepo.Lines(PurchaseRepo.ForSupplier(supplierId, 1)[0].Id).Count == 2);
                 ShiftRepo.Close(shift2.ShiftId, 0m);
 
+                // --- staff, permissions and payroll (stage two, batch C) ---
+                Check("manager has every permission", UserRepo.Defaults(UserRepo.Manager).Count == Permissions.All.Length,
+                    UserRepo.Defaults(UserRepo.Manager).Count.ToString());
+                Check("cashier defaults are limited", UserRepo.Defaults(UserRepo.Cashier).Count == 3,
+                    UserRepo.Defaults(UserRepo.Cashier).Count.ToString());
+
+                var managerId = UserRepo.Add("محمد", "mohamed", "1234", UserRepo.Manager);
+                var cashierId = UserRepo.Add("سعيد", "saeed", "", UserRepo.Cashier);
+                Check("manager can open reports", UserRepo.Can(UserRepo.Get(managerId), Permissions.Reports));
+                Check("cashier cannot open reports", !UserRepo.Can(UserRepo.Get(cashierId), Permissions.Reports));
+                Check("cashier can open tables", UserRepo.Can(UserRepo.Get(cashierId), Permissions.Tables));
+                Check("pin accepted", UserRepo.Authenticate("mohamed", "1234") != null);
+                Check("pin rejected", UserRepo.Authenticate("mohamed", "9999") == null);
+                Check("user without pin signs in", UserRepo.Authenticate("saeed", "") != null);
+                Check("unknown user rejected", UserRepo.Authenticate("nobody", "") == null);
+
+                UserRepo.Update(cashierId, "سعيد", "saeed", "", UserRepo.Cashier,
+                    new List<string> { Permissions.Tables, Permissions.Shift, Permissions.Reports });
+                Check("custom permission applied", UserRepo.Can(UserRepo.Get(cashierId), Permissions.Reports));
+                Check("custom permission removed", !UserRepo.Can(UserRepo.Get(cashierId), Permissions.Items));
+
+                PayrollRepo.Add(managerId, "salary", 5000m, "راتب الشهر");
+                PayrollRepo.Add(managerId, "advance", 500m, "سلفة");
+                CheckMoney("salary total", PayrollRepo.TotalFor(managerId, "salary"), 5000m);
+                CheckMoney("advance total", PayrollRepo.TotalFor(managerId, "advance"), 500m);
+                CheckMoney("net for user",
+                    PayrollRepo.TotalFor(managerId, "salary") - PayrollRepo.TotalFor(managerId, "advance"), 4500m);
+                Check("payroll rows listed", PayrollRepo.ForUser(managerId, 10).Count == 2);
+
+                // --- the report range must actually filter ---
+                Check("range including today has sales", ReportRepo.SalesTotal(today, today) > 0);
+                CheckMoney("range excluding today is empty", ReportRepo.SalesTotal("2000-01-01", "2000-01-02"), 0m);
+                CheckMoney("range before today is empty", ReportRepo.SalesTotal("1999-12-01", "1999-12-31"), 0m);
+                Check("expense range filters too", ExpenseRepo.Total("1999-12-01", "1999-12-31") == 0m);
+
                 // --- backup ---
                 var backupPath = Backup.BackupNow();
                 Check("backup file", File.Exists(backupPath), backupPath);
@@ -303,6 +338,10 @@ namespace CafeCashier
                     var purchasesView = new PurchasesView();
                     purchasesView.Refresh();
                     RenderElement(purchasesView, Path.Combine(dir, "14-purchases" + suffix + ".png"));
+
+                    var staffView = new StaffView();
+                    staffView.Refresh();
+                    RenderElement(staffView, Path.Combine(dir, "15-staff" + suffix + ".png"));
                 }
 
                 ThemeManager.Apply(ThemeManager.Light);
@@ -372,11 +411,19 @@ namespace CafeCashier
             var teaStock = MaterialRepo.Add("شاي فتلة", "كجم", 1.5m, 0.4m, 180m);
             var coalStock = MaterialRepo.Add("فحم", "شيكارة", 2m, 1m, 120m);
             var colaItem = items.First(i => i.Name == "بيبسي");
+            var teaItem = items.FirstOrDefault(i => i.Name.Contains("شاي")) ?? items[0];
+            var shishaItem = items.FirstOrDefault(i => i.Name.Contains("شيشة")) ?? items[items.Count - 1];
             RecipeRepo.Set(colaItem.Id, colaStock, 1m);
             RecipeRepo.Set(colaItem.Id, iceStock, 0.1m);
-            RecipeRepo.Set(items[0].Id, teaStock, 0.005m);
-            RecipeRepo.Set(items[0].Id, sugarStock, 0.01m);
-            RecipeRepo.Set(items[9].Id, coalStock, 0.05m);
+            RecipeRepo.Set(teaItem.Id, teaStock, 0.005m);
+            RecipeRepo.Set(teaItem.Id, sugarStock, 0.01m);
+            RecipeRepo.Set(shishaItem.Id, coalStock, 0.05m);
+
+            var demoManager = UserRepo.Add("محمد غانم", "mohamed", "1234", UserRepo.Manager);
+            var demoCashier = UserRepo.Add("سعيد فتحي", "saeed", "2468", UserRepo.Cashier);
+            PayrollRepo.Add(demoManager, "salary", 6000m, "راتب الشهر");
+            PayrollRepo.Add(demoCashier, "salary", 3500m, "راتب الشهر");
+            PayrollRepo.Add(demoCashier, "advance", 400m, "سلفة نصف الشهر");
 
             var supplierId = SupplierRepo.Add("شركة النور للتوريدات", "0100 111 2233", "");
             var supplier2 = SupplierRepo.Add("مخبز الحرمين", "0122 555 8899", "");
