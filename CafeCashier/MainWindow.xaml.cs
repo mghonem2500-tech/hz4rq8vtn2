@@ -86,6 +86,13 @@ namespace CafeCashier
             if (Session.Can(Permissions.Settings)) { ShowSettings(); return; }
         }
 
+        internal void RenderShellChrome(string permission)
+        {
+            ApplyPermissions();
+            RefreshHeader();
+            SetActive(permission);
+        }
+
         private void SetActive(string key)
         {
             var buttons = new System.Collections.Generic.Dictionary<string, System.Windows.Controls.Button>
