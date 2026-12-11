@@ -43,7 +43,7 @@
                     <TextBlock Text="السعر" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                     <TextBox x:Name="PriceBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,16" />
 
-                    <CheckBox x:Name="ActiveCheck" Content="متاح للبيع" IsChecked="True" Foreground="{StaticResource TextBrush}" Margin="0,0,0,16" />
+                    <CheckBox x:Name="ActiveCheck" Content="متاح للبيع" IsChecked="True" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,16" />
 
                     <StackPanel Orientation="Horizontal">
                         <Button Content="حفظ" Style="{StaticResource PrimaryButton}" Padding="26,10" Click="Save_Click" />
