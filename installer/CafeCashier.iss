@@ -1,50 +1,86 @@
-; Cafe Cashier - Windows installer (Inno Setup 6)
+; GhonemPos Cafe Cashier - Windows installer (Inno Setup 6)
 ; Built by GitHub Actions. The app files come straight from the msbuild output.
+; The database never lives under {app}: it is kept in ProgramData and this
+; installer only ever adds or replaces program files.
 
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.3.0"
 #endif
 
-#define AppName "Cafe Cashier"
+#define AppName "GhonemPos Cafe Cashier"
+#define AppShortName "GhonemPos"
 #define AppPublisher "Ghonem"
 #define AppExeName "CafeCashier.exe"
 
 [Setup]
+SetupIconFile=..\CafeCashier\Assets\app.ico
+UninstallDisplayIcon={app}\{#AppExeName}
 AppId={{8E4C1F42-7A3B-4C21-9C8D-1E5B7A9F2C31}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-DefaultDirName={autopf}\CafeCashier
-DefaultGroupName={#AppName}
+AppPublisherURL=https://github.com/mghonem2500-tech/hz4rq8vtn2
+AppSupportURL=https://github.com/mghonem2500-tech/hz4rq8vtn2
+DefaultDirName={autopf}\GhonemPos
+DefaultGroupName={#AppShortName}
 DisableProgramGroupPage=yes
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
 OutputDir=dist
 OutputBaseFilename=CafeCashier-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=..\CafeCashier\Assets\wizard-large.bmp
+WizardSmallImageFile=..\CafeCashier\Assets\wizard-small.bmp
+WizardImageStretch=no
+WizardImageAlphaFormat=defined
 PrivilegesRequired=admin
 ArchitecturesAllowed=x86 x64
 ArchitecturesInstallIn64BitMode=x64
 UninstallDisplayName={#AppName}
 VersionInfoVersion={#AppVersion}
+VersionInfoCompany={#AppPublisher}
+VersionInfoDescription=GhonemPos Cafe Cashier setup
+CloseApplications=yes
+RestartApplications=no
+ChangesAssociations=no
+DisableWelcomePage=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+; Short and bilingual: Arabic first, one line of English under it.
+SetupAppTitle=GhonemPos
+SetupWindowTitle=تثبيت GhonemPos — كاشير الكافيه
+WelcomeLabel1=مرحباً بك في تثبيت كاشير الكافيه%nGhonemPos Cafe Cashier
+WelcomeLabel2=هذا البرنامج يثبّت كاشير الكافيه على هذا الجهاز: ترابيزات وطلبات، إيجار بلايستيشن وبلياردو، ورديات، مخزون، تقارير، وطباعة فواتير.%n%nThis will install the GhonemPos cafe cashier on this computer. Your data is kept in ProgramData and is never touched by an upgrade.
+WizardSelectDirDesc=اختر مجلد تثبيت البرنامج (وليس مجلد البيانات).
+SelectDirDesc=مجلد تثبيت البرنامج. بيانات الكافيه تُحفظ في ProgramData ولا تتأثر بالتحديث.
+SelectDirLabel3=سيتم تثبيت [name] في المجلد التالي.
+ReadyLabel1=كل شيء جاهز للتثبيت.
+ReadyLabel2a=اضغط تثبيت لبدء التثبيت، أو رجوع لتغيير الإعدادات.
+FinishedHeadingLabel=تم تثبيت كاشير الكافيه بنجاح
+FinishedLabelNoIcons=تم تثبيت [name] على هذا الجهاز.
+FinishedLabel=تم تثبيت [name] على هذا الجهاز.%n%nبيانات الكافيه محفوظة في ProgramData ولا يحذفها التحديث أو إزالة البرنامج.
+ClickFinish=اضغط إنهاء لإغلاق المعالج.
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
+Name: "desktopicon"; Description: "إنشاء اختصار على سطح المكتب / Desktop shortcut"; GroupDescription: "الاختصارات / Shortcuts:"
 
 [Files]
 Source: "..\CafeCashier\bin\Release\net48\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
-Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{group}\{#AppShortName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"
+Name: "{group}\Uninstall {#AppShortName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppShortName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "Run {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExeName}"; Description: "تشغيل كاشير الكافيه / Run GhonemPos"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -68,9 +104,9 @@ begin
   if NetFramework48Installed() then
     Exit;
 
-  if MsgBox('Cafe Cashier needs Microsoft .NET Framework 4.8, which is not installed on this computer.' + #13#10 +
-            'It supports Windows 7 SP1 and newer. Install it now?' + #13#10#13#10 +
-            'The browser will open the official Microsoft download page. Run this setup again after it finishes.',
+  if MsgBox('كاشير الكافيه يحتاج Microsoft .NET Framework 4.8 وهو غير مثبت على هذا الجهاز.' + #13#10 +
+            'Cafe Cashier needs Microsoft .NET Framework 4.8 (Windows 7 SP1 or newer).' + #13#10#13#10 +
+            'هل تريد فتح صفحة التنزيل الرسمية الآن؟ / Open the official Microsoft download page now?',
             mbConfirmation, MB_YESNO) = IDYES then
   begin
     ShellExec('open', DotNetDownloadUrl, '', '', SW_SHOWNORMAL, ewNoWait, errorCode);
