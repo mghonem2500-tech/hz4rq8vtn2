@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using CafeCashier.Data;
 using CafeCashier.Services;
 
 namespace CafeCashier.Views
