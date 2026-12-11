@@ -135,6 +135,8 @@
                                 <Button Content="نسخ العنوان" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="CopyAddress_Click" />
                                 <Button Content="فتح في المتصفح" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenBrowser_Click" />
                             </WrapPanel>
+                            <TextBlock x:Name="DevicesText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8" Text="" />
+                            <Button Content="قطع كل الأجهزة المربوطة" Style="{StaticResource GhostButton}" Padding="14,6" HorizontalAlignment="Right" Margin="0,0,0,6" Click="RevokeDevices_Click" />
                             <TextBlock x:Name="NetStatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" Text="" />
                         </StackPanel>
                     </Border>
