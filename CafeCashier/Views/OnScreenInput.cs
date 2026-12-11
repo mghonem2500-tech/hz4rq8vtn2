@@ -10,8 +10,8 @@ namespace CafeCashier.Views
 {
     /// <summary>
     /// A floating, draggable on-screen pad: a numpad for numeric fields and a letter keyboard
-    /// for text fields. The + and - on its left edge change the size; the lock in Settings
-    /// freezes both size and position for cashiers.
+    /// (Arabic and Latin) for text fields. The + and - on its left edge change the size, and the
+    /// text grows with the keys. The lock in Settings freezes size and position for cashiers.
     /// </summary>
     public class OnScreenInput : Window
     {
@@ -23,6 +23,23 @@ namespace CafeCashier.Views
         private StackPanel _resizeStrip;
         private Border _root;
         private double _scale;
+        private bool _latin;
+
+        private static readonly string[][] ArabicRows =
+        {
+            new[] { "ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج" },
+            new[] { "ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط" },
+            new[] { "ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "د" },
+            new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-" }
+        };
+
+        private static readonly string[][] LatinRows =
+        {
+            new[] { "q", "w", "e", "r", "t", "y", "u", "i", "o", "p" },
+            new[] { "a", "s", "d", "f", "g", "h", "j", "k", "l", "." },
+            new[] { "z", "x", "c", "v", "b", "n", "m", ",", "/" },
+            new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-" }
+        };
 
         public OnScreenInput(PadKind kind, TextBox target)
         {
@@ -30,6 +47,7 @@ namespace CafeCashier.Views
             _target = target;
             _which = kind == PadKind.Number ? "numpad" : "keyboard";
             _scale = kind == PadKind.Number ? TouchSettings.NumpadScale : TouchSettings.KeyboardScale;
+            _latin = SettingsRepo.Get("touch_keyboard_latin", "0") == "1";
 
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -42,38 +60,47 @@ namespace CafeCashier.Views
 
             Build();
             PlaceAwayFromTarget();
-            Closed += (s, e) => { };
         }
 
-        private Brush Res(string key, Brush fallback)
+        private Brush Res(string key, Color fallback)
         {
             var brush = Application.Current.TryFindResource(key) as Brush;
-            return brush ?? fallback;
+            return brush ?? new SolidColorBrush(fallback);
         }
+
+        private Brush Surface { get { return Res("SurfaceBrush", Color.FromRgb(0xFA, 0xF6, 0xEE)); } }
+        private Brush SurfaceAlt { get { return Res("SurfaceAltBrush", Color.FromRgb(0xF1, 0xEB, 0xDF)); } }
+        private Brush Line { get { return Res("BorderBrush2", Color.FromRgb(0xDC, 0xD4, 0xC4)); } }
+        private Brush Text { get { return Res("TextBrush", Color.FromRgb(0x2A, 0x28, 0x24)); } }
+        private Brush Muted { get { return Res("MutedBrush", Color.FromRgb(0x8A, 0x85, 0x7B)); } }
+        private Brush Brass { get { return Res("BrassBrush", Color.FromRgb(0xC9, 0xA2, 0x27)); } }
+        private Brush Ink { get { return Res("InkBrush", Color.FromRgb(0x1B, 0x1A, 0x1F)); } }
 
         private void Build()
         {
             _root = new Border
             {
                 CornerRadius = new CornerRadius(16),
-                Background = Res("SurfaceBrush", new SolidColorBrush(Color.FromRgb(0x1D, 0x1C, 0x21))),
-                BorderBrush = Res("BorderBrush2", new SolidColorBrush(Color.FromRgb(0x33, 0x31, 0x38))),
+                Background = Surface,
+                BorderBrush = Line,
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(8),
                 Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 2, Opacity = 0.35, Color = Colors.Black }
             };
 
             var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _resizeStrip = new StackPanel { VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(0, 0, 6, 0) };
+            _resizeStrip = new StackPanel { VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(0, 0, 8, 0) };
 
             var drag = new Border
             {
-                Height = 26,
-                CornerRadius = new CornerRadius(6),
-                Background = Res("SurfaceAltBrush", new SolidColorBrush(Color.FromRgb(0x26, 0x25, 0x2B))),
+                Height = 30,
+                CornerRadius = new CornerRadius(8),
+                Background = SurfaceAlt,
+                BorderBrush = Line,
+                BorderThickness = new Thickness(1),
                 Cursor = Cursors.SizeAll,
                 ToolTip = TouchSettings.Locked ? "الوضع مقفول من الإعدادات" : "اسحب من هنا لتحريك اللوحة"
             };
@@ -83,7 +110,7 @@ namespace CafeCashier.Views
                 FontSize = 11,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Res("MutedBrush", new SolidColorBrush(Color.FromRgb(0x9B, 0x96, 0x8C)))
+                Foreground = Muted
             };
             drag.MouseLeftButtonDown += (s, e) =>
             {
@@ -102,10 +129,12 @@ namespace CafeCashier.Views
             {
                 var badge = new Border
                 {
-                    Background = Res("SurfaceAltBrush", new SolidColorBrush(Color.FromRgb(0x26, 0x25, 0x2B))),
-                    CornerRadius = new CornerRadius(6),
+                    Background = SurfaceAlt,
+                    BorderBrush = Line,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
                     Margin = new Thickness(0, 6, 0, 0),
-                    Padding = new Thickness(2, 6, 2, 6),
+                    Padding = new Thickness(2, 7, 2, 7),
                     ToolTip = "الحجم والموضع مقفولان من الإعدادات"
                 };
                 badge.Child = new TextBlock
@@ -113,7 +142,7 @@ namespace CafeCashier.Views
                     Text = "🔒",
                     FontSize = 13,
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Foreground = Res("BrassBrush", new SolidColorBrush(Color.FromRgb(0xC9, 0xA2, 0x27)))
+                    Foreground = Brass
                 };
                 _resizeStrip.Children.Add(badge);
             }
@@ -129,23 +158,29 @@ namespace CafeCashier.Views
             Content = _root;
         }
 
-        private Button SizeButton(string label, double delta)
+        private FrameworkElement SizeButton(string label, double delta)
         {
-            var button = new Button
+            var host = new Border
             {
-                Content = label,
-                Height = 34,
+                Height = 36,
                 Margin = new Thickness(0, 6, 0, 0),
-                FontSize = 18,
-                FontWeight = FontWeights.Bold,
-                Foreground = Res("TextBrush", new SolidColorBrush(Color.FromRgb(0x2A, 0x28, 0x24))),
-                Background = Res("SurfaceAltBrush", new SolidColorBrush(Color.FromRgb(0x26, 0x25, 0x2B))),
-                BorderBrush = Res("BorderBrush2", new SolidColorBrush(Color.FromRgb(0x33, 0x31, 0x38))),
+                CornerRadius = new CornerRadius(8),
+                Background = SurfaceAlt,
+                BorderBrush = Line,
                 BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand
             };
-            button.Click += (s, e) => Resize(delta);
-            return button;
+            host.Child = new TextBlock
+            {
+                Text = label,
+                FontSize = 19,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Text
+            };
+            host.MouseLeftButtonUp += (s, e) => Resize(delta);
+            return host;
         }
 
         private void Resize(double delta)
@@ -155,7 +190,6 @@ namespace CafeCashier.Views
             if (_kind == PadKind.Number) TouchSettings.NumpadScale = _scale;
             else TouchSettings.KeyboardScale = _scale;
 
-            // rebuild at the new size and keep the pad where it is
             var left = Left;
             var top = Top;
             Content = null;
@@ -168,9 +202,9 @@ namespace CafeCashier.Views
 
         private FrameworkElement BuildNumpad()
         {
-            var grid = new Grid { Width = 260 * _scale };
+            var grid = new Grid { Width = 268 * _scale };
             for (var c = 0; c < 4; c++) grid.ColumnDefinitions.Add(new ColumnDefinition());
-            for (var r = 0; r < 4; r++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64 * _scale) });
+            for (var r = 0; r < 4; r++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(66 * _scale) });
 
             var layout = new[,]
             {
@@ -186,7 +220,7 @@ namespace CafeCashier.Views
                 {
                     var label = layout[r, c];
                     if (string.IsNullOrEmpty(label)) continue;
-                    var key = KeyButton(label, label == "✓");
+                    var key = KeyTile(label, label == "✓");
                     if (r == 3 && c == 2) Grid.SetColumnSpan(key, 2);
                     Grid.SetRow(key, r);
                     Grid.SetColumn(key, c);
@@ -198,57 +232,122 @@ namespace CafeCashier.Views
 
         private FrameworkElement BuildKeyboard()
         {
-            var rows = new[]
-            {
-                new[] { "ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج" },
-                new[] { "ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط" },
-                new[] { "ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "د" },
-                new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "⌫" }
-            };
-
             var outer = new StackPanel();
+
+            // language toggle
+            var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            bar.Children.Add(LanguageChip("عربي", !_latin));
+            bar.Children.Add(LanguageChip("EN", _latin));
+            outer.Children.Add(bar);
+
+            var rows = _latin ? LatinRows : ArabicRows;
             foreach (var row in rows)
             {
                 var line = new StackPanel { Orientation = Orientation.Horizontal };
                 foreach (var label in row)
                 {
-                    var key = KeyButton(label, false);
-                    key.Width = 46 * _scale;
-                    key.Height = 52 * _scale;
+                    var key = KeyTile(label, false);
+                    key.Width = 50 * _scale;
+                    key.Height = 56 * _scale;
                     line.Children.Add(key);
                 }
                 outer.Children.Add(line);
             }
 
             var bottom = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-            var space = KeyButton("مسافة", false);
+            var space = KeyTile("مسافة", false);
             space.Width = 300 * _scale;
-            space.Height = 48 * _scale;
+            space.Height = 50 * _scale;
             bottom.Children.Add(space);
-            var enter = KeyButton("✓", true);
-            enter.Width = 96 * _scale;
-            enter.Height = 48 * _scale;
-            enter.Margin = new Thickness(6, 0, 0, 0);
+
+            var back = KeyTile("⌫", false);
+            back.Width = 84 * _scale;
+            back.Height = 50 * _scale;
+            back.Margin = new Thickness(4, 3, 3, 3);
+            bottom.Children.Add(back);
+
+            var enter = KeyTile("✓", true);
+            enter.Width = 84 * _scale;
+            enter.Height = 50 * _scale;
             bottom.Children.Add(enter);
             outer.Children.Add(bottom);
             return outer;
         }
 
-        private Button KeyButton(string label, bool primary)
+        private FrameworkElement LanguageChip(string label, bool active)
         {
-            var button = new Button
+            var chip = new Border
             {
-                Content = label,
-                FontSize = 20 * _scale,
-                Margin = new Thickness(3),
-                Cursor = Cursors.Hand,
-                Foreground = primary
-                    ? Res("InkBrush", new SolidColorBrush(Color.FromRgb(0x1B, 0x1A, 0x1F)))
-                    : Res("TextBrush", new SolidColorBrush(Color.FromRgb(0x2A, 0x28, 0x24))),
-                Style = Application.Current.TryFindResource(primary ? "PrimaryButton" : "GhostButton") as Style
+                CornerRadius = new CornerRadius(999),
+                Background = active ? Brass : SurfaceAlt,
+                BorderBrush = active ? Brass : Line,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(16, 6, 16, 6),
+                Margin = new Thickness(0, 0, 6, 0),
+                Cursor = Cursors.Hand
             };
-            button.Click += (s, e) => Press(label);
-            return button;
+            chip.Child = new TextBlock
+            {
+                Text = label,
+                FontSize = 13 * Math.Max(1.0, _scale * 0.9),
+                FontWeight = active ? FontWeights.Bold : FontWeights.Normal,
+                Foreground = active ? Ink : Text
+            };
+            chip.MouseLeftButtonUp += (s, e) =>
+            {
+                var wantLatin = label == "EN";
+                if (wantLatin == _latin) return;
+                _latin = wantLatin;
+                SettingsRepo.Set("touch_keyboard_latin", _latin ? "1" : "0");
+                var left = Left;
+                var top = Top;
+                Content = null;
+                Build();
+                UpdateLayout();
+                Left = left;
+                Top = top;
+            };
+            return chip;
+        }
+
+        /// <summary>
+        /// A key with a real surface and a strong foreground, so it reads at arm's length
+        /// in a lit room instead of looking disabled.
+        /// </summary>
+        private Border KeyTile(string label, bool primary)
+        {
+            var tile = new Border
+            {
+                Margin = new Thickness(3),
+                CornerRadius = new CornerRadius(12),
+                Background = primary ? Brass : SurfaceAlt,
+                BorderBrush = primary ? Brass : Line,
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                MinWidth = 56 * _scale,
+                MinHeight = 54 * _scale
+            };
+            tile.Child = new TextBlock
+            {
+                Text = label,
+                FontSize = 24 * _scale,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = primary ? Ink : Text
+            };
+            tile.MouseLeftButtonDown += (s, e) =>
+            {
+                tile.Background = primary ? Brass : Surface;
+                tile.Opacity = 0.85;
+            };
+            tile.MouseLeftButtonUp += (s, e) =>
+            {
+                tile.Background = primary ? Brass : SurfaceAlt;
+                tile.Opacity = 1;
+                Press(label);
+            };
+            return tile;
         }
 
         private void Press(string label)
@@ -291,8 +390,7 @@ namespace CafeCashier.Views
             {
                 var parts = saved.Split(',');
                 double left, top;
-                if (parts.Length == 2 &&
-                    double.TryParse(parts[0], out left) && double.TryParse(parts[1], out top))
+                if (parts.Length == 2 && double.TryParse(parts[0], out left) && double.TryParse(parts[1], out top))
                 {
                     Left = Math.Max(screen.Left, Math.Min(left, screen.Right - 120));
                     Top = Math.Max(screen.Top, Math.Min(top, screen.Bottom - 80));
@@ -300,8 +398,8 @@ namespace CafeCashier.Views
                 }
             }
 
-            var width = _kind == PadKind.Number ? 300 : 560;
-            var height = _kind == PadKind.Number ? 300 : 260;
+            var width = _kind == PadKind.Number ? 320 : 600;
+            var height = _kind == PadKind.Number ? 320 : 290;
             Left = screen.Right - width - 24;
             Top = screen.Bottom - height - 24;
 
