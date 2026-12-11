@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="CafeCashier" Height="840" Width="1340" MinHeight="700" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BgBrush}"
+        Background="{DynamicResource BgBrush}"
         FontFamily="{StaticResource AppFont}"
         FlowDirection="RightToLeft">
     <Grid>
@@ -13,8 +13,8 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush2}" BorderThickness="0,0,0,1" Padding="20,12">
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="0,0,0,1" Padding="20,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -23,8 +23,8 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="42" Height="42" CornerRadius="13" Background="{StaticResource BrassBrush}" Margin="0,0,12,0">
-                        <TextBlock Text="&#x2615;" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource InkBrush}" />
+                    <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource BrassBrush}" Margin="0,0,12,0">
+                        <TextBlock Text="&#x2615;" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource InkBrush}" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="CafeNameText" Style="{StaticResource H2}" Text="كافيه العميد" />
@@ -45,13 +45,16 @@
                     <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الترابيزات" Click="NavTables_Click" Margin="3,0" />
                     <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="3,0" />
                     <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="3,0" />
+                    <Button x:Name="NavReports" Style="{StaticResource GhostButton}" Content="التقارير" Click="NavReports_Click" Margin="3,0" />
+                    <Button x:Name="NavTreasury" Style="{StaticResource GhostButton}" Content="الخزنة" Click="NavTreasury_Click" Margin="3,0" />
+                    <Button x:Name="NavExpenses" Style="{StaticResource GhostButton}" Content="المصروفات" Click="NavExpenses_Click" Margin="3,0" />
                     <Button x:Name="NavSettings" Style="{StaticResource GhostButton}" Content="الإعدادات" Click="NavSettings_Click" Margin="3,0" />
                 </StackPanel>
             </Grid>
         </Border>
 
         <Border x:Name="UpdateBanner" Grid.Row="1" Visibility="Collapsed" Background="#FF2A2318"
-                BorderBrush="{StaticResource BrassDeepBrush}" BorderThickness="0,0,0,1" Padding="20,10">
+                BorderBrush="{DynamicResource BrassDeepBrush}" BorderThickness="0,0,0,1" Padding="20,10">
             <Grid>
                 <TextBlock x:Name="UpdateText" VerticalAlignment="Center" Text="" />
                 <Button Content="تحميل التحديث" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left"
