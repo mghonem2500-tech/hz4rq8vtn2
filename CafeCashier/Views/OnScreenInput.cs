@@ -77,6 +77,14 @@ namespace CafeCashier.Views
                 Cursor = Cursors.SizeAll,
                 ToolTip = TouchSettings.Locked ? "الوضع مقفول من الإعدادات" : "اسحب من هنا لتحريك اللوحة"
             };
+            drag.Child = new TextBlock
+            {
+                Text = "⋮⋮",
+                FontSize = 11,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Res("MutedBrush", new SolidColorBrush(Color.FromRgb(0x9B, 0x96, 0x8C)))
+            };
             drag.MouseLeftButtonDown += (s, e) =>
             {
                 if (TouchSettings.Locked) return;
@@ -126,12 +134,15 @@ namespace CafeCashier.Views
             var button = new Button
             {
                 Content = label,
-                Height = 30,
+                Height = 34,
                 Margin = new Thickness(0, 6, 0, 0),
-                FontSize = 15,
+                FontSize = 18,
                 FontWeight = FontWeights.Bold,
-                Cursor = Cursors.Hand,
-                Style = Application.Current.TryFindResource("GhostButton") as Style
+                Foreground = Res("TextBrush", new SolidColorBrush(Color.FromRgb(0x2A, 0x28, 0x24))),
+                Background = Res("SurfaceAltBrush", new SolidColorBrush(Color.FromRgb(0x26, 0x25, 0x2B))),
+                BorderBrush = Res("BorderBrush2", new SolidColorBrush(Color.FromRgb(0x33, 0x31, 0x38))),
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand
             };
             button.Click += (s, e) => Resize(delta);
             return button;
@@ -231,6 +242,9 @@ namespace CafeCashier.Views
                 FontSize = 20 * _scale,
                 Margin = new Thickness(3),
                 Cursor = Cursors.Hand,
+                Foreground = primary
+                    ? Res("InkBrush", new SolidColorBrush(Color.FromRgb(0x1B, 0x1A, 0x1F)))
+                    : Res("TextBrush", new SolidColorBrush(Color.FromRgb(0x2A, 0x28, 0x24))),
                 Style = Application.Current.TryFindResource(primary ? "PrimaryButton" : "GhostButton") as Style
             };
             button.Click += (s, e) => Press(label);
