@@ -25,20 +25,17 @@ namespace CafeCashier.Views
             var suppliers = SupplierRepo.All();
 
             LineMaterialBox.ItemsSource = materials;
-            LineMaterialBox.DisplayMemberPath = "Label";
             LineMaterialBox.SelectedValuePath = "Id";
             if (LineMaterialBox.SelectedItem == null && materials.Count > 0) LineMaterialBox.SelectedIndex = 0;
 
             var chosenSupplier = SupplierBox.SelectedValue as string;
             SupplierBox.ItemsSource = suppliers;
-            SupplierBox.DisplayMemberPath = "Name";
             SupplierBox.SelectedValuePath = "Id";
             if (chosenSupplier != null) SupplierBox.SelectedValue = chosenSupplier;
             if (SupplierBox.SelectedItem == null && suppliers.Count > 0) SupplierBox.SelectedIndex = 0;
 
             var chosenStatement = StatementBox.SelectedValue as string;
             StatementBox.ItemsSource = suppliers;
-            StatementBox.DisplayMemberPath = "Name";
             StatementBox.SelectedValuePath = "Id";
             if (chosenStatement != null) StatementBox.SelectedValue = chosenStatement;
             if (StatementBox.SelectedItem == null && suppliers.Count > 0) StatementBox.SelectedIndex = 0;
