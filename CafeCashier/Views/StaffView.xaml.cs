@@ -23,6 +23,7 @@ namespace CafeCashier.Views
             BuildPermissionBoxes();
             RoleBox.SelectedIndex = 0;
             PayKindBox.SelectedIndex = 0;
+            ApplyRoleDefaults(UserRepo.Cashier);
             Loaded += (s, e) => Refresh();
         }
 
@@ -218,7 +219,6 @@ namespace CafeCashier.Views
 
         private void Role_Changed(object sender, SelectionChangedEventArgs e)
         {
-            if (!IsLoaded) return;
             if (_editingId != null) return;
             ApplyRoleDefaults(SelectedRole());
         }
@@ -242,8 +242,15 @@ namespace CafeCashier.Views
             var role = SelectedRole();
             var permissions = _permissionBoxes.Where(p => p.Value.IsChecked == true).Select(p => p.Key).ToList();
 
-            if (_editingId == null) UserRepo.Add(name, username, pin, role);
-            else UserRepo.Update(_editingId, name, username, pin, role, permissions);
+            if (_editingId == null)
+            {
+                var created = UserRepo.Add(name, username, pin, role);
+                UserRepo.Update(created, name, username, pin, role, permissions);
+            }
+            else
+            {
+                UserRepo.Update(_editingId, name, username, pin, role, permissions);
+            }
 
             ClearForm();
             Refresh();
