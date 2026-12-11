@@ -56,14 +56,19 @@ namespace CafeCashier
         {
             try
             {
-                var path = Db.ResolvePath();
-                Db.Configure(path);
-                Db.Initialize();
+                var path = AppData.Prepare();
 
                 var marker = SettingsRepo.Get("upgrade_test_marker", "");
+                Report(reportPath, "version=" + UpdateChecker.CurrentVersion);
                 Report(reportPath, "db=" + path);
+                Report(reportPath, "migratedFrom=" + (AppData.LastMigrationSource ?? "none"));
+                Report(reportPath, "backupBeforeUpgrade=" + (AppData.LastBackup ?? "none"));
                 Report(reportPath, "marker=" + marker);
                 Report(reportPath, "backups=" + CountBackups(path));
+                foreach (var legacy in Db.LegacyPaths())
+                {
+                    Report(reportPath, "legacy=" + legacy + " exists=" + File.Exists(legacy));
+                }
                 return string.IsNullOrEmpty(marker) ? 1 : 0;
             }
             catch (Exception ex)
