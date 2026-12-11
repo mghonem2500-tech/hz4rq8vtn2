@@ -337,7 +337,7 @@ jobs:
           Expand-Archive -Path (Get-ChildItem win\*.zip | Select-Object -First 1).FullName -DestinationPath win\app -Force
           $exe = (Get-ChildItem win\app -Recurse -Filter CafeCashier.exe | Select-Object -First 1).FullName
           Write-Host "using $exe"
-          & $exe --seed-legacy "keep-me-12345" "$env:TEMP\seed.txt"
+          Start-Process -FilePath $exe -ArgumentList "--seed-legacy","keep-me-12345","$env:TEMP\seed.txt" -Wait
           Get-Content "$env:TEMP\seed.txt" -ErrorAction SilentlyContinue | Write-Host
           $legacy = Join-Path $env:LOCALAPPDATA "CafeCashier\cafe.db"
           if (!(Test-Path $legacy)) { throw "the legacy database was not created" }
@@ -356,7 +356,7 @@ jobs:
           $exe = "C:\Program Files\GhonemPos\CafeCashier.exe"
           if (!(Test-Path $exe)) { $exe = "C:\Program Files\CafeCashier\CafeCashier.exe" }
           $report = "$env:TEMP\after.txt"
-          & $exe --upgrade-marker-read $report
+          Start-Process -FilePath $exe -ArgumentList "--upgrade-marker-read",$report -Wait
           Get-Content $report | Write-Host
           $text = Get-Content $report -Raw
           if ($text -notmatch "keep-me-12345") { throw "the upgrade lost the data" }
