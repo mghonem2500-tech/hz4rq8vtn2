@@ -9,6 +9,10 @@ on:
         description: "Publish the assembled source into the repository tree and delete the bundle"
         type: boolean
         default: false
+      publish_release:
+        description: "Publish a public GitHub release with the build (stage two is not released yet)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -197,6 +201,26 @@ jobs:
           name: screens
           path: ${{ runner.temp }}/screens/**
 
+      - name: Publish build files to the repository
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "build" | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP "CafeCashier-win.zip") "build/CafeCashier-win.zip" -Force
+          if (Test-Path (Join-Path $env:RUNNER_TEMP "CafeCashier-screens.zip")) {
+            Copy-Item (Join-Path $env:RUNNER_TEMP "CafeCashier-screens.zip") "build/CafeCashier-screens.zip" -Force
+          }
+          git config user.name "cafecashier-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add build
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Build files unchanged."
+          } else {
+            git commit -m "Build artifacts $env:GITHUB_SHA"
+            git push
+            Write-Host "Build files committed."
+          }
+
       - name: Read version
         id: ver
         shell: pwsh
@@ -205,6 +229,7 @@ jobs:
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Publish release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
