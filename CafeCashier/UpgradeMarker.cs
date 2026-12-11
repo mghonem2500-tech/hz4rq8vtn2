@@ -32,7 +32,9 @@ namespace CafeCashier
                 Db.Configure(path);
                 Db.Initialize();
                 SettingsRepo.Set("upgrade_test_marker", marker ?? "marker");
-                SettingsRepo.Set("app_version", UpdateChecker.CurrentVersion);
+                // an older build wrote this file, so record an older version: that is what
+                // makes the upgrade take its pre-migration backup
+                SettingsRepo.Set("app_version", legacyLocation ? "1.2.0" : UpdateChecker.CurrentVersion);
 
                 if (legacyLocation)
                 {
