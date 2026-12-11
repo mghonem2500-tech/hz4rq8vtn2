@@ -62,10 +62,45 @@ namespace CafeCashier
                     return;
                 }
 
+                var splash = new SplashWindow();
+                splash.Show();
+                var started = DateTime.UtcNow;
+
                 // data first: a stable folder, a one-time copy of older data, a copy before the schema moves
+                splash.SetStatus("تجهيز البيانات…");
                 AppData.Prepare();
                 ThemeManager.ApplySaved();
                 Backup.RunIfDue();
+
+                // first run: five short steps, then never again
+                if (SettingsRepo.GetInt("setup_done", 0) != 1)
+                {
+                    splash.SetStatus("إعداد أول مرة…");
+                    var setup = new SetupWindow();
+                    if (setup.ShowDialog() != true)
+                    {
+                        splash.Close();
+                        Shutdown(0);
+                        return;
+                    }
+                }
+
+                if (UserRepo.Count() > 0 && Session.Current == null)
+                {
+                    splash.SetStatus("تسجيل الدخول…");
+                    var login = new LoginWindow();
+                    if (login.ShowDialog() != true)
+                    {
+                        splash.Close();
+                        Shutdown(0);
+                        return;
+                    }
+                }
+
+                // keep the splash visible long enough to read, not longer
+                var elapsed = DateTime.UtcNow - started;
+                if (elapsed.TotalMilliseconds < 1200) Thread.Sleep(1200 - (int)elapsed.TotalMilliseconds);
+                splash.Close();
 
                 var window = new MainWindow();
                 MainWindow = window;
