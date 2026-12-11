@@ -401,7 +401,7 @@ namespace CafeCashier
             root.Measure(new Size(1340, 840));
             root.Arrange(new Rect(0, 0, 1340, 840));
             root.UpdateLayout();
-            RenderElement(root, Path.Combine(dir, "00b-shell-tables" + suffix + ".png"));
+            RenderElement(root, Path.Combine(dir, "00b-shell-tables-v2" + suffix + ".png"));
         }
 
         private static void RenderTextBoxProbe(string dir, string suffix)
@@ -415,6 +415,44 @@ namespace CafeCashier
             panel.Children.Add(FieldRow("اسم الصنف", "شيشة تفاحتين", 0));
             panel.Children.Add(FieldRow("مبلغ المصروف", "125.50", 1));
             panel.Children.Add(FieldRow("رصيد افتتاح الوردية", "500.00", 2));
+
+            var comboRow = new Grid { Margin = new Thickness(18, 4, 18, 6) };
+            comboRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+            comboRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var comboCaption = new TextBlock { Text = "الطابعة", VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+            comboCaption.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+            comboRow.Children.Add(comboCaption);
+            var combo = new ComboBox { Height = 38, SelectedIndex = 0 };
+            combo.Items.Add("Microsoft Print to PDF");
+            combo.Items.Add("PDF Factory");
+            combo.Items.Add("حفظ كملف PDF");
+            Grid.SetColumn(combo, 1);
+            comboRow.Children.Add(combo);
+            panel.Children.Add(comboRow);
+
+            var openCaption = new TextBlock { Text = "القائمة المنسدلة مفتوحة", FontSize = 12, Margin = new Thickness(18, 10, 18, 6) };
+            openCaption.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+            panel.Children.Add(openCaption);
+
+            var dropMock = new Border
+            {
+                Margin = new Thickness(178, 0, 18, 0),
+                Background = (Brush)Application.Current.Resources["SurfaceBrush"],
+                BorderBrush = (Brush)Application.Current.Resources["BorderBrush2"],
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(4)
+            };
+            var dropStack = new StackPanel();
+            string[] dropItems = new string[] { "Microsoft Print to PDF", "PDF Factory", "حفظ كملف PDF" };
+            for (int di = 0; di < dropItems.Length; di++)
+            {
+                var it = new ComboBoxItem { Content = dropItems[di] };
+                if (di == 0) it.IsHighlighted = true;
+                dropStack.Children.Add(it);
+            }
+            dropMock.Child = dropStack;
+            panel.Children.Add(dropMock);
 
             var host = new Border
             {
