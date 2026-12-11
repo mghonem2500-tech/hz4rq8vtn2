@@ -23,9 +23,35 @@ namespace CafeCashier
             if (UserRepo.Count() > 0 && Session.Current == null && !AskSignIn()) return;
             ApplyPermissions();
             RefreshHeader();
+            StartNetwork();
             if (ShiftRepo.Active() == null && Session.Can(Permissions.Shift)) ShowShift();
             else if (Session.Can(Permissions.Tables)) ShowTables();
             else ShowFirstAllowed();
+        }
+
+
+        private void StartNetwork()
+        {
+            if (!NetServer.Enabled) return;
+            if (NetServer.Running) { ShowNetChip(); return; }
+            if (NetServer.Start(NetServer.SavedPort)) ShowNetChip();
+            else
+            {
+                NetChip.Visibility = Visibility.Visible;
+                NetChipText.Text = "الخادم متوقف";
+            }
+        }
+
+        private void ShowNetChip()
+        {
+            NetChip.Visibility = Visibility.Visible;
+            NetChipText.Text = "الهاتف: " + NetServer.AddressText();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            NetServer.Stop();
+            base.OnClosed(e);
         }
 
         private bool AskSignIn()
