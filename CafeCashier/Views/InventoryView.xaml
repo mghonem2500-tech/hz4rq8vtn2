@@ -1,0 +1,89 @@
+<UserControl x:Class="CafeCashier.Views.InventoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,14">
+            <TextBlock Text="المخزون" Style="{StaticResource H1}" />
+            <TextBlock x:Name="TotalText" Style="{StaticResource Money}" VerticalAlignment="Center" Margin="16,0,0,0" />
+            <TextBlock x:Name="LowText" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="400" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="22">
+                <StackPanel>
+                    <TextBlock x:Name="FormTitle" Text="مادة جديدة" Style="{StaticResource H2}" Margin="0,0,0,14" />
+
+                    <TextBlock Text="الاسم" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <TextBox x:Name="NameBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,10" />
+
+                    <TextBlock Text="الوحدة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <ComboBox x:Name="UnitBox" Height="36" Margin="0,0,0,10" />
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                            <TextBlock Text="الرصيد" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="StockBox" Height="38" VerticalContentAlignment="Center" Text="0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                            <TextBlock Text="حد التنبيه" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="LowBox" Height="38" VerticalContentAlignment="Center" Text="0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="سعر الوحدة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <TextBox x:Name="CostBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,16" />
+
+                    <Button x:Name="SaveButton" Content="حفظ المادة" Style="{StaticResource PrimaryButton}"
+                            Padding="24,10" HorizontalAlignment="Left" Click="SaveMaterial_Click" />
+                    <Button x:Name="CancelButton" Content="إلغاء التعديل" Style="{StaticResource GhostButton}"
+                            Padding="24,10" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" Click="CancelEdit_Click" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18">
+                <StackPanel>
+                    <TextBlock Text="المواد" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="MaterialPanel" />
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="18">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <TextBlock Text="الوصفات" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                    <TextBlock Text="الصنف" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="20,0,6,0" />
+                    <ComboBox x:Name="RecipeItemBox" Width="230" Height="34" SelectionChanged="RecipeItem_Changed" />
+                    <TextBlock Text="المادة" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
+                    <ComboBox x:Name="RecipeMaterialBox" Width="170" Height="34" />
+                    <TextBlock Text="الكمية" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
+                    <TextBox x:Name="RecipeQtyBox" Width="90" Height="34" VerticalContentAlignment="Center" Text="1" />
+                    <Button Content="إضافة" Style="{StaticResource PrimaryButton}" Padding="20,7" Margin="10,0,0,0" Click="AddRecipe_Click" />
+                </StackPanel>
+                <TextBlock x:Name="RecipeHint" Style="{StaticResource Muted}" Margin="0,0,0,8" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="210">
+                    <StackPanel x:Name="RecipePanel" />
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
