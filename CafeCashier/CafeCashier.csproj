@@ -8,6 +8,7 @@
     <AssemblyName>CafeCashier</AssemblyName>
     <RootNamespace>CafeCashier</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <Version>1.3.0</Version>
@@ -34,6 +35,8 @@
 
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />
+    <Resource Include="Assets\*.png" />
+    <Resource Include="Assets\*.ico" />
     <EmbeddedResource Include="Net\*.html" />
   </ItemGroup>
 
