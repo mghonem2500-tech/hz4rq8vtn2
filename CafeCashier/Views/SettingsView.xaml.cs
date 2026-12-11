@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Controls;
 using CafeCashier.Data;
@@ -30,6 +32,9 @@ namespace CafeCashier.Views
             RateOpenBox.Text = Money.Format(RentalRepo.RateOpen);
             ThemeBox.SelectedIndex = ThemeManager.Saved() == ThemeManager.Dark ? 1 : 0;
             NegativeStockCheck.IsChecked = StockRules.AllowSellingBeyondStock;
+            ServerCheck.IsChecked = NetServer.Enabled;
+            PortBox.Text = NetServer.SavedPort.ToString();
+            RefreshNetwork();
         }
 
         public void LoadPrinters()
@@ -81,6 +86,110 @@ namespace CafeCashier.Views
 
             StatusText.Text = themeChanged ? "تم حفظ الإعدادات وتغيير المظهر." : "تم حفظ الإعدادات.";
             if (SettingsChanged != null) SettingsChanged();
+        }
+
+
+
+        private void RefreshQr()
+        {
+            try
+            {
+                var url = NetServer.AddressText() + "/?t=" + NetServer.Token();
+                using (var generator = new QRCoder.QRCodeGenerator())
+                using (var data = generator.CreateQrCode(url, QRCoder.QRCodeGenerator.ECCLevel.Q))
+                using (var png = new QRCoder.PngByteQRCode(data))
+                {
+                    var bytes = png.GetGraphic(6);
+                    var image = new BitmapImage();
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.StreamSource = new MemoryStream(bytes);
+                    image.EndInit();
+                    image.Freeze();
+                    QrImage.Source = image;
+                }
+            }
+            catch
+            {
+                QrImage.Source = null;
+            }
+        }
+
+        public void RefreshNetwork()
+        {
+            NetAddressText.Text = NetServer.AddressText();
+            NetTokenText.Text = NetServer.Token();
+            RefreshQr();
+            if (NetServer.Running)
+                NetStatusText.Text = "الخادم يعمل الآن. افتح " + NetServer.AddressText() + " من الهاتف وأدخل الرمز " + NetServer.Token() + ".";
+            else if (!string.IsNullOrEmpty(NetServer.LastError))
+                NetStatusText.Text = "الخادم متوقف: " + NetServer.LastError;
+            else
+                NetStatusText.Text = "الخادم متوقف.";
+        }
+
+        private void SaveNetwork_Click(object sender, RoutedEventArgs e)
+        {
+            var want = ServerCheck.IsChecked == true;
+            int port;
+            if (!int.TryParse(PortBox.Text.Trim(), out port) || port < 1024 || port > 65535)
+            {
+                NetStatusText.Text = "المنفذ غير صالح. اختر رقماً بين 1024 و65535.";
+                return;
+            }
+
+            SettingsRepo.Set("server_enabled", want ? "1" : "0");
+            SettingsRepo.Set("server_port", port.ToString());
+
+            NetServer.Stop();
+            if (want)
+            {
+                if (NetServer.Start(port))
+                {
+                    NetStatusText.Text = "الخادم يعمل. افتح " + NetServer.AddressText() + " على الهاتف، أو امسح الكود.";
+                    OpenFirewallHint();
+                }
+                else
+                {
+                    NetStatusText.Text = "تعذر تشغيل الخادم: " + NetServer.LastError +
+                        " — قد يحتاج البرنامج صلاحية مدير أو صلاحية على المنفذ.";
+                }
+            }
+            else
+            {
+                NetStatusText.Text = "تم إيقاف الخادم.";
+            }
+            RefreshNetwork();
+        }
+
+        private void OpenFirewallHint()
+        {
+            NetStatusText.Text += " إذا لم يفتح الهاتف الصفحة، اسمح للبرنامج في جدار الحماية على الشبكة الخاصة.";
+        }
+
+        private void CopyAddress_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Clipboard.SetText(NetServer.AddressText());
+                NetStatusText.Text = "تم نسخ العنوان: " + NetServer.AddressText();
+            }
+            catch (Exception ex)
+            {
+                NetStatusText.Text = "تعذر النسخ: " + ex.Message;
+            }
+        }
+
+        private void OpenBrowser_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(NetServer.AddressText()) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                NetStatusText.Text = "تعذر فتح المتصفح: " + ex.Message;
+            }
         }
 
         private void Backup_Click(object sender, RoutedEventArgs e)
