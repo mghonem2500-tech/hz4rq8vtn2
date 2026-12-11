@@ -297,6 +297,12 @@ namespace CafeCashier
                     ThemeManager.Apply(theme);
                     var suffix = theme == ThemeManager.Dark ? "-dark" : "-light";
 
+                    RenderShell(dir, suffix, "dashboard", "00-dashboard", delegate
+                    {
+                        var dash = new DashboardView();
+                        dash.Load();
+                        return dash;
+                    });
                     RenderShell(dir, suffix, Permissions.Reports, "00-shell-reports", delegate
                     {
                         var view = new ReportsView();
