@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Data.SQLite;
+using CafeCashier.Services;
+
+namespace CafeCashier.Data
+{
+    public class ExpenseRow
+    {
+        public string Id { get; set; }
+        public string Category { get; set; }
+        public string Description { get; set; }
+        public decimal Amount { get; set; }
+        public string BusinessDate { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class TreasuryRow
+    {
+        public string Id { get; set; }
+        public string Kind { get; set; }   // in | out
+        public decimal Amount { get; set; }
+        public string Reason { get; set; }
+        public string BusinessDate { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class NameTotal
+    {
+        public string Name { get; set; }
+        public decimal Total { get; set; }
+        public decimal Quantity { get; set; }
+        public string Extra { get; set; }
+    }
+
+    public static class ExpenseCategories
+    {
+        public static readonly string[] All = new string[]
+        {
+            "كهرباء ومياه", "إيجار", "رواتب", "مشتريات", "صيانة", "مستلزمات", "دعاية", "أخرى"
+        };
+    }
+
+    public static class ExpenseRepo
+    {
+        public static void Add(string category, string description, decimal amount, string shiftId)
+        {
+            Db.Exec(@"INSERT INTO expenses(id, category, description, amount, business_date, shift_id, created_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                "exp_" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                category ?? "أخرى", description ?? "", amount, BusinessDate.Key(), shiftId, DateTime.Now);
+        }
+
+        private static ExpenseRow Map(SQLiteDataReader r)
+        {
+            return new ExpenseRow
+            {
+                Id = Db.S(r, "id"),
+                Category = Db.S(r, "category"),
+                Description = Db.S(r, "description"),
+                Amount = Db.D(r, "amount"),
+                BusinessDate = Db.S(r, "business_date"),
+                CreatedAt = Db.Dt(r, "created_at")
+            };
+        }
+
+        public static List<ExpenseRow> Between(string from, string to)
+        {
+            return Db.Query(@"SELECT * FROM expenses WHERE business_date >= @p0 AND business_date <= @p1
+                              ORDER BY created_at DESC", Map, from, to);
+        }
+
+        public static List<NameTotal> TotalsByCategory(string from, string to)
+        {
+            return Db.Query(@"SELECT category AS name, SUM(amount) AS total, COUNT(*) AS qty FROM expenses
+                              WHERE business_date >= @p0 AND business_date <= @p1
+                              GROUP BY category ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static decimal Total(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM expenses
+                                      WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+    }
+
+    public static class TreasuryRepo
+    {
+        public static void Add(string kind, decimal amount, string reason)
+        {
+            Db.Exec(@"INSERT INTO treasury_moves(id, kind, amount, reason, business_date, created_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5)",
+                "trs_" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                string.Equals(kind, "out", StringComparison.OrdinalIgnoreCase) ? "out" : "in",
+                amount, reason ?? "", BusinessDate.Key(), DateTime.Now);
+        }
+
+        private static TreasuryRow Map(SQLiteDataReader r)
+        {
+            return new TreasuryRow
+            {
+                Id = Db.S(r, "id"),
+                Kind = Db.S(r, "kind"),
+                Amount = Db.D(r, "amount"),
+                Reason = Db.S(r, "reason"),
+                BusinessDate = Db.S(r, "business_date"),
+                CreatedAt = Db.Dt(r, "created_at")
+            };
+        }
+
+        public static List<TreasuryRow> Between(string from, string to)
+        {
+            return Db.Query(@"SELECT * FROM treasury_moves WHERE business_date >= @p0 AND business_date <= @p1
+                              ORDER BY created_at DESC", Map, from, to);
+        }
+
+        public static List<TreasuryRow> Recent(int limit)
+        {
+            return Db.Query("SELECT * FROM treasury_moves ORDER BY created_at DESC LIMIT @p0", Map, limit);
+        }
+
+        public static decimal Balance()
+        {
+            var incoming = Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM treasury_moves WHERE kind = 'in'");
+            var outgoing = Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM treasury_moves WHERE kind = 'out'");
+            return incoming - outgoing;
+        }
+
+        public static decimal InTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM treasury_moves
+                                      WHERE kind = 'in' AND business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static decimal OutTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM treasury_moves
+                                      WHERE kind = 'out' AND business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+    }
+
+    public static class ReportRepo
+    {
+        public static List<NameTotal> SalesByCategory(string from, string to)
+        {
+            return Db.Query(@"SELECT COALESCE(NULLIF(category, ''), 'بدون قسم') AS name,
+                                     SUM(line_total - discount) AS total, SUM(quantity) AS qty
+                              FROM sales WHERE business_date >= @p0 AND business_date <= @p1
+                              GROUP BY name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static List<NameTotal> SalesByItem(string from, string to, int limit)
+        {
+            return Db.Query(@"SELECT item_name AS name, SUM(line_total - discount) AS total, SUM(quantity) AS qty
+                              FROM sales WHERE business_date >= @p0 AND business_date <= @p1
+                              GROUP BY item_name ORDER BY total DESC LIMIT @p2", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to, limit);
+        }
+
+        public static List<NameTotal> SalesByTable(string from, string to)
+        {
+            return Db.Query(@"SELECT COALESCE(NULLIF(table_name, ''), '-') AS name,
+                                     SUM(line_total - discount) AS total, COUNT(DISTINCT sale_group_id) AS qty
+                              FROM sales WHERE business_date >= @p0 AND business_date <= @p1
+                              GROUP BY name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static List<NameTotal> SalesByShift(string from, string to)
+        {
+            return Db.Query(@"SELECT s.shift_id AS name, COALESCE(sh.cashier_name, '-') AS extra,
+                                     SUM(s.line_total - s.discount) AS total, COUNT(DISTINCT s.sale_group_id) AS qty
+                              FROM sales s LEFT JOIN shifts sh ON sh.shift_id = s.shift_id
+                              WHERE s.business_date >= @p0 AND s.business_date <= @p1
+                              GROUP BY s.shift_id, sh.cashier_name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Extra = Db.S(r, "extra"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static decimal SalesTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount), 0) FROM sales
+                                      WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static decimal DiscountTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(discount), 0) FROM sales
+                                      WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static decimal CashTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount), 0) FROM sales
+                                      WHERE payment_method = 'cash' AND business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static decimal TransferTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount), 0) FROM sales
+                                      WHERE payment_method = 'transfer' AND business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static int InvoiceCount(string from, string to)
+        {
+            return Db.ScalarInt(@"SELECT COUNT(DISTINCT sale_group_id) FROM sales
+                                 WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+    }
+}
