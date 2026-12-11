@@ -19,10 +19,11 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                    <Border Style="{StaticResource Card}" Padding="22" Margin="0,0,0,12">
+                <StackPanel Grid.Column="0" Margin="6,0,6,0">
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="بيانات الكافيه" Style="{StaticResource H2}" Margin="0,0,0,14" />
 
@@ -49,7 +50,50 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Padding="22">
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="6,0,6,0">
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="الطابعة وأسعار الإيجار" Style="{StaticResource H2}" Margin="0,0,0,14" />
+
+                            <TextBlock Text="طابعة الفواتير (80mm)" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
+                                <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
+                            </Grid>
+
+                            <TextBlock Text="سعر نصف ساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="Rate30Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+
+                            <TextBlock Text="سعر الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="Rate60Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+
+                            <TextBlock Text="سعر نصف الساعة للإيجار المفتوح" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="RateOpenBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Padding="18">
+                        <StackPanel>
+                            <TextBlock Text="الصيانة" Style="{StaticResource H2}" Margin="0,0,0,12" />
+                            <WrapPanel>
+                                <Button Content="حفظ الإعدادات" Style="{StaticResource PrimaryButton}" Padding="24,10" Margin="0,0,8,8" Click="Save_Click" />
+                                <Button Content="نسخة احتياطية الآن" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="Backup_Click" />
+                                <Button Content="فحص التحديثات" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="CheckUpdate_Click" />
+                                <Button Content="فتح مجلد البيانات" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenData_Click" />
+                            </WrapPanel>
+                            <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" Margin="0,8,0,0" Text="" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Margin="6,0,6,0">
+                    <Border Style="{StaticResource Card}" Padding="18">
                         <StackPanel>
                             <TextBlock Text="الشبكة والهواتف" Style="{StaticResource H2}" Margin="0,0,0,10" />
                             <TextBlock Text="شغّل الخادم على هذا الجهاز، ثم افتح العنوان الظاهر من متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل."
@@ -92,46 +136,6 @@
                                 <Button Content="فتح في المتصفح" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenBrowser_Click" />
                             </WrapPanel>
                             <TextBlock x:Name="NetStatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" Text="" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1">
-                    <Border Style="{StaticResource Card}" Padding="22" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="الطابعة وأسعار الإيجار" Style="{StaticResource H2}" Margin="0,0,0,14" />
-
-                            <TextBlock Text="طابعة الفواتير (80mm)" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
-                                <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
-                            </Grid>
-
-                            <TextBlock Text="سعر نصف ساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="Rate30Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-
-                            <TextBlock Text="سعر الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="Rate60Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-
-                            <TextBlock Text="سعر نصف الساعة للإيجار المفتوح" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="RateOpenBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}" Padding="22">
-                        <StackPanel>
-                            <TextBlock Text="الصيانة" Style="{StaticResource H2}" Margin="0,0,0,12" />
-                            <WrapPanel>
-                                <Button Content="حفظ الإعدادات" Style="{StaticResource PrimaryButton}" Padding="24,10" Margin="0,0,8,8" Click="Save_Click" />
-                                <Button Content="نسخة احتياطية الآن" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="Backup_Click" />
-                                <Button Content="فحص التحديثات" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="CheckUpdate_Click" />
-                                <Button Content="فتح مجلد البيانات" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenData_Click" />
-                            </WrapPanel>
-                            <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" Margin="0,8,0,0" Text="" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
