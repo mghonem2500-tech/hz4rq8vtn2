@@ -71,6 +71,12 @@ ClickFinish=اضغط إنهاء لإغلاق المعالج.
 [Tasks]
 Name: "desktopicon"; Description: "إنشاء اختصار على سطح المكتب / Desktop shortcut"; GroupDescription: "الاختصارات / Shortcuts:"
 
+[Dirs]
+; The shop data lives here, outside the program folder, and every Windows user who
+; runs the cashier must be able to write to it. No upgrade or uninstall removes it.
+Name: "{commonappdata}\GhonemPos\data"; Permissions: users-modify
+Name: "{commonappdata}\GhonemPos\data\backups"; Permissions: users-modify
+
 [Files]
 Source: "..\CafeCashier\bin\Release\net48\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
