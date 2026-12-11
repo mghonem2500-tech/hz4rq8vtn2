@@ -23,7 +23,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock x:Name="TableNameText" Style="{StaticResource H1}" Text="" />
                 <Border x:Name="RentalBadge" Style="{StaticResource Chip}" Margin="10,0,0,0" Visibility="Collapsed">
-                    <TextBlock Text="طاولة إيجار" FontSize="12" Foreground="{StaticResource InfoBrush}" />
+                    <TextBlock Text="طاولة إيجار" FontSize="12" Foreground="{DynamicResource InfoBrush}" />
                 </Border>
             </StackPanel>
 
@@ -50,7 +50,7 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="الوقت" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBlock x:Name="RentalTimerText" Text="00:00:00" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource BrassBrush}" />
+                    <TextBlock x:Name="RentalTimerText" Text="00:00:00" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource BrassBrush}" />
                     <TextBlock x:Name="RentalStateText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="12,0,0,8" />
                 </StackPanel>
 
@@ -113,7 +113,7 @@
                     </ScrollViewer>
 
                     <StackPanel Grid.Row="2" Margin="0,10,0,0">
-                        <Border Height="1" Background="{StaticResource BorderBrush2}" Margin="0,0,0,10" />
+                        <Border Height="1" Background="{DynamicResource BorderBrush2}" Margin="0,0,0,10" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -151,7 +151,7 @@
                         </ComboBox>
                     </Grid>
 
-                    <Border Height="1" Background="{StaticResource BorderBrush2}" Margin="0,8,0,12" />
+                    <Border Height="1" Background="{DynamicResource BorderBrush2}" Margin="0,8,0,12" />
 
                     <Grid Margin="0,0,0,18">
                         <TextBlock Text="الإجمالي المطلوب" Style="{StaticResource H2}" VerticalAlignment="Center" />
