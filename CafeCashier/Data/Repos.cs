@@ -552,10 +552,20 @@ namespace CafeCashier.Data
             var groupId = "sg_" + Guid.NewGuid().ToString("N").Substring(0, 12);
             var shiftId = shift != null ? shift.ShiftId : null;
 
+            var needs = StockService.Requirements(
+                lines.Where(l => l.ItemId != null && l.Quantity > 0)
+                     .Select(l => Tuple.Create(l.ItemId, l.Quantity)).ToList());
+            if (needs.Count > 0 && !StockRules.AllowSellingBeyondStock)
+            {
+                var shortage = StockService.ShortageText(needs);
+                if (shortage != null) throw new InvalidOperationException(shortage);
+            }
+
             Db.Tx(conn =>
             {
                 var invoiceNo = NextInvoiceNo(conn, businessDate, DateTime.Now.ToString("HH:mm:ss"));
                 receipt.InvoiceNo = invoiceNo;
+                if (needs.Count > 0) StockService.Apply(conn, needs);
 
                 var categories = new Dictionary<string, string>();
                 foreach (var item in ItemRepo.All(false)) categories[item.Id] = item.Category ?? "";
