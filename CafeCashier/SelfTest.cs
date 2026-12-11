@@ -423,7 +423,7 @@ namespace CafeCashier
             if (numpadRoot != null)
             {
                 numpad.Content = null;
-                RenderElement(numpadRoot, Path.Combine(dir, "33-numpad-" + suffix + ".png"), 340, 340);
+                RenderElement(numpadRoot, Path.Combine(dir, "33-numpad-" + suffix + ".png"), 360, 360);
             }
 
             var keyboard = new OnScreenInput(OnScreenInput.PadKind.Text, null);
@@ -431,7 +431,7 @@ namespace CafeCashier
             if (keyboardRoot != null)
             {
                 keyboard.Content = null;
-                RenderElement(keyboardRoot, Path.Combine(dir, "34-keyboard-" + suffix + ".png"), 620, 300);
+                RenderElement(keyboardRoot, Path.Combine(dir, "34-keyboard-" + suffix + ".png"), 680, 400);
             }
 
             for (var step = 0; step <= 5; step++)
