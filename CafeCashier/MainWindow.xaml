@@ -40,6 +40,9 @@
                     <Border x:Name="OccupiedChip" Style="{StaticResource Chip}" Margin="4,0">
                         <TextBlock x:Name="OccupiedChipText" Text="" FontSize="13" />
                     </Border>
+                    <Border x:Name="NetChip" Style="{StaticResource Chip}" Margin="4,0" Visibility="Collapsed">
+                        <TextBlock x:Name="NetChipText" Text="" FontSize="13" />
+                    </Border>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
