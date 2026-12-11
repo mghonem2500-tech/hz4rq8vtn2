@@ -31,6 +31,7 @@
 
     <!-- ===== Typography ===== -->
     <Style TargetType="TextBlock">
+        <Setter Property="NumberSubstitution.Substitution" Value="European" />
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         <Setter Property="FontSize" Value="14" />
