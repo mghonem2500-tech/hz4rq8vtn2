@@ -17,6 +17,10 @@ namespace CafeCashier
             base.OnStartup(e);
 
             var ar = new CultureInfo("ar-EG");
+            var numbers = (NumberFormatInfo)ar.NumberFormat.Clone();
+            numbers.NativeDigits = new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+            numbers.DigitSubstitution = DigitShapes.None;
+            ar.NumberFormat = numbers;
             Thread.CurrentThread.CurrentCulture = ar;
             Thread.CurrentThread.CurrentUICulture = ar;
             CultureInfo.DefaultThreadCurrentCulture = ar;
