@@ -12,9 +12,9 @@
         <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
             <TextBlock Text="التقارير" Style="{StaticResource H1}" VerticalAlignment="Center" />
             <TextBlock Text="من" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="18,0,6,0" />
-            <TextBox x:Name="FromBox" Width="120" VerticalContentAlignment="Center" Height="34" />
+            <TextBox x:Name="FromBox" Width="120" VerticalContentAlignment="Center" Height="34" Text="2026-12-11" />
             <TextBlock Text="إلى" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,6,0" />
-            <TextBox x:Name="ToBox" Width="120" VerticalContentAlignment="Center" Height="34" />
+            <TextBox x:Name="ToBox" Width="120" VerticalContentAlignment="Center" Height="34" Text="2026-12-11" />
             <Button Content="عرض" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Padding="22,7" Click="Show_Click" />
             <TextBlock x:Name="RangeHint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
         </StackPanel>
