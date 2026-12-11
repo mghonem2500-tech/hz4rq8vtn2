@@ -75,10 +75,10 @@ namespace CafeCashier.Services
 
             // header: one label per line, so nothing can collide
             root.Children.Add(InfoLine("رقم الفاتورة: " + Safe(model.InvoiceNo)));
-            root.Children.Add(InfoLine("التاريخ: " + model.ClosedAt.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)
-                + "   الوقت: " + model.ClosedAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)));
+            root.Children.Add(InfoLine("التاريخ: " + model.ClosedAt.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
+            root.Children.Add(InfoLine("الوقت: " + model.ClosedAt.ToString("hh:mm tt", CultureInfo.InvariantCulture)));
             root.Children.Add(InfoLine("الكاشير: " + Safe(model.Cashier)));
-            root.Children.Add(InfoLine("الترابيزة: " + Safe(model.TableName)));
+            root.Children.Add(InfoLine(TableLine(model.TableName)));
             if (!string.IsNullOrWhiteSpace(model.CustomerName))
                 root.Children.Add(InfoLine("العميل: " + model.CustomerName));
 
@@ -282,6 +282,13 @@ namespace CafeCashier.Services
                 TextWrapping = TextWrapping.Wrap,
                 FlowDirection = FlowDirection.RightToLeft
             };
+        }
+
+        private static string TableLine(string tableName)
+        {
+            var name = Safe(tableName);
+            if (name.StartsWith("ترابيزة") || name.StartsWith("تربيزة") || name.StartsWith("تربيزه")) return name;
+            return "الترابيزة: " + name;
         }
 
         private static string Safe(string value)
