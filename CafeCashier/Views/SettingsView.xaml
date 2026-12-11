@@ -77,6 +77,36 @@
                             <TextBox x:Name="RateOpenBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="الإدخال باللمس" Style="{StaticResource H2}" Margin="0,0,0,8" />
+                            <TextBlock Text="لوحة أرقام ولوحة حروف تظهران فوق الشاشة عند لمس أي حقل، ويمكن سحبهما وتكبير حجمهما."
+                                       Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                            <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="TouchModeBox" Height="36" Margin="0,0,0,10">
+                                <ComboBoxItem Content="تلقائي (أجهزة اللمس فقط)" />
+                                <ComboBoxItem Content="مفعل دائماً" />
+                                <ComboBoxItem Content="متوقف" />
+                            </ComboBox>
+
+                            <CheckBox x:Name="TouchLockCheck" Content="قفل الحجم والموضع (لا يغيّرهما الكاشير)"
+                                      Foreground="{DynamicResource TextBrush}" Margin="0,4,0,8" />
+
+                            <TextBlock x:Name="TouchStateText" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                       FontSize="12" Margin="0,0,0,8" Text="" />
+
+                            <WrapPanel>
+                                <Button Content="حفظ إعدادات اللمس" Style="{StaticResource PrimaryButton}" Padding="18,8"
+                                        Margin="0,0,8,8" Click="SaveTouch_Click" />
+                                <Button Content="إظهار لوحة الأرقام" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                        Click="ShowNumpad_Click" />
+                                <Button Content="إظهار لوحة الحروف" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                        Click="ShowKeyboard_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
 
                     <Border Style="{StaticResource Card}" Padding="18">
                         <StackPanel>
