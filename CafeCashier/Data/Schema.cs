@@ -82,6 +82,25 @@ CREATE TABLE IF NOT EXISTS drawer_moves (
     created_at TEXT NOT NULL,
     business_date TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    username TEXT,
+    pin TEXT,
+    role TEXT NOT NULL DEFAULT 'cashier',
+    permissions TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payroll (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    kind TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    business_date TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS materials (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -176,6 +195,8 @@ CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
 CREATE INDEX IF NOT EXISTS ix_expenses_date ON expenses(business_date);
 CREATE INDEX IF NOT EXISTS ix_treasury_date ON treasury_moves(business_date);
 CREATE INDEX IF NOT EXISTS ix_recipes_item ON recipes(item_id);
+CREATE INDEX IF NOT EXISTS ix_payroll_user ON payroll(user_id);
+CREATE INDEX IF NOT EXISTS ix_payroll_date ON payroll(business_date);
 CREATE INDEX IF NOT EXISTS ix_purchases_date ON purchases(business_date);
 CREATE INDEX IF NOT EXISTS ix_purchases_supplier ON purchases(supplier_id);
 CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
