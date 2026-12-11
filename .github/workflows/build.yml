@@ -62,6 +62,14 @@ jobs:
 
           Patch-File "CafeCashier/Services/ReceiptRenderer.cs" "AddColumns(totalGrid, 1, 1);" "AddColumns(totalGrid, 1, 1, 0.0001, 0.0001);"
 
+          $proj = "CafeCashier/CafeCashier.csproj"
+          $projText = Get-Content $proj -Raw
+          if ($projText -match "CopySqliteInterop") {
+            $projText = [regex]::Replace($projText, "(?s)<!-- Deterministic copy.*?</Target>", "")
+            Set-Content -Path $proj -Value $projText -NoNewline -Encoding UTF8
+            Write-Host "Removed the custom SQLite interop copy target"
+          }
+
       - name: Fetch bundled Arabic font
         shell: pwsh
         run: |
@@ -102,6 +110,25 @@ jobs:
       - name: Build (Release)
         shell: pwsh
         run: msbuild CafeCashier.sln /p:Configuration=Release /v:minimal /nologo /m
+
+      - name: Ensure SQLite interop next to the exe
+        shell: pwsh
+        run: |
+          $out = "CafeCashier/bin/Release/net48"
+          foreach ($arch in @("x86", "x64")) {
+            $target = Join-Path $out "$arch/SQLite.Interop.dll"
+            if (!(Test-Path $target)) {
+              New-Item -ItemType Directory -Force -Path (Join-Path $out $arch) | Out-Null
+              $found = Get-ChildItem "$env:USERPROFILE\.nuget\packages" -Recurse -Filter "SQLite.Interop.dll" -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1
+              if ($found) {
+                Copy-Item $found.FullName $target -Force
+                Write-Host "Copied $arch interop from $($found.FullName)"
+              } else {
+                Write-Host "No $arch SQLite.Interop.dll found in the NuGet cache"
+              }
+            }
+          }
 
       - name: Verify output
         shell: pwsh
