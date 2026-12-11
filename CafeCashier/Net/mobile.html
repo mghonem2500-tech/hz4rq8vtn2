@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141317">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>الكاشير</title>
+<style>
+  :root{
+    --bg:#141317; --surface:#1d1c21; --surface2:#26252b; --line:#333138;
+    --text:#f2eee6; --muted:#9b968c; --brass:#c9a227; --brass2:#e0bd4a;
+    --ok:#4c9a6a; --warn:#c9762a; --danger:#b4433a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:"Segoe UI","Tahoma",system-ui,sans-serif;font-size:16px}
+  body{padding-bottom:76px}
+  header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#1b1a1f,#17161a);
+    border-bottom:1px solid var(--line);padding:12px 14px;display:flex;align-items:center;gap:10px}
+  header .brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+  header .cup{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,var(--brass2),var(--brass));
+    display:flex;align-items:center;justify-content:center;color:#1b1a1f;font-size:18px;font-weight:700}
+  header .name{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .sub{color:var(--muted);font-size:11px;margin-top:2px}
+  .pill{border:1px solid var(--line);background:var(--surface);color:var(--muted);
+    border-radius:999px;padding:5px 10px;font-size:12px;white-space:nowrap}
+  .pill.live{color:var(--ok);border-color:#2f5a44}
+  .pill.off{color:var(--warn);border-color:#5a4326}
+  #banner{display:none;background:#3a2a17;color:#f3d9a8;font-size:13px;padding:9px 14px;border-bottom:1px solid #5a4326}
+  #banner.show{display:block}
+  main{padding:14px 12px 10px}
+  .section-title{color:var(--muted);font-size:12px;margin:14px 4px 8px;letter-spacing:.3px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media (min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;
+    display:flex;flex-direction:column;gap:6px;min-height:104px;position:relative}
+  .card:active{transform:scale(.985)}
+  .card.busy{border-color:#6a5520;background:linear-gradient(160deg,#2a2519,#1f1d1f)}
+  .card .row1{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .card .tname{font-weight:700;font-size:15px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#4a474e}
+  .card.busy .dot{background:var(--brass2);box-shadow:0 0 8px rgba(224,189,74,.6)}
+  .card .cust{color:var(--muted);font-size:12px;min-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .money{color:var(--brass2);font-weight:700;font-size:15px}
+  .card .timer{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .card .timer.over{color:var(--danger);font-weight:700}
+  .tag{position:absolute;top:10px;left:10px;font-size:10px;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:2px 7px}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:14px}
+  /* sheet */
+  #sheet{position:fixed;inset:0;z-index:40;display:none}
+  #sheet.show{display:block}
+  #sheet .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+  #sheet .panel{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column}
+  #sheet .phead{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);
+    background:#1b1a1f;position:sticky;top:0}
+  #sheet .phead .ttl{font-weight:700;flex:1}
+  .btn{border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:12px;
+    padding:10px 14px;font-size:14px;font-family:inherit}
+  .btn:active{transform:scale(.98)}
+  .btn.brass{background:linear-gradient(160deg,var(--brass2),var(--brass));color:#1b1a1f;border-color:#a8871d;font-weight:700}
+  .btn.ghost{background:transparent}
+  .btn.danger{color:#f0b3ad;border-color:#5a2f2b}
+  .btn.small{padding:7px 10px;font-size:13px;border-radius:10px}
+  #sheet .pbody{flex:1;overflow:auto;padding:12px 12px 18px}
+  .rentalbox{background:linear-gradient(160deg,#2a2519,#201e22);border:1px solid #5a4a20;border-radius:16px;
+    padding:12px;margin-bottom:12px}
+  .rentalbox .big{font-size:26px;font-weight:700;color:var(--brass2);font-variant-numeric:tabular-nums}
+  .rentalbox .lbl{color:var(--muted);font-size:12px}
+  .rentalbox .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .line{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .line .nm{flex:1;min-width:0}
+  .line .nm .t{font-size:14px;font-weight:600}
+  .line .nm .s{color:var(--muted);font-size:12px;margin-top:2px}
+  .qty{display:flex;align-items:center;gap:8px}
+  .qty button{width:32px;height:32px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface2);color:var(--text);font-size:18px;line-height:1}
+  .qty .n{min-width:26px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+  .totals{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px}
+  .totals .r{display:flex;justify-content:space-between;padding:5px 0;font-size:14px}
+  .totals .r.big{font-size:19px;font-weight:700;color:var(--brass2);border-top:1px dashed var(--line);
+    margin-top:6px;padding-top:10px}
+  .addbar{display:flex;gap:8px;margin:12px 0 8px}
+  .addbar input{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    color:var(--text);padding:11px 12px;font-size:14px;font-family:inherit}
+  .chips{display:flex;gap:8px;overflow:auto;padding-bottom:4px;margin-bottom:8px}
+  .chip{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;
+    padding:7px 12px;font-size:13px;white-space:nowrap}
+  .chip.on{color:#1b1a1f;background:var(--brass2);border-color:var(--brass)}
+  .items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .item{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:11px 12px;
+    display:flex;flex-direction:column;gap:4px}
+  .item .n{font-size:14px;font-weight:600}
+  .item .p{color:var(--brass2);font-size:13px}
+  /* settle + gate + receipt */
+  .overlay{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+  .overlay.show{display:flex}
+  .sheetcard{background:var(--bg);border:1px solid var(--line);border-radius:20px 20px 0 0;
+    width:100%;padding:18px 16px 22px;max-height:92vh;overflow:auto}
+  .sheetcard h3{margin:0 0 14px;font-size:17px}
+  .field{margin-bottom:12px}
+  .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+  .field input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    color:var(--text);padding:12px;font-size:16px;font-family:inherit}
+  .methods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .methods .btn.on{background:linear-gradient(160deg,var(--brass2),var(--brass));color:#1b1a1f;border-color:#a8871d;font-weight:700}
+  .rowbtns{display:flex;gap:10px}
+  .rowbtns .btn{flex:1;text-align:center}
+  #gate{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:22px}
+  #gate .box{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);
+    border-radius:20px;padding:20px}
+  #gate h2{margin:0 0 6px;font-size:19px}
+  #gate p{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.6}
+  .receipt{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .receipt .h{text-align:center;margin-bottom:10px}
+  .receipt .h .n{font-weight:700}
+  .receipt .h .s{color:var(--muted);font-size:12px}
+  .receipt .l{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+  .receipt .t{display:flex;justify-content:space-between;font-weight:700;color:var(--brass2);
+    border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
+  footer{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#1b1a1f;border-top:1px solid var(--line);
+    padding:10px 12px;display:flex;gap:8px;align-items:center}
+  footer .sum{flex:1;font-size:12px;color:var(--muted)}
+  footer .sum b{color:var(--text);font-size:14px;display:block;margin-top:2px}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="box">
+    <h2>الكاشير على الهاتف</h2>
+    <p>أدخل رمز الدخول المعروض على شاشة الكمبيوتر الرئيسي في الإعدادات، قسم الشبكة.</p>
+    <div class="field">
+      <label>رمز الدخول</label>
+      <input id="tokenInput" inputmode="numeric" autocomplete="off" placeholder="000000">
+    </div>
+    <button class="btn brass" style="width:100%" onclick="saveToken()">دخول</button>
+    <div id="gateErr" style="color:#f0b3ad;font-size:13px;margin-top:10px;display:none"></div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="cup">&#9749;</div>
+    <div style="min-width:0">
+      <div class="name" id="cafeName">الكاشير</div>
+      <div class="sub" id="shiftLine">جارٍ الاتصال…</div>
+    </div>
+  </div>
+  <div class="pill" id="netPill">متصل</div>
+</header>
+
+<div id="banner">انقطع الاتصال بالكمبيوتر الرئيسي. ما تضيفه الآن محفوظ هنا وسيُرسل تلقائياً عند عودة الشبكة.</div>
+
+<main>
+  <div id="tablesWrap"><div class="empty">جارٍ التحميل…</div></div>
+</main>
+
+<footer>
+  <div class="sum">
+    <span id="footLabel">الترابيزات المشغولة</span>
+    <b id="footValue">—</b>
+  </div>
+  <button class="btn small ghost" onclick="refresh(true)">تحديث</button>
+</footer>
+
+<div id="sheet">
+  <div class="scrim" onclick="closeSheet()"></div>
+  <div class="panel">
+    <div class="phead">
+      <button class="btn small ghost" onclick="closeSheet()">رجوع</button>
+      <div class="ttl" id="sheetTitle">الترابيزة</div>
+      <button class="btn small ghost" onclick="promptCustomer()">العميل</button>
+    </div>
+    <div class="pbody" id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="overlay" id="settleOverlay">
+  <div class="sheetcard">
+    <h3>الحساب والدفع</h3>
+    <div class="field">
+      <label>الخصم</label>
+      <input id="discountInput" inputmode="decimal" value="0">
+    </div>
+    <div class="methods">
+      <button class="btn on" id="mCash" onclick="setMethod('cash')">كاش</button>
+      <button class="btn" id="mTransfer" onclick="setMethod('transfer')">تحويل</button>
+    </div>
+    <div class="totals" style="margin-bottom:14px">
+      <div class="r"><span>الإجمالي</span><span id="settleTotal">0.00</span></div>
+      <div class="r big"><span>المطلوب</span><span id="settleDue">0.00</span></div>
+    </div>
+    <div class="rowbtns">
+      <button class="btn" onclick="closeSettle()">إلغاء</button>
+      <button class="btn brass" onclick="doSettle()">تأكيد الدفع</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="receiptOverlay">
+  <div class="sheetcard">
+    <h3>تم الدفع</h3>
+    <div class="receipt" id="receiptBody"></div>
+    <div class="rowbtns" style="margin-top:16px">
+      <button class="btn brass" onclick="closeReceipt()">تم</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var S = {
+  token: localStorage.getItem('cc_token') || '',
+  data: null,
+  table: null,
+  detail: null,
+  queue: JSON.parse(localStorage.getItem('cc_queue') || '[]'),
+  online: true,
+  method: 'cash',
+  category: '',
+  search: ''
+};
+
+function $(id){ return document.getElementById(id); }
+function money(v){ return (Number(v)||0).toFixed(2); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+function cid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+function setOnline(on){
+  S.online = on;
+  $('banner').className = on ? '' : 'show';
+  $('netPill').className = 'pill ' + (on ? 'live' : 'off');
+  $('netPill').textContent = on ? 'متصل' : 'غير متصل';
+}
+
+function api(path, body, isMutation){
+  var opts = { method: body ? 'POST' : 'GET', headers: { 'X-Token': S.token } };
+  if (body) {
+    body.cid = body.cid || cid();
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  return fetch(path, opts).then(function(r){
+    return r.json().then(function(j){
+      if (!r.ok || j.ok === false) { var e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+      setOnline(true);
+      return j;
+    });
+  }).catch(function(err){
+    if (err && err.status === 401) { showGate(); throw err; }
+    setOnline(false);
+    if (isMutation && body) enqueue(path, body);
+    throw err;
+  });
+}
+
+function enqueue(path, body){
+  for (var i = 0; i < S.queue.length; i++) if (S.queue[i].body.cid === body.cid) return;
+  S.queue.push({ path: path, body: body });
+  localStorage.setItem('cc_queue', JSON.stringify(S.queue));
+  updateFoot();
+}
+
+function flush(){
+  if (!S.queue.length) return;
+  var item = S.queue[0];
+  api(item.path, item.body, false).then(function(){
+    S.queue.shift();
+    localStorage.setItem('cc_queue', JSON.stringify(S.queue));
+    return refresh(false);
+  }).catch(function(){});
+}
+
+function saveToken(){
+  var t = $('tokenInput').value.trim();
+  if (!t) return;
+  S.token = t;
+  localStorage.setItem('cc_token', t);
+  api('/api/ping').then(function(){ $('gate').style.display = 'none'; refresh(true); })
+    .catch(function(){ $('gateErr').style.display = 'block'; $('gateErr').textContent = 'تعذر الاتصال بالكمبيوتر الرئيسي على هذه الشبكة.'; });
+}
+
+function showGate(){ $('gate').style.display = 'flex'; }
+
+function refresh(force){
+  return api('/api/bootstrap').then(function(j){
+    S.data = j.data;
+    render();
+    if (S.table) return openTable(S.table, true);
+  }).catch(function(){});
+}
+
+function render(){
+  var d = S.data; if (!d) return;
+  $('cafeName').textContent = d.cafe || 'الكاشير';
+  if (d.shift) $('shiftLine').textContent = 'وردية ' + (d.shift.cashier || '') + ' · منذ ' + (d.shift.start || '').slice(11, 16);
+  else $('shiftLine').textContent = 'لا توجد وردية مفتوحة على الكمبيوتر الرئيسي';
+
+  var groups = {};
+  var order = [];
+  (d.tables || []).forEach(function(t){
+    var sec = t.section || 'الصالة';
+    if (!groups[sec]) { groups[sec] = []; order.push(sec); }
+    groups[sec].push(t);
+  });
+
+  var html = '';
+  order.forEach(function(sec){
+    html += '<div class="section-title">' + esc(sec) + '</div><div class="grid">';
+    groups[sec].forEach(function(t){
+      var busy = t.occupied;
+      html += '<div class="card' + (busy ? ' busy' : '') + '" onclick="openTable(\'' + t.id + '\')">';
+      if (t.rental) html += '<div class="tag">إيجار</div>';
+      html += '<div class="row1"><span class="tname">' + esc(t.name) + '</span><span class="dot"></span></div>';
+      html += '<div class="cust">' + esc(t.customer || (busy ? '' : 'متاحة')) + '</div>';
+      if (t.rental) html += '<div class="timer" data-start="' + t.rental.started + '" data-dur="' + t.rental.duration + '" data-open="' + (t.rental.open ? 1 : 0) + '">--:--</div>';
+      html += '<div class="money">' + money(t.total) + '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+  });
+  if (!order.length) html = '<div class="empty">لا توجد ترابيزات بعد. أضفها من الكمبيوتر الرئيسي.</div>';
+  $('tablesWrap').innerHTML = html;
+  updateFoot();
+  tickTimers();
+}
+
+function updateFoot(){
+  var busy = 0, total = 0;
+  ((S.data && S.data.tables) || []).forEach(function(t){ if (t.occupied) { busy++; total += Number(t.total) || 0; } });
+  $('footLabel').textContent = S.queue.length ? ('بانتظار الإرسال: ' + S.queue.length) : 'الترابيزات المشغولة';
+  $('footValue').textContent = S.queue.length ? 'سيُرسل عند عودة الشبكة' : (busy + ' · ' + money(total));
+}
+
+function tickTimers(){
+  var now = new Date();
+  document.querySelectorAll('.timer').forEach(function(el){
+    var started = el.getAttribute('data-start');
+    var dur = parseInt(el.getAttribute('data-dur') || '0', 10);
+    var isOpen = el.getAttribute('data-open') === '1';
+    var t0 = new Date(started.replace(' ', 'T'));
+    if (isNaN(t0.getTime())) return;
+    var elapsed = Math.floor((now - t0) / 1000);
+    if (elapsed < 0) elapsed = 0;
+    var remain = isOpen ? elapsed : dur - elapsed;
+    var over = !isOpen && remain <= 0;
+    var m = Math.floor(Math.abs(remain) / 60), s = Math.abs(remain) % 60;
+    el.textContent = (over ? 'انتهى ' : '') + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    el.className = 'timer' + (over ? ' over' : '');
+  });
+}
+setInterval(tickTimers, 1000);
+setInterval(function(){ if (S.online) { flush(); if (!S.table) refresh(false); } }, 8000);
+window.addEventListener('online', function(){ setOnline(true); flush(); });
+window.addEventListener('offline', function(){ setOnline(false); });
+
+function openTable(id, keep){
+  S.table = id;
+  if (!keep) { S.category = ''; S.search = ''; }
+  return api('/api/table', { table: id }).then(function(j){
+    S.detail = j.data;
+    $('sheet').className = 'show';
+    $('sheetTitle').textContent = j.data.name + (j.data.type === 'rental' ? ' · إيجار' : '');
+    renderSheet();
+  }).catch(function(){});
+}
+
+function closeSheet(){ S.table = null; S.detail = null; $('sheet').className = ''; refresh(false); }
+
+function renderSheet(){
+  var d = S.detail; if (!d) return;
+  var html = '';
+  if (d.rental) {
+    html += '<div class="rentalbox">';
+    html += '<div class="lbl">' + (d.rental.open ? 'إيجار مفتوح' : 'إيجار محدد') + ' · ' + esc(d.rental.type || '') + '</div>';
+    html += '<div class="big timer" data-start="' + d.rental.started + '" data-dur="' + d.rental.duration + '" data-open="' + (d.rental.open ? 1 : 0) + '">--:--</div>';
+    html += '<div class="actions">';
+    html += '<button class="btn small" onclick="rental(\'addtime\',\'30min\')">+ نصف ساعة</button>';
+    html += '<button class="btn small" onclick="rental(\'addtime\',\'60min\')">+ ساعة</button>';
+    html += '<button class="btn small danger" onclick="rental(\'cancel\')">إلغاء الإيجار</button>';
+    html += '</div></div>';
+  } else if (d.type === 'rental' && !d.lines.length) {
+    html += '<div class="rentalbox"><div class="lbl">لم يبدأ الإيجار بعد</div><div class="actions">';
+    html += '<button class="btn small brass" onclick="rental(\'start\',\'30min\')">نصف ساعة</button>';
+    html += '<button class="btn small" onclick="rental(\'start\',\'60min\')">ساعة</button>';
+    html += '<button class="btn small" onclick="rental(\'start\',\'open\')">مفتوح</button>';
+    html += '</div></div>';
+  }
+
+  (d.lines || []).forEach(function(l){
+    html += '<div class="line"><div class="nm"><div class="t">' + esc(l.name) + '</div>';
+    html += '<div class="s">' + money(l.price) + ' × ' + l.qty + (l.notes ? ' · ' + esc(l.notes) : '') + '</div></div>';
+    html += '<div class="qty"><button onclick="qty(\'' + l.id + '\',' + (Number(l.qty) - 1) + ')">−</button>';
+    html += '<span class="n">' + l.qty + '</span>';
+    html += '<button onclick="qty(\'' + l.id + '\',' + (Number(l.qty) + 1) + ')">+</button></div></div>';
+  });
+  if (!(d.lines || []).length) html += '<div class="empty">لا توجد أصناف بعد. أضف من الأسفل.</div>';
+
+  html += '<div class="totals"><div class="r big"><span>الإجمالي</span><span>' + money(d.total) + '</span></div></div>';
+  html += '<div class="rowbtns" style="margin-top:12px">';
+  html += '<button class="btn ghost" onclick="promptCustomer()">اسم العميل</button>';
+  html += '<button class="btn brass" onclick="openSettle()">الحساب والدفع</button>';
+  html += '</div>';
+
+  html += '<div class="addbar"><input id="searchBox" placeholder="ابحث عن صنف…" value="' + esc(S.search) + '" oninput="onSearch(this.value)"></div>';
+  var cats = ['الكل'].concat((S.data && S.data.categories) || []);
+  html += '<div class="chips">';
+  cats.forEach(function(c){
+    var on = (c === 'الكل' && !S.category) || c === S.category;
+    html += '<div class="chip' + (on ? ' on' : '') + '" onclick="setCategory(\'' + esc(c) + '\')">' + esc(c) + '</div>';
+  });
+  html += '</div>';
+
+  html += '<div class="items">';
+  var q = (S.search || '').trim();
+  ((S.data && S.data.items) || []).forEach(function(it){
+    if (S.category && (it.category || 'أخرى') !== S.category) return;
+    if (q && it.name.indexOf(q) < 0) return;
+    html += '<div class="item" onclick="addItem(\'' + it.id + '\')"><div class="n">' + esc(it.name) + '</div>';
+    html += '<div class="p">' + money(it.price) + '</div></div>';
+  });
+  html += '</div>';
+
+  $('sheetBody').innerHTML = html;
+  tickTimers();
+}
+
+function onSearch(v){ S.search = v; renderSheet(); var b = $('searchBox'); if (b) { b.focus(); b.setSelectionRange(v.length, v.length); } }
+function setCategory(c){ S.category = (c === 'الكل') ? '' : c; renderSheet(); }
+
+function addItem(itemId){
+  if (!S.table) return;
+  api('/api/order/add', { table: S.table, item: itemId, qty: 1 }, true).then(function(j){
+    S.data = j.data; render(); return openTable(S.table, true);
+  }).catch(function(){ toastOffline(); });
+}
+
+function qty(lineId, value){
+  api('/api/order/qty', { line: lineId, qty: value }, true).then(function(j){
+    S.data = j.data; render(); return openTable(S.table, true);
+  }).catch(function(){ toastOffline(); });
+}
+
+function rental(kind, type){
+  var path = kind === 'start' ? '/api/rental/start' : (kind === 'cancel' ? '/api/rental/cancel' : '/api/rental/addtime');
+  var body = { table: S.table };
+  if (kind === 'start') body.type = type;
+  if (kind === 'addtime') body.kind = type;
+  api(path, body, true).then(function(j){ S.data = j.data; render(); return openTable(S.table, true); })
+    .catch(function(){ toastOffline(); });
+}
+
+function promptCustomer(){
+  var name = window.prompt('اسم العميل على الترابيزة', (S.detail && S.detail.customer) || '');
+  if (name === null) return;
+  api('/api/table/customer', { table: S.table, name: name }, true).then(function(j){
+    S.data = j.data; render(); return openTable(S.table, true);
+  }).catch(function(){ toastOffline(); });
+}
+
+function openSettle(){
+  $('discountInput').value = '0';
+  $('settleTotal').textContent = money(S.detail.total);
+  $('settleDue').textContent = money(S.detail.total);
+  $('settleOverlay').className = 'overlay show';
+}
+function closeSettle(){ $('settleOverlay').className = 'overlay'; }
+function setMethod(m){
+  S.method = m;
+  $('mCash').className = 'btn' + (m === 'cash' ? ' on' : '');
+  $('mTransfer').className = 'btn' + (m === 'transfer' ? ' on' : '');
+}
+
+function doSettle(){
+  var discount = Number($('discountInput').value || 0);
+  var due = Number(S.detail.total) - discount;
+  $('settleDue').textContent = money(due);
+  api('/api/table/settle', { table: S.table, method: S.method, discount: discount }, true).then(function(j){
+    S.data = j.data;
+    closeSettle();
+    showReceipt(j.receipt);
+    S.table = null; S.detail = null;
+    $('sheet').className = '';
+    render();
+  }).catch(function(e){
+    if (!S.online) { closeSettle(); toastOffline(); }
+    else alert(e.message || 'تعذر إتمام الدفع');
+  });
+}
+
+function showReceipt(r){
+  if (!r) return;
+  var html = '<div class="h"><div class="n">' + esc((S.data && S.data.cafe) || '') + '</div>';
+  html += '<div class="s">فاتورة ' + esc(r.invoice || '') + ' · ' + esc(r.table || '') + '</div></div>';
+  (r.lines || []).forEach(function(l){
+    html += '<div class="l"><span>' + esc(l.name) + ' × ' + l.qty + '</span><span>' + money(l.total) + '</span></div>';
+  });
+  if (Number(r.discount) > 0) html += '<div class="l"><span>خصم</span><span>-' + money(r.discount) + '</span></div>';
+  html += '<div class="t"><span>الإجمالي</span><span>' + money(r.total) + '</span></div>';
+  html += '<div class="l" style="margin-top:6px"><span>' + (r.method === 'transfer' ? 'تحويل' : 'كاش') + '</span><span></span></div>';
+  $('receiptBody').innerHTML = html;
+  $('receiptOverlay').className = 'overlay show';
+}
+function closeReceipt(){ $('receiptOverlay').className = 'overlay'; refresh(false); }
+
+function toastOffline(){
+  setOnline(false);
+  var b = $('banner');
+  b.textContent = 'تم حفظ العملية على هذا الجهاز وستُرسل تلقائياً عند عودة الشبكة.';
+  b.className = 'show';
+}
+
+function tokenFromUrl(){
+  var m = /[?&]t=([0-9A-Za-z]+)/.exec(location.search || '');
+  if (m) { S.token = m[1]; localStorage.setItem('cc_token', S.token); }
+}
+
+function tableFromHash(){
+  var m = /#table=([A-Za-z0-9_\-]+)/.exec(location.hash || '');
+  return m ? m[1] : '';
+}
+
+(function start(){
+  tokenFromUrl();
+  if (!S.token) { showGate(); return; }
+  $('gate').style.display = 'none';
+  refresh(true).then(function(){
+    var deep = tableFromHash();
+    if (deep) openTable(deep);
+  });
+  flush();
+})();
+</script>
+</body>
+</html>
