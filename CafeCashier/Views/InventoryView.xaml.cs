@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using CafeCashier.Data;
+using CafeCashier.Services;
+using MenuItem = CafeCashier.Data.MenuItem;
+
+namespace CafeCashier.Views
+{
+    public partial class InventoryView : UserControl
+    {
+        private string _editingId;
+        private bool _loadingRecipeItem;
+
+        public InventoryView()
+        {
+            InitializeComponent();
+            foreach (var unit in Units.All) UnitBox.Items.Add(unit);
+            UnitBox.SelectedIndex = 0;
+            Loaded += (s, e) => Refresh();
+        }
+
+        public void Refresh()
+        {
+            var materials = MaterialRepo.All(false);
+            var low = MaterialRepo.Low();
+
+            TotalText.Text = "قيمة المخزون " + Money.FormatWithCurrency(MaterialRepo.TotalValue());
+            LowText.Text = low.Count == 0
+                ? materials.Count + " مادة"
+                : "تنبيه: " + low.Count + " مادة تحت حد التنبيه";
+            LowText.Foreground = (Brush)FindResource(low.Count == 0 ? "MutedBrush" : "DangerBrush");
+
+            BuildMaterialRows(materials);
+            BuildSelectors(materials);
+            BuildRecipeRows();
+        }
+
+        private void BuildMaterialRows(List<Material> materials)
+        {
+            MaterialPanel.Children.Clear();
+
+            if (materials.Count == 0)
+            {
+                MaterialPanel.Children.Add(new TextBlock
+                {
+                    Text = "لا توجد مواد بعد. أضف أول مادة من النموذج.",
+                    Foreground = (Brush)FindResource("MutedBrush"),
+                    FontSize = 12
+                });
+                return;
+            }
+
+            foreach (var material in materials)
+            {
+                var border = new Border
+                {
+                    Background = (Brush)FindResource("SurfaceAltBrush"),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 7, 10, 7),
+                    Margin = new Thickness(0, 0, 0, 5)
+                };
+
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var stockText = Money.Format(material.Stock) + " " + material.Unit;
+                var name = new TextBlock
+                {
+                    Text = material.Name + " · " + stockText
+                        + (material.LowStock > 0 ? " · حد التنبيه " + Money.Format(material.LowStock) : "")
+                        + " · " + Money.FormatWithCurrency(material.Cost) + " / " + material.Unit,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource(material.IsLow ? "DangerBrush" : "TextBrush")
+                };
+                grid.Children.Add(name);
+
+                var value = new TextBlock
+                {
+                    Text = Money.FormatWithCurrency(material.Value),
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(10, 0, 10, 0),
+                    Foreground = (Brush)FindResource("BrassDeepBrush")
+                };
+                Grid.SetColumn(value, 1);
+                grid.Children.Add(value);
+
+                var edit = new Button
+                {
+                    Content = "تعديل",
+                    Style = (Style)FindResource("GhostButton"),
+                    Padding = new Thickness(14, 4, 14, 4),
+                    FontSize = 11
+                };
+                var captured = material;
+                edit.Click += (s, e) => LoadForEdit(captured);
+                Grid.SetColumn(edit, 2);
+                grid.Children.Add(edit);
+
+                border.Child = grid;
+                MaterialPanel.Children.Add(border);
+            }
+        }
+
+        private void BuildSelectors(List<Material> materials)
+        {
+            var selectedMaterial = RecipeMaterialBox.SelectedValue as string;
+            RecipeMaterialBox.ItemsSource = null;
+            RecipeMaterialBox.ItemsSource = materials;
+            RecipeMaterialBox.DisplayMemberPath = "Label";
+            RecipeMaterialBox.SelectedValuePath = "Id";
+            if (selectedMaterial != null) RecipeMaterialBox.SelectedValue = selectedMaterial;
+
+            var selectedItem = RecipeItemBox.SelectedValue as string;
+            _loadingRecipeItem = true;
+            RecipeItemBox.ItemsSource = null;
+            RecipeItemBox.ItemsSource = ItemRepo.All(false);
+            RecipeItemBox.DisplayMemberPath = "Name";
+            RecipeItemBox.SelectedValuePath = "Id";
+            if (selectedItem != null) RecipeItemBox.SelectedValue = selectedItem;
+            if (RecipeItemBox.SelectedItem == null && RecipeItemBox.Items.Count > 0) RecipeItemBox.SelectedIndex = 0;
+            _loadingRecipeItem = false;
+        }
+
+        private void BuildRecipeRows()
+        {
+            RecipePanel.Children.Clear();
+            var item = RecipeItemBox.SelectedItem as MenuItem;
+            if (item == null)
+            {
+                RecipeHint.Text = "أضف أصنافاً أولاً من صفحة الأصناف.";
+                return;
+            }
+
+            var lines = RecipeRepo.ForItem(item.Id);
+            if (lines.Count == 0)
+            {
+                RecipeHint.Text = "لا توجد مكونات مسجلة لهذا الصنف، البيع لا يخصم من المخزون.";
+                return;
+            }
+
+            RecipeHint.Text = "تكلفة المكونات للصنف: " + Money.FormatWithCurrency(RecipeRepo.CostOf(item.Id));
+
+            foreach (var line in lines)
+            {
+                var border = new Border
+                {
+                    Background = (Brush)FindResource("SurfaceAltBrush"),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Margin = new Thickness(0, 0, 0, 5)
+                };
+
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var text = new TextBlock
+                {
+                    Text = line.MaterialName + " · " + Money.Format(line.Qty) + " " + line.Unit,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("TextBrush")
+                };
+                grid.Children.Add(text);
+
+                var remove = new Button
+                {
+                    Content = "حذف",
+                    Style = (Style)FindResource("GhostButton"),
+                    Padding = new Thickness(14, 3, 14, 3),
+                    FontSize = 11
+                };
+                var captured = line;
+                remove.Click += (s, e) =>
+                {
+                    RecipeRepo.Remove(captured.Id);
+                    BuildRecipeRows();
+                };
+                Grid.SetColumn(remove, 1);
+                grid.Children.Add(remove);
+
+                border.Child = grid;
+                RecipePanel.Children.Add(border);
+            }
+        }
+
+        private void LoadForEdit(Material material)
+        {
+            _editingId = material.Id;
+            FormTitle.Text = "تعديل: " + material.Name;
+            NameBox.Text = material.Name;
+            UnitBox.SelectedItem = material.Unit;
+            StockBox.Text = Money.Format(material.Stock);
+            LowBox.Text = Money.Format(material.LowStock);
+            CostBox.Text = Money.Format(material.Cost);
+            SaveButton.Content = "تحديث المادة";
+            CancelButton.Visibility = Visibility.Visible;
+        }
+
+        private void ClearForm()
+        {
+            _editingId = null;
+            FormTitle.Text = "مادة جديدة";
+            NameBox.Text = "";
+            StockBox.Text = "0";
+            LowBox.Text = "0";
+            CostBox.Text = "0";
+            SaveButton.Content = "حفظ المادة";
+            CancelButton.Visibility = Visibility.Collapsed;
+        }
+
+        private void CancelEdit_Click(object sender, RoutedEventArgs e)
+        {
+            ClearForm();
+        }
+
+        private void SaveMaterial_Click(object sender, RoutedEventArgs e)
+        {
+            var name = (NameBox.Text ?? "").Trim();
+            if (name.Length == 0)
+            {
+                MessageBox.Show("أدخل اسم المادة.", "المادة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var unit = UnitBox.SelectedItem as string ?? "قطعة";
+            var stock = Money.Parse(StockBox.Text);
+            var low = Money.Parse(LowBox.Text);
+            var cost = Money.Parse(CostBox.Text);
+
+            if (_editingId == null)
+            {
+                MaterialRepo.Add(name, unit, stock, low, cost);
+            }
+            else
+            {
+                MaterialRepo.Update(_editingId, name, unit, low, cost);
+                MaterialRepo.SetStock(_editingId, stock);
+            }
+
+            ClearForm();
+            Refresh();
+        }
+
+        private void RecipeItem_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingRecipeItem) return;
+            BuildRecipeRows();
+        }
+
+        private void AddRecipe_Click(object sender, RoutedEventArgs e)
+        {
+            var item = RecipeItemBox.SelectedItem as MenuItem;
+            var material = RecipeMaterialBox.SelectedItem as Material;
+            if (item == null || material == null)
+            {
+                MessageBox.Show("اختر الصنف والمادة أولاً.", "الوصفة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var qty = Money.Parse(RecipeQtyBox.Text);
+            if (qty <= 0)
+            {
+                MessageBox.Show("أدخل كمية أكبر من صفر.", "الوصفة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            RecipeRepo.Set(item.Id, material.Id, qty);
+            RecipeQtyBox.Text = "1";
+            BuildRecipeRows();
+        }
+    }
+}
