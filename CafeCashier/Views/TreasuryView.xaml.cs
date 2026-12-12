@@ -26,6 +26,7 @@ namespace CafeCashier.Views
             ListPanel.Children.Clear();
 
             var rows = TreasuryRepo.Recent(60);
+            ListTitle.Text = "آخر الحركات · " + rows.Count;
             if (rows.Count == 0)
             {
                 ListPanel.Children.Add(new TextBlock
