@@ -127,6 +127,12 @@ namespace CafeCashier.Data
             return count + " عميل";
         }
 
+        /// <summary>The shop can turn points off entirely; when it is off nothing is earned or spent.</summary>
+        public static bool Enabled
+        {
+            get { return SettingsRepo.GetInt("loyalty_enabled", 1) == 1; }
+        }
+
         public static decimal PointsFor(decimal amount)
         {
             if (amount <= 0m) return 0m;
@@ -135,6 +141,7 @@ namespace CafeCashier.Data
 
         public static decimal Earn(string customerId, decimal amount, string saleGroupId, string reason)
         {
+            if (!Enabled) return 0m;
             var points = PointsFor(amount);
             if (points <= 0m) return 0m;
             Move(customerId, points, string.IsNullOrWhiteSpace(reason)
