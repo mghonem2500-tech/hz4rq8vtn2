@@ -476,7 +476,9 @@ namespace CafeCashier.Views
             var subtotal = lines.Sum(l => l.LineTotal) + (rental == null ? 0m : RentalMath.Quote(rental, DateTime.Now).Amount);
             SettleSubtotalText.Text = Money.FormatWithCurrency(subtotal);
             SettleTotalText.Text = Money.FormatWithCurrency(subtotal);
-            DiscountBox.Text = "0";
+            var discountOn = SaleTax.DiscountEnabled;
+            if (DiscountRow != null) DiscountRow.Visibility = discountOn ? Visibility.Visible : Visibility.Collapsed;
+            DiscountBox.Text = discountOn ? Money.Format(SaleTax.DefaultDiscount(subtotal)) : "0";
             PaymentBox.SelectedIndex = 0;
             SettlePanel.Visibility = Visibility.Visible;
         }
@@ -495,7 +497,7 @@ namespace CafeCashier.Views
                 return;
             }
 
-            var discount = Money.Parse(DiscountBox.Text);
+            var discount = SaleTax.DiscountEnabled ? Money.Parse(DiscountBox.Text) : 0m;
             var method = PaymentBox.SelectedIndex == 1 ? "transfer" : "cash";
 
             try
