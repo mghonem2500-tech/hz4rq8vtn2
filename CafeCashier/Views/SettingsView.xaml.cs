@@ -157,7 +157,7 @@ namespace CafeCashier.Views
                 if (string.IsNullOrWhiteSpace(printer)) printer = EscPosPrinter.DefaultPrinter();
                 if (string.IsNullOrWhiteSpace(printer))
                 {
-                    PrintStateText.Text = "مفيش طابعة مختارة. اختار الطابعة الأول.";
+                    PrintStateText.Text = "لا توجد طابعة مختارة. اختر الطابعة أولاً.";
                     return;
                 }
 
