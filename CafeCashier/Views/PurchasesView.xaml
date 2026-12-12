@@ -95,7 +95,7 @@
                 <Border Grid.Row="0" Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <TextBlock Text="الموردون" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SupplierTitle" Text="الموردون" Style="{StaticResource H2}" VerticalAlignment="Center" />
                             <TextBox x:Name="SupplierNameBox" Width="180" Height="34" VerticalContentAlignment="Center" Margin="18,0,6,0" />
                             <TextBox x:Name="SupplierPhoneBox" Width="140" Height="34" VerticalContentAlignment="Center" Margin="0,0,8,0" />
                             <Button Content="إضافة مورد" Style="{StaticResource GhostButton}" Padding="16,6" Click="AddSupplier_Click" />
