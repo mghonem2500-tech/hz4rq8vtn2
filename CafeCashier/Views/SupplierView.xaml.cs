@@ -262,7 +262,7 @@ namespace CafeCashier.Views
                 };
                 var amount = new TextBlock
                 {
-                    Text = row.Debit > 0m ? Money.Format(row.Debit) : "-" + Money.Format(row.Credit),
+                    Text = Money.Format(row.Debit > 0m ? row.Debit : -row.Credit),
                     FontSize = 12,
                     MinWidth = 80,
                     TextAlignment = TextAlignment.Left,
