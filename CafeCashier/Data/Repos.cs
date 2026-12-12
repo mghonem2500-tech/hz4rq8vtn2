@@ -775,6 +775,11 @@ namespace CafeCashier.Data
                 "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'cash'", shift.ShiftId);
             totals.TransferSales = Db.ScalarDecimal(
                 "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'transfer'", shift.ShiftId);
+            // a split invoice carries no single method, so its parts are what the drawer and the bank saw
+            totals.CashSales += Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(amount), 0) FROM sale_payments WHERE shift_id = @p0 AND method = 'cash'", shift.ShiftId);
+            totals.TransferSales += Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(amount), 0) FROM sale_payments WHERE shift_id = @p0 AND method = 'transfer'", shift.ShiftId);
             totals.DiscountTotal = Db.ScalarDecimal(
                 "SELECT COALESCE(SUM(discount), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
             totals.TaxTotal = Db.ScalarDecimal(
@@ -885,6 +890,18 @@ namespace CafeCashier.Data
         /// </summary>
         public static ReceiptModel Settle(string tableId, string paymentMethod, decimal discount, Shift shift, string cashierName)
         {
+            return SettleCore(tableId, paymentMethod, null, discount, shift, cashierName);
+        }
+
+        /// <summary>A table settled in more than one way: the parts must add up to what is still due.</summary>
+        public static ReceiptModel SettleSplit(string tableId, IList<SalePart> parts, decimal discount, Shift shift, string cashierName)
+        {
+            return SettleCore(tableId, "mixed", parts, discount, shift, cashierName);
+        }
+
+        private static ReceiptModel SettleCore(string tableId, string paymentMethod, IList<SalePart> parts,
+            decimal discount, Shift shift, string cashierName)
+        {
             var table = TableRepo.Get(tableId);
             if (table == null) throw new InvalidOperationException("الترابيزة غير موجودة");
 
@@ -930,6 +947,13 @@ namespace CafeCashier.Data
             if (prepaidCash > prepaid) prepaidCash = prepaid;
             receipt.PaidEarlier = prepaid;
 
+            // what is still to be collected on this table, which is what the parts must add up to
+            if (parts != null)
+            {
+                SalePaymentsRepo.Validate(parts, total - prepaid);
+                receipt.Parts = new List<SalePart>(parts);
+            }
+
             var needs = StockService.Requirements(
                 lines.Where(l => l.ItemId != null && l.Quantity > 0)
                      .Select(l => Tuple.Create(l.ItemId, l.Quantity)).ToList());
@@ -962,6 +986,7 @@ namespace CafeCashier.Data
                 var grossSum = grossRows.Sum(r => r.Item3);
                 WriteRows(conn, receipt, invoiceNo, groupId, tableId, table.Name, table.CustomerName ?? "",
                     grossRows, discount, grossSum, paymentMethod, businessDate, shiftId, taxRate, tax);
+                SalePaymentsRepo.Write(conn, groupId, invoiceNo, parts, businessDate, shiftId);
 
                 using (var cmd = Db.Cmd(conn, "DELETE FROM order_lines WHERE table_id = @p0", tableId))
                     cmd.ExecuteNonQuery();
@@ -1048,6 +1073,19 @@ namespace CafeCashier.Data
         public static ReceiptModel SettleCounter(IList<OrderLine> lines, string paymentMethod, decimal discount,
             Shift shift, string cashierName, string customerName)
         {
+            return SettleCounterCore(lines, paymentMethod, null, discount, shift, cashierName, customerName);
+        }
+
+        /// <summary>A counter sale paid in more than one way; the parts must add up to the invoice.</summary>
+        public static ReceiptModel SettleCounterSplit(IList<OrderLine> lines, IList<SalePart> parts, decimal discount,
+            Shift shift, string cashierName, string customerName)
+        {
+            return SettleCounterCore(lines, "mixed", parts, discount, shift, cashierName, customerName);
+        }
+
+        private static ReceiptModel SettleCounterCore(IList<OrderLine> lines, string paymentMethod, IList<SalePart> parts,
+            decimal discount, Shift shift, string cashierName, string customerName)
+        {
             if (lines == null || lines.Count == 0)
                 throw new InvalidOperationException("لا يوجد أصناف في الفاتورة");
 
@@ -1073,6 +1111,12 @@ namespace CafeCashier.Data
                 TaxRate = taxRate,
                 Total = total
             };
+
+            if (parts != null)
+            {
+                SalePaymentsRepo.Validate(parts, total);
+                receipt.Parts = new List<SalePart>(parts);
+            }
 
             var businessDate = BusinessDate.Key();
             var groupId = "sg_" + Guid.NewGuid().ToString("N").Substring(0, 12);
@@ -1107,6 +1151,7 @@ namespace CafeCashier.Data
                 var grossSum = grossRows.Sum(r => r.Item3);
                 WriteRows(conn, receipt, invoiceNo, groupId, null, "بيع كاشير", customerName ?? "",
                     grossRows, discount, grossSum, paymentMethod, businessDate, shiftId, taxRate, tax);
+                SalePaymentsRepo.Write(conn, groupId, invoiceNo, parts, businessDate, shiftId);
             });
 
             return receipt;
@@ -1353,10 +1398,14 @@ namespace CafeCashier.Data
                 restore.AddRange(RecipeRepo.Requirements(itemId, pair.Item2));
             }
 
+            // a split invoice is refunded the way it was taken: each part gets its share back
+            var refundParts = SalePaymentsRepo.Refund(SalePaymentsRepo.ForGroup(picked[0].Item1.GroupId), total);
+
             var businessDate = BusinessDate.Key();
             var shiftId = shift != null ? shift.ShiftId : null;
             Db.Tx(conn =>
             {
+                SalePaymentsRepo.Write(conn, picked[0].Item1.GroupId, invoiceNo, refundParts, businessDate, shiftId);
                 foreach (var pair in picked)
                 {
                     var line = pair.Item1;
