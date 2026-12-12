@@ -265,6 +265,7 @@ namespace CafeCashier
                 Check("backup file", File.Exists(backupPath), backupPath);
 
                 CheckCounterSale(shift);
+                CheckReturn(shift);
 
                 Line("");
                 Line(_failures == 0 ? "RESULT: PASS" : "RESULT: FAIL (" + _failures + " failures)");
@@ -1048,6 +1049,71 @@ namespace CafeCashier
             Check("counter sale writes no table", Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id IS NULL AND table_name = 'بيع كاشير'") > 0);
             Check("counter sale leaves no hidden table", Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE id LIKE 'counter%'") == beforeTables);
             Check("counter sale keeps the order lines untouched", Db.ScalarInt("SELECT COUNT(*) FROM order_lines") >= 0);
+        }
+
+        /// <summary>
+        /// A return has to move the same money a sale moved, in the other direction, and it has to
+        /// put the stock back on the shelf. It rides on the original invoice, so it is never counted
+        /// as a second invoice of the day.
+        /// </summary>
+        private static void CheckReturn(Shift shift)
+        {
+            var today = BusinessDate.Key();
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            var lines = new System.Collections.Generic.List<OrderLine>
+            {
+                new OrderLine { ItemId = tea.Id, ItemName = tea.Name, Price = tea.Price, Quantity = 3m, Notes = "" }
+            };
+
+            var sale = SaleRepo.SettleCounter(lines, "cash", 0m, shift, "تست", "");
+            var afterSale = ReportRepo.SalesTotal(today, today);
+            var invoices = ReportRepo.InvoiceCount(today, today);
+
+            var result = ReturnRepo.Return(sale.InvoiceNo,
+                new System.Collections.Generic.List<ReturnLineRequest> { new ReturnLineRequest { ItemName = tea.Name, Quantity = 1m } },
+                "خطأ في الطلب", shift);
+
+            Check("return reports its amount", result != null && result.Total == tea.Price, "total=" + (result == null ? "null" : result.Total.ToString()));
+            CheckMoney("return takes the amount off the day", afterSale - ReportRepo.SalesTotal(today, today), tea.Price);
+            Check("return does not count as an invoice", ReportRepo.InvoiceCount(today, today) == invoices);
+            Check("return writes a negative row on the invoice",
+                Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE invoice_no = @p0 AND kind = 'return' AND quantity < 0 AND line_total < 0", sale.InvoiceNo) == 1);
+            Check("return keeps the rest of the invoice",
+                ReturnRepo.Remaining(sale.InvoiceNo).Count == 1 && ReturnRepo.Remaining(sale.InvoiceNo)[0].Quantity == 2m);
+
+            var refused = false;
+            try
+            {
+                ReturnRepo.Return(sale.InvoiceNo,
+                    new System.Collections.Generic.List<ReturnLineRequest> { new ReturnLineRequest { ItemName = tea.Name, Quantity = 5m } },
+                    "", shift);
+            }
+            catch (InvalidOperationException)
+            {
+                refused = true;
+            }
+            Check("return refuses more than the invoice has left", refused);
+
+            // Stock goes back the way it left, using an item that actually draws on materials.
+            var withRecipe = ItemRepo.All(false).FirstOrDefault(i => StockService.Requirements(i.Id, 1m).Count > 0);
+            if (withRecipe != null)
+            {
+                var needs = StockService.Requirements(withRecipe.Id, 1m);
+                var materialId = needs[0].MaterialId;
+                var stockBefore = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
+                var stockSale = SaleRepo.SettleCounter(
+                    new System.Collections.Generic.List<OrderLine>
+                    {
+                        new OrderLine { ItemId = withRecipe.Id, ItemName = withRecipe.Name, Price = withRecipe.Price, Quantity = 2m, Notes = "" }
+                    }, "cash", 0m, shift, "تست", "");
+                var stockAfterSale = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
+                ReturnRepo.Return(stockSale.InvoiceNo,
+                    new System.Collections.Generic.List<ReturnLineRequest> { new ReturnLineRequest { ItemName = withRecipe.Name, Quantity = 1m } },
+                    "", shift);
+                var stockAfterReturn = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
+                Check("return puts the stock back", stockAfterReturn > stockAfterSale,
+                    "before=" + stockBefore + " sale=" + stockAfterSale + " return=" + stockAfterReturn);
+            }
         }
 
         private static void CheckPadLayouts()
