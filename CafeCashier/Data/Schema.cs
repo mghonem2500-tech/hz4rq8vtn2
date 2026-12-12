@@ -25,6 +25,11 @@ CREATE TABLE IF NOT EXISTS cafe_tables (
     created_at TEXT,
     updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS sections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS items (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -236,6 +241,7 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             EnsureColumn(conn, "sales", "notes", "TEXT DEFAULT ''");
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
+            if (Count(conn, "SELECT COUNT(*) FROM sections") == 0) SeedSections(conn);
             if (Count(conn, "SELECT COUNT(*) FROM items") == 0) SeedItems(conn);
             SeedSettings(conn);
 
@@ -282,6 +288,45 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
                 cmd.CommandText = sql;
                 var v = cmd.ExecuteScalar();
                 return v == null || v == DBNull.Value ? 0 : Convert.ToInt32(v);
+            }
+        }
+
+        /// <summary>
+        /// The sections a shop already uses come from its tables, so an existing database keeps its
+        /// layout the first time this version opens it.
+        /// </summary>
+        private static void SeedSections(SQLiteConnection conn)
+        {
+            using (var read = conn.CreateCommand())
+            {
+                read.CommandText = "SELECT DISTINCT section FROM cafe_tables WHERE section IS NOT NULL AND section <> '' ORDER BY section";
+                var names = new System.Collections.Generic.List<string>();
+                using (var r = read.ExecuteReader())
+                {
+                    while (r.Read()) names.Add(r.GetString(0));
+                }
+                var order = 0;
+                foreach (var name in names)
+                {
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "INSERT INTO sections(id, name, sort_order) VALUES(@p0, @p1, @p2)";
+                        cmd.Parameters.AddWithValue("@p0", "sec_" + Guid.NewGuid().ToString("N").Substring(0, 10));
+                        cmd.Parameters.AddWithValue("@p1", name);
+                        cmd.Parameters.AddWithValue("@p2", order++);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                if (names.Count == 0)
+                {
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "INSERT INTO sections(id, name, sort_order) VALUES(@p0, @p1, 0)";
+                        cmd.Parameters.AddWithValue("@p0", "sec_main");
+                        cmd.Parameters.AddWithValue("@p1", "الصالة");
+                        cmd.ExecuteNonQuery();
+                    }
+                }
             }
         }
 
