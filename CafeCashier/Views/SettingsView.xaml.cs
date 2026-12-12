@@ -16,7 +16,33 @@ namespace CafeCashier.Views
         public SettingsView()
         {
             InitializeComponent();
-            Loaded += (s, e) => { LoadValues(); LoadPrinters(); };
+            Loaded += (s, e) => { LoadValues(); LoadPrinters(); LoadBrand(); };
+        }
+
+        private void LoadBrand()
+        {
+            if (LogoPreview != null) LogoPreview.Source = Brand.Logo();
+            if (LoyaltyCheck != null) LoyaltyCheck.IsChecked = CustomerRepo.Enabled;
+        }
+
+        private void PickLogo_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "اختار صورة اللوجو",
+                Filter = "صور (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+            };
+            if (dialog.ShowDialog() != true) return;
+            Brand.SetLogo(dialog.FileName);
+            LoadBrand();
+            if (SettingsChanged != null) SettingsChanged();
+        }
+
+        private void ClearLogo_Click(object sender, RoutedEventArgs e)
+        {
+            Brand.SetLogo("");
+            LoadBrand();
+            if (SettingsChanged != null) SettingsChanged();
         }
 
         public void LoadValues()
@@ -90,6 +116,8 @@ namespace CafeCashier.Views
             var themeChanged = !string.Equals(theme, ThemeManager.Saved(), StringComparison.OrdinalIgnoreCase);
             SettingsRepo.Set("theme", theme);
             if (themeChanged) ThemeManager.Apply(theme);
+
+            SettingsRepo.Set("loyalty_enabled", LoyaltyCheck.IsChecked == true ? "1" : "0");
 
             StatusText.Text = themeChanged ? "تم حفظ الإعدادات وتغيير المظهر." : "تم حفظ الإعدادات.";
             if (SettingsChanged != null) SettingsChanged();
