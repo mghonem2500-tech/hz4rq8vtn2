@@ -278,6 +278,7 @@ namespace CafeCashier
                 CheckLoyalty(shift);
                 CheckRentalOvertime(shift);
                 CheckArabicCounts();
+                CheckSettingsTabs();
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1195,6 +1196,23 @@ namespace CafeCashier
         /// Every count the program shows is worded once, in ArabicWords. This holds the shapes that
         /// go wrong: three is the plural, eleven is back to the singular, and two has its own word.
         /// </summary>
+        private static void CheckSettingsTabs()
+        {
+            var view = new SettingsView();
+            var headers = view.TabHeadersForTest();
+            Check("settings has seven tabs", headers.Length == 7, string.Join(" | ", headers));
+            if (headers.Length == 7)
+            {
+                Check("first settings tab is النشاط", headers[0] == "النشاط", headers[0]);
+                Check("second settings tab is الطباعة", headers[1] == "الطباعة", headers[1]);
+                Check("third settings tab is البيع", headers[2] == "البيع", headers[2]);
+                Check("fourth settings tab is يوم العمل والوردية", headers[3] == "يوم العمل والوردية", headers[3]);
+                Check("fifth settings tab is الشبكة والأجهزة", headers[4] == "الشبكة والأجهزة", headers[4]);
+                Check("sixth settings tab is البيانات", headers[5] == "البيانات", headers[5]);
+                Check("seventh settings tab is المظهر والبرنامج", headers[6] == "المظهر والبرنامج", headers[6]);
+            }
+        }
+
         private static void CheckArabicCounts()
         {
             Check("one item reads as صنف واحد", ArabicWords.Items(1) == "صنف واحد", ArabicWords.Items(1));
@@ -1213,6 +1231,13 @@ namespace CafeCashier
             Check("five new lines read as سطور جديدة", ArabicWords.NewLines(5) == "5 سطور جديدة", ArabicWords.NewLines(5));
             Check("three running rentals read as شغالة", ArabicWords.RunningRentals(3) == "3 إيجارات شغالة", ArabicWords.RunningRentals(3));
             Check("five points read as 5 نقاط", ArabicWords.Points(5m) == "5 نقاط", ArabicWords.Points(5m));
+            Check("one item carries no numeral", ArabicWords.Items(1) == "صنف واحد" && ArabicWords.Items(1).IndexOf('1') < 0, ArabicWords.Items(1));
+            Check("two items carry no numeral", ArabicWords.Items(2) == "صنفين" && ArabicWords.Items(2).IndexOf('2') < 0, ArabicWords.Items(2));
+            Check("one table carries no numeral", ArabicWords.Tables(1) == "ترابيزة واحدة" && ArabicWords.Tables(1).IndexOf('1') < 0, ArabicWords.Tables(1));
+            Check("one invoice carries no numeral", ArabicWords.Invoices(1) == "فاتورة واحدة" && ArabicWords.Invoices(1).IndexOf('1') < 0, ArabicWords.Invoices(1));
+            Check("a PlayStation card names its machine", RentalMath.MachineLabel("بلايستيشن 1") == "بلايستيشن", RentalMath.MachineLabel("بلايستيشن 1"));
+            Check("a billiards card names its machine", RentalMath.MachineLabel("بلياردو") == "بلياردو", RentalMath.MachineLabel("بلياردو"));
+            Check("an unnamed rental still reads as a rental", RentalMath.MachineLabel("") == "إيجار", RentalMath.MachineLabel(""));
         }
 
         /// <summary>
@@ -1811,6 +1836,28 @@ namespace CafeCashier
                 }
                 var v = new TablesView();
                 v.Build();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "60-1024-settings-activity", delegate
+            {
+                var v = new SettingsView();
+                v.LoadValues();
+                v.ShowTabForRender(0);
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "61-1024-settings-printing", delegate
+            {
+                var v = new SettingsView();
+                v.LoadValues();
+                v.LoadPrinters();
+                v.ShowTabForRender(1);
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "62-1024-settings-appearance", delegate
+            {
+                var v = new SettingsView();
+                v.LoadValues();
+                v.ShowTabForRender(6);
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "56-1024-customers", delegate
