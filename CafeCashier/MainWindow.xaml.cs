@@ -66,8 +66,7 @@ namespace CafeCashier
         {
             if (UserRepo.Count() == 0)
             {
-                MessageBox.Show("لا يوجد موظفون مسجلون بعد. أضفهم من صفحة الموظفين.", "المستخدمون",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                Messages.Info("المستخدمون", "لا يوجد موظفون مسجلون بعد. أضفهم من صفحة الموظفين.");
                 return;
             }
             var login = new LoginWindow { Owner = this };
