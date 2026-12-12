@@ -16,8 +16,8 @@
 
     <!-- The page itself is a faint gradient, so a translucent card has something to be glass over. -->
     <LinearGradientBrush x:Key="BgBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FFF9F5EE" Offset="0" />
-        <GradientStop Color="#FFF1EADB" Offset="1" />
+        <GradientStop Color="#FFF3ECDC" Offset="0" />
+        <GradientStop Color="#FFEADFC8" Offset="1" />
     </LinearGradientBrush>
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
