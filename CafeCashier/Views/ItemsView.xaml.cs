@@ -1,6 +1,7 @@
 using MenuItem = CafeCashier.Data.MenuItem;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +11,11 @@ using CafeCashier.Services;
 
 namespace CafeCashier.Views
 {
+    /// <summary>
+    /// المنتجات: the food and drink list the point of sale shows, in his words - name, price, category,
+    /// cost, availability and whether the item is tied to stock - with the products log beside it.
+    /// A product is deactivated rather than deleted, so a sold item keeps its history.
+    /// </summary>
     public partial class ItemsView : UserControl
     {
         private string _editingId;
@@ -24,10 +30,15 @@ namespace CafeCashier.Views
         {
             var items = ItemRepo.All(false);
             CountText.Text = ArabicWords.Items(items.Count(i => i.IsActive)) + " متاح من " + items.Count;
-            ItemsPanel.Children.Clear();
+            var search = (SearchBox.Text ?? "").Trim();
 
+            ItemsPanel.Children.Clear();
+            var shown = 0;
             foreach (var group in items.GroupBy(i => string.IsNullOrWhiteSpace(i.Category) ? "بدون قسم" : i.Category))
             {
+                var rows = group.Where(i => Matches(i, search)).ToList();
+                if (rows.Count == 0) continue;
+
                 var header = new TextBlock
                 {
                     Text = group.Key,
@@ -38,15 +49,20 @@ namespace CafeCashier.Views
                 };
                 ItemsPanel.Children.Add(header);
 
-                foreach (var item in group)
+                foreach (var item in rows)
+                {
                     ItemsPanel.Children.Add(BuildRow(item));
+                    shown++;
+                }
             }
 
-            if (items.Count == 0)
+            if (shown == 0)
             {
                 ItemsPanel.Children.Add(new TextBlock
                 {
-                    Text = "لا توجد أصناف بعد. أضف أول صنف من النموذج.",
+                    Text = items.Count == 0
+                        ? "لا توجد أصناف بعد. أضف أول صنف من النموذج."
+                        : "لا يوجد صنف بهذا البحث.",
                     FontSize = 13,
                     Foreground = (Brush)FindResource("MutedBrush"),
                     Margin = new Thickness(4, 8, 0, 0)
@@ -69,6 +85,15 @@ namespace CafeCashier.Views
                 chip.Click += (s, e) => { CategoryBox.Text = (string)((Button)s).Tag; };
                 CategoryChips.Children.Add(chip);
             }
+
+            RefreshLog();
+        }
+
+        private static bool Matches(MenuItem item, string search)
+        {
+            if (search.Length == 0) return true;
+            return (item.Name ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                || (item.Category ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private Border BuildRow(MenuItem item)
@@ -86,25 +111,46 @@ namespace CafeCashier.Views
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
 
-            grid.Children.Add(new TextBlock
+            var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            name.Children.Add(new TextBlock
             {
                 Text = item.Name,
                 FontSize = 14,
-                VerticalAlignment = VerticalAlignment.Center,
                 Foreground = (Brush)FindResource("TextBrush")
             });
+            name.Children.Add(new TextBlock
+            {
+                Text = item.IsActive ? "متاح للبيع" : "غير متاح",
+                FontSize = 10,
+                Foreground = (Brush)FindResource(item.IsActive ? "SuccessBrush" : "MutedBrush")
+            });
+            grid.Children.Add(name);
 
             var category = new TextBlock
             {
                 Text = item.Category ?? "",
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)FindResource("MutedBrush")
+                Foreground = (Brush)FindResource("MutedBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
             Grid.SetColumn(category, 1);
             grid.Children.Add(category);
+
+            var cost = new TextBlock
+            {
+                Text = Money.Format(item.Cost),
+                FontSize = 12,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (Brush)FindResource("MutedBrush")
+            };
+            Grid.SetColumn(cost, 2);
+            grid.Children.Add(cost);
 
             var price = new TextBlock
             {
@@ -115,12 +161,100 @@ namespace CafeCashier.Views
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = (Brush)FindResource("BrassBrush")
             };
-            Grid.SetColumn(price, 2);
+            Grid.SetColumn(price, 3);
             grid.Children.Add(price);
+
+            var badges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            var linked = RecipeRepo.ForItem(item.Id).Count > 0;
+            badges.Children.Add(Badge(linked ? "مرتبط بالمخزون" : "غير مرتبط", linked ? "BrassBrush" : "MutedBrush"));
+            if (item.Quick) badges.Children.Add(Badge("سريع", "InfoBrush"));
+            Grid.SetColumn(badges, 4);
+            grid.Children.Add(badges);
 
             row.Child = grid;
             row.MouseLeftButtonUp += (s, e) => Edit(item);
             return row;
+        }
+
+        private Border Badge(string text, string brushKey)
+        {
+            return new Border
+            {
+                Style = (Style)FindResource("Chip"),
+                Margin = new Thickness(4, 0, 0, 0),
+                Padding = new Thickness(8, 2, 8, 2),
+                Child = new TextBlock
+                {
+                    Text = text,
+                    FontSize = 10,
+                    Foreground = (Brush)FindResource(brushKey)
+                }
+            };
+        }
+
+        private void RefreshLog()
+        {
+            if (LogPanel == null) return;
+            LogPanel.Children.Clear();
+            var search = (LogSearchBox.Text ?? "").Trim();
+            var rows = AuditRepo.Recent("items", 300)
+                .Where(r => search.Length == 0
+                    || (r.Details ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (r.UserName ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToList();
+
+            if (rows.Count == 0)
+            {
+                LogPanel.Children.Add(new TextBlock
+                {
+                    Text = "لا توجد عمليات مسجَّلة على الأصناف بعد.",
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("MutedBrush"),
+                    Margin = new Thickness(4, 6, 0, 0)
+                });
+                return;
+            }
+
+            LogPanel.Children.Add(LogRow(new[] { "التاريخ", "المستخدم", "الحركة", "التفاصيل" }, true));
+            foreach (var row in rows)
+                LogPanel.Children.Add(LogRow(new[]
+                {
+                    row.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    row.UserName ?? "",
+                    row.Action == "deactivate" ? "تعطيل" : "حفظ",
+                    row.Details ?? ""
+                }, false));
+            ListRows.Shade(LogPanel);
+        }
+
+        private Grid LogRow(string[] cells, bool header)
+        {
+            var widths = new[] { 130, 110, 70 };
+            var grid = new Grid { Margin = new Thickness(0, header ? 0 : 2, 0, header ? 6 : 2) };
+            for (var i = 0; i < cells.Length; i++)
+                grid.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = i == cells.Length - 1
+                        ? new GridLength(1, GridUnitType.Star)
+                        : new GridLength(widths[i])
+                });
+
+            for (var i = 0; i < cells.Length; i++)
+            {
+                var text = new TextBlock
+                {
+                    Text = cells[i],
+                    FontSize = header ? 11 : 12,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    TextAlignment = i == 0 || i == cells.Length - 1 ? TextAlignment.Right : TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Foreground = (Brush)FindResource(header ? "MutedBrush" : "TextBrush")
+                };
+                Grid.SetColumn(text, i);
+                grid.Children.Add(text);
+            }
+            return grid;
         }
 
         private void Edit(MenuItem item)
@@ -130,8 +264,10 @@ namespace CafeCashier.Views
             NameBox.Text = item.Name;
             CategoryBox.Text = item.Category;
             PriceBox.Text = Money.Format(item.Price);
+            CostBox.Text = Money.Format(item.Cost);
             ActiveCheck.IsChecked = item.IsActive;
-            DeleteButton.Visibility = Visibility.Visible;
+            QuickCheck.IsChecked = item.Quick;
+            ItemsTabs.SelectedIndex = 0;
         }
 
         private void New_Click(object sender, RoutedEventArgs e)
@@ -141,8 +277,9 @@ namespace CafeCashier.Views
             NameBox.Text = "";
             CategoryBox.Text = "";
             PriceBox.Text = "0";
+            CostBox.Text = "0";
             ActiveCheck.IsChecked = true;
-            DeleteButton.Visibility = Visibility.Collapsed;
+            QuickCheck.IsChecked = false;
             NameBox.Focus();
         }
 
@@ -154,12 +291,22 @@ namespace CafeCashier.Views
                 return;
             }
 
+            var price = Money.Parse(PriceBox.Text);
+            var cost = Money.Parse(CostBox.Text);
+            if (cost > price && price > 0m)
+            {
+                Messages.Warn("تكلفة أعلى من السعر", "التكلفة " + Money.Format(cost) + " أعلى من سعر البيع " + Money.Format(price) + ". راجع الرقمين قبل الحفظ.");
+                return;
+            }
+
             var item = new MenuItem
             {
                 Id = _editingId,
                 Name = NameBox.Text.Trim(),
                 Category = CategoryBox.Text.Trim(),
-                Price = Money.Parse(PriceBox.Text),
+                Price = price,
+                Cost = cost,
+                Quick = QuickCheck.IsChecked == true,
                 IsActive = ActiveCheck.IsChecked == true,
                 SortOrder = 100
             };
@@ -175,14 +322,16 @@ namespace CafeCashier.Views
             New_Click(sender, e);
         }
 
-        private void Delete_Click(object sender, RoutedEventArgs e)
+        private void Search_Changed(object sender, TextChangedEventArgs e)
         {
-            if (_editingId == null) return;
-            if (!Messages.Confirm("تأكيد الحذف", "حذف الصنف نهائياً؟"))
-                return;
-            ItemRepo.Delete(_editingId);
+            if (!IsLoaded) return;
             Refresh();
-            New_Click(sender, e);
+        }
+
+        private void LogSearch_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            RefreshLog();
         }
     }
 }
