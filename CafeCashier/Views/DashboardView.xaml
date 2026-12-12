@@ -102,7 +102,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="متوسط آخر ٧ أيام" Style="{StaticResource Muted}" FontSize="12" />
+                                <TextBlock Grid.Column="0" Text="متوسط آخر 7 أيام" Style="{StaticResource Muted}" FontSize="12" />
                                 <TextBlock Grid.Column="1" x:Name="TrailingText" Text="0.00" FontSize="13" />
                             </Grid>
                         </StackPanel>
