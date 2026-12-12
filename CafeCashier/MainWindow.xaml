@@ -59,6 +59,7 @@
                 BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="0,0,0,1" Padding="18,8">
             <WrapPanel x:Name="NavBar" Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button x:Name="NavPos" Style="{StaticResource GhostButton}" Content="نقطة بيع" Click="NavPos_Click" Margin="3,2" Padding="18,7" />
+                <Button x:Name="NavReturns" Style="{StaticResource GhostButton}" Content="المرتجعات" Click="NavReturns_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavDashboard" Style="{StaticResource GhostButton}" Content="لوحة اليوم" Click="NavDashboard_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الترابيزات" Click="NavTables_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="3,2" Padding="18,7" />
