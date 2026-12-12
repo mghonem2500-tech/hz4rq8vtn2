@@ -61,6 +61,7 @@ namespace CafeCashier
                 Check("categories", ItemRepo.Categories().Count >= 4, string.Join(",", ItemRepo.Categories()));
                 CheckPadLayouts();
                 ResponsiveChecks();
+                CheckBusinessDay();
 
                 var shift = ShiftRepo.Open("تست", 100m);
                 Check("open shift", shift != null && shift.Status == "open");
@@ -985,6 +986,26 @@ namespace CafeCashier
                 found.AddRange(Descendants<T>(child));
             }
             return found;
+        }
+
+        /// <summary>
+        /// A sale at three in the morning belongs to the day that opened at seven the morning before.
+        /// </summary>
+        private static void CheckBusinessDay()
+        {
+            var start = BusinessDate.StartHour;
+            var early = new DateTime(2026, 12, 12, 3, 0, 0);
+            var later = new DateTime(2026, 12, 12, 8, 0, 0);
+            var expectedEarly = start > 3 ? new DateTime(2026, 12, 11) : new DateTime(2026, 12, 12);
+            Check("business day before the start hour belongs to the day before", BusinessDate.Today(early) == expectedEarly,
+                "start=" + start + " got=" + BusinessDate.Today(early).ToString("yyyy-MM-dd"));
+            Check("business day after the start hour is today", BusinessDate.Today(later) == new DateTime(2026, 12, 12),
+                "got=" + BusinessDate.Today(later).ToString("yyyy-MM-dd"));
+            Check("business day key is stable inside one day",
+                BusinessDate.Key(new DateTime(2026, 12, 12, 23, 30, 0)) == BusinessDate.Key(new DateTime(2026, 12, 13, 2, 0, 0)));
+            Check("business day window is explained in words", BusinessDate.WindowLabel(later).Contains("لحد"),
+                BusinessDate.WindowLabel(later));
+            Check("business day hours validate", BusinessDate.ValidHours(7, 6) && !BusinessDate.ValidHours(24, 6));
         }
 
         private static void CheckPadLayouts()
