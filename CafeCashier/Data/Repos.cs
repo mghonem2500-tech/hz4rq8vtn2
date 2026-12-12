@@ -329,6 +329,90 @@ namespace CafeCashier.Data
         }
     }
 
+    public class KitchenLine
+    {
+        public string Id { get; set; }
+        public string TableId { get; set; }
+        public string TableName { get; set; }
+        public string ItemName { get; set; }
+        public decimal Quantity { get; set; }
+        public string Notes { get; set; }
+        public string State { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? StateAt { get; set; }
+
+        public int AgeMinutes
+        {
+            get { return (int)Math.Max(0, (DateTime.Now - CreatedAt).TotalMinutes); }
+        }
+
+        public string StateLabel
+        {
+            get
+            {
+                if (State == "preparing") return "تحت التحضير";
+                if (State == "ready") return "جاهز";
+                if (State == "served") return "تم التسليم";
+                return "جديد";
+            }
+        }
+    }
+
+    /// <summary>
+    /// The kitchen's view of the open order lines: what is waiting, what is being made and what is
+    /// ready to carry out. Marking a line never touches money or stock; it only moves the line along.
+    /// </summary>
+    public static class KitchenRepo
+    {
+        public static readonly string[] States = new[] { "new", "preparing", "ready", "served" };
+
+        private static KitchenLine Map(SQLiteDataReader r)
+        {
+            return new KitchenLine
+            {
+                Id = Db.S(r, "id"),
+                TableId = Db.S(r, "table_id"),
+                TableName = Db.S(r, "table_name"),
+                ItemName = Db.S(r, "item_name"),
+                Quantity = Db.D(r, "quantity"),
+                Notes = Db.S(r, "notes"),
+                State = Db.S(r, "state"),
+                CreatedAt = Db.Dt(r, "created_at"),
+                StateAt = string.IsNullOrEmpty(Db.S(r, "state_at")) ? (DateTime?)null : Db.Dt(r, "state_at")
+            };
+        }
+
+        /// <summary>Everything not yet handed over, oldest first, with the table it belongs to.</summary>
+        public static List<KitchenLine> Open()
+        {
+            return Db.Query(@"SELECT l.*, COALESCE(t.name, '') AS table_name
+                              FROM order_lines l LEFT JOIN cafe_tables t ON t.id = l.table_id
+                              WHERE COALESCE(l.state, 'new') <> 'served'
+                              ORDER BY l.created_at", Map);
+        }
+
+        public static int NewCount()
+        {
+            return Db.ScalarInt("SELECT COUNT(*) FROM order_lines WHERE COALESCE(state, 'new') = 'new'");
+        }
+
+        public static void SetState(string lineId, string state)
+        {
+            if (string.IsNullOrEmpty(lineId)) throw new InvalidOperationException("اختر سطراً أولاً");
+            if (Array.IndexOf(States, state) < 0) throw new InvalidOperationException("حالة غير معروفة: " + state);
+            Db.Exec("UPDATE order_lines SET state = @p0, state_at = @p1 WHERE id = @p2", state, DateTime.Now, lineId);
+        }
+
+        /// <summary>The next state a line moves to when the kitchen taps it once.</summary>
+        public static string Next(string state)
+        {
+            if (state == "new") return "preparing";
+            if (state == "preparing") return "ready";
+            if (state == "ready") return "served";
+            return "served";
+        }
+    }
+
     public static class OrderRepo
     {
         private static OrderLine Map(SQLiteDataReader r)
@@ -342,7 +426,9 @@ namespace CafeCashier.Data
                 Price = Db.D(r, "price"),
                 Quantity = Db.D(r, "quantity"),
                 Notes = Db.S(r, "notes"),
-                CreatedAt = Db.Dt(r, "created_at")
+                CreatedAt = Db.Dt(r, "created_at"),
+                State = Db.S(r, "state"),
+                StateAt = string.IsNullOrEmpty(Db.S(r, "state_at")) ? (DateTime?)null : Db.Dt(r, "state_at")
             };
         }
 
