@@ -120,7 +120,7 @@ namespace CafeCashier
                 catch { }
                 if (mode != "selftest" && mode != "render")
                 {
-                    MessageBox.Show("تعذر تشغيل البرنامج:\n" + ex.Message, "خطأ", MessageBoxButton.OK, MessageBoxImage.Error);
+                    Messages.Error("خطأ", "تعذر تشغيل البرنامج:\n" + ex.Message);
                 }
                 Shutdown(2);
             }
