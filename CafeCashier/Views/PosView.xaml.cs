@@ -28,6 +28,7 @@ namespace CafeCashier.Views
         public PosView()
         {
             InitializeComponent();
+            MoneyButton.Bind(PrepayBox, PrepayButton);
             Loaded += (s, e) => Load();
         }
 
@@ -261,8 +262,8 @@ namespace CafeCashier.Views
             foreach (var line in lines)
             {
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var name = new TextBlock
@@ -288,17 +289,19 @@ namespace CafeCashier.Views
                     Height = 26,
                     Padding = new Thickness(0),
                     FontSize = 11,
-                    Margin = new Thickness(0, 0, 8, 0),
+                    Margin = new Thickness(8, 0, 0, 0),
                     ToolTip = "حذف الصنف",
                     Tag = line.Id
                 };
                 remove.Click += RemoveLine_Click;
 
-                Grid.SetColumn(name, 1);
-                Grid.SetColumn(amount, 2);
-                row.Children.Add(remove);
+                // name, then its price beside it, then the X at the outer edge of the row
+                Grid.SetColumn(name, 0);
+                Grid.SetColumn(amount, 1);
+                Grid.SetColumn(remove, 2);
                 row.Children.Add(name);
                 row.Children.Add(amount);
+                row.Children.Add(remove);
                 CartList.Children.Add(row);
             }
 
@@ -560,6 +563,18 @@ namespace CafeCashier.Views
             }
         }
 
+        private Customer _settleCustomer;
+
+        private void CustomerBox_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (CustomerHint == null) return;
+            var phone = (CustomerBox.Text ?? "").Trim();
+            _settleCustomer = phone.Length == 0 ? null : CustomerRepo.ByPhone(phone);
+            if (phone.Length == 0) CustomerHint.Text = "";
+            else if (_settleCustomer == null) CustomerHint.Text = "مفيش عميل بالرقم ده، والفاتورة هتتحسب من غير نقاط.";
+            else CustomerHint.Text = _settleCustomer.Name + " · عنده " + Money.Qty(_settleCustomer.Points) + " نقطة";
+        }
+
         private void CancelSettle_Click(object sender, RoutedEventArgs e)
         {
             SettlePanel.Visibility = Visibility.Collapsed;
@@ -614,6 +629,23 @@ namespace CafeCashier.Views
                         Session.Current != null ? Session.Current.Name : "", "");
                     _counterCart.Clear();
                 }
+
+                if (_settleCustomer != null)
+                {
+                    try
+                    {
+                        var earned = CustomerRepo.Earn(_settleCustomer.Id, receipt.Total, receipt.InvoiceNo, "");
+                        if (earned > 0m)
+                            Messages.Info("نقاط العميل", "اتضاف " + Money.Qty(earned) + " نقطة لـ " + _settleCustomer.Name + ".");
+                    }
+                    catch (Exception ex)
+                    {
+                        Messages.Warn("النقاط", "الفاتورة اتحفظت، بس النقاط مازادتش: " + ex.Message);
+                    }
+                }
+                _settleCustomer = null;
+                CustomerBox.Text = "";
+                CustomerHint.Text = "";
 
                 SettlePanel.Visibility = Visibility.Collapsed;
                 DiscountBox.Text = "0";
