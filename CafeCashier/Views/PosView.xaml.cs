@@ -186,7 +186,7 @@ namespace CafeCashier.Views
             _pickingTable = false;
 
             if (_mode == TableMode && picks.Count == 0 && CartSubtitle.Text != null && !CartSubtitle.Text.StartsWith("تعذر"))
-                CartSubtitle.Text = "مفيش ترابيزة مفتوحة الآن.";
+                CartSubtitle.Text = "لا توجد ترابيزة مفتوحة الآن.";
         }
 
         /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
@@ -373,7 +373,7 @@ namespace CafeCashier.Views
             {
                 if (string.IsNullOrEmpty(_tableId))
                 {
-                    Messages.Warn("مفيش ترابيزة مختارة", "اختار ترابيزة من القائمة الأول، أو حوّل على بيع مباشر.");
+                    Messages.Warn("لا توجد ترابيزة مختارة", "اختر ترابيزة من القائمة أولاً، أو انتقل إلى البيع المباشر.");
                     return;
                 }
                 var same = OrderRepo.ForTable(_tableId).FirstOrDefault(l => l.ItemId == item.Id && string.IsNullOrEmpty(l.Notes));
@@ -592,8 +592,8 @@ namespace CafeCashier.Views
             var phone = (CustomerBox.Text ?? "").Trim();
             _settleCustomer = phone.Length == 0 ? null : CustomerRepo.ByPhone(phone);
             if (phone.Length == 0) CustomerHint.Text = "";
-            else if (_settleCustomer == null) CustomerHint.Text = "مفيش عميل بالرقم ده، والفاتورة هتتحسب من غير نقاط.";
-            else CustomerHint.Text = _settleCustomer.Name + " · عنده " + CustomerRepo.PointsWord(_settleCustomer.Points);
+            else if (_settleCustomer == null) CustomerHint.Text = "لا يوجد عميل بهذا الرقم، وستُحتسب الفاتورة بدون نقاط.";
+            else CustomerHint.Text = _settleCustomer.Name + " · رصيده " + CustomerRepo.PointsWord(_settleCustomer.Points);
         }
 
         private void CancelSettle_Click(object sender, RoutedEventArgs e)
