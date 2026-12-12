@@ -934,7 +934,7 @@ namespace CafeCashier.Data
                 TableId = Db.S(r, "table_id"),
                 Amount = Db.DNull(r, "amount") ?? 0m,
                 Method = Db.S(r, "method"),
-                CreatedAt = Db.D(r, "created_at")
+                CreatedAt = Db.Dt(r, "created_at")
             };
         }
 
