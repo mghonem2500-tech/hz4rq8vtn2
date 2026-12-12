@@ -192,4 +192,136 @@ namespace CafeCashier.Data
             return Db.ScalarInt("SELECT COUNT(*) FROM customers");
         }
     }
+
+    public class ConsumptionRow
+    {
+        public string Id { get; set; }
+        public string UserId { get; set; }
+        public string UserName { get; set; }
+        public string MaterialName { get; set; }
+        public decimal Qty { get; set; }
+        public string Unit { get; set; }
+        public decimal UnitCost { get; set; }
+        public decimal Total { get; set; }
+        public string BusinessDate { get; set; }
+        public string Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    /// <summary>
+    /// What the staff take from the shelf for themselves. A consumption record takes the quantity out
+    /// of the material's stock, writes the stock movement that explains it, and counts against the
+    /// employee's daily limit; it never touches the treasury, because nothing was bought or sold, the
+    /// shop only lost stock it had already paid for.
+    /// </summary>
+    public static class ConsumptionRepo
+    {
+        public static decimal LimitFor(string userId)
+        {
+            return Db.ScalarDecimal("SELECT COALESCE(daily_limit, 0) FROM consumption_limits WHERE user_id = @p0", userId);
+        }
+
+        public static void SetLimit(string userId, decimal limit, string userName)
+        {
+            if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("اختر موظفاً أولاً.");
+            if (limit < 0m) throw new InvalidOperationException("الحد اليومي لا يكون بالسالب.");
+            Db.Exec(@"INSERT INTO consumption_limits(user_id, daily_limit, updated_at) VALUES(@p0, @p1, @p2)
+                      ON CONFLICT(user_id) DO UPDATE SET daily_limit = @p1, updated_at = @p2",
+                userId, limit, DateTime.Now);
+            Db.Exec(@"INSERT INTO audit_log(id, at, user_name, section, action, details)
+                      VALUES(@p0, @p1, @p2, 'staff', 'consumption_limit', @p3)",
+                "aud_" + Guid.NewGuid().ToString("N").Substring(0, 12), DateTime.Now, userName ?? "",
+                "حد الاستهلاك اليومي أصبح " + Money.Format(limit));
+        }
+
+        public static decimal SpentToday(string userId, string businessDate)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(total), 0) FROM consumption
+                                      WHERE user_id = @p0 AND business_date = @p1", userId, businessDate);
+        }
+
+        public static decimal RemainingToday(string userId, string businessDate)
+        {
+            var limit = LimitFor(userId);
+            if (limit <= 0m) return 0m;
+            var left = limit - SpentToday(userId, businessDate);
+            return left > 0m ? left : 0m;
+        }
+
+        /// <summary>
+        /// Records what an employee took: the stock leaves the shelf, the movement is written, and the
+        /// consumption row is kept, all in one transaction. Refuses more than the daily limit allows.
+        /// </summary>
+        public static string Record(string userId, string materialId, decimal qty, string notes)
+        {
+            if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("اختر موظفاً أولاً.");
+            if (string.IsNullOrEmpty(materialId)) throw new InvalidOperationException("اختر صنفاً أولاً.");
+            if (qty <= 0m) throw new InvalidOperationException("أدخل كمية أكبر من صفر.");
+
+            var material = MaterialRepo.Get(materialId);
+            if (material == null) throw new InvalidOperationException("الصنف غير موجود.");
+            if (material.Stock < qty) throw new InvalidOperationException("المتاح من " + material.Name + " هو " + Money.Qty(material.Stock) + " " + material.Unit + " فقط.");
+
+            var today = BusinessDate.Key();
+            var total = qty * material.Cost;
+            var limit = LimitFor(userId);
+            if (limit > 0m)
+            {
+                var left = RemainingToday(userId, today);
+                if (total > left)
+                    throw new InvalidOperationException("المتبقي من حد اليوم " + Money.FormatWithCurrency(left) + " فقط، وهذه الكمية بـ " + Money.FormatWithCurrency(total) + ".");
+            }
+
+            var name = Db.ScalarString("SELECT name FROM users WHERE id = @p0", userId);
+            var id = "con_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var text = string.IsNullOrWhiteSpace(notes) ? "استهلاك " + (name ?? "") : notes.Trim();
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO consumption(id, user_id, material_id, material_name, qty, unit, unit_cost, total, business_date, notes, created_at)
+                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10)",
+                    id, userId, materialId, material.Name, qty, material.Unit, material.Cost, total, today, text, DateTime.Now))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock - @p1 WHERE id = @p0", materialId, qty))
+                    cmd.ExecuteNonQuery();
+                StockMoveRepo.Record(conn, materialId, material.Name, -qty, "consumption", "استهلاك " + (name ?? "") + " · " + text);
+                AuditRepo.Write(conn, Session.Name, "staff", "consumption",
+                    "استهلاك " + (name ?? "") + " · " + material.Name + " " + Money.Qty(qty) + " " + material.Unit
+                    + " بقيمة " + Money.Format(total));
+            });
+            return id;
+        }
+
+        public static List<ConsumptionRow> Recent(int limit)
+        {
+            return Db.Query(@"SELECT c.*, COALESCE(u.name, '') AS user_name
+                              FROM consumption c LEFT JOIN users u ON u.id = c.user_id
+                              ORDER BY c.created_at DESC LIMIT @p0", Map, limit);
+        }
+
+        public static List<ConsumptionRow> Between(string from, string to)
+        {
+            return Db.Query(@"SELECT c.*, COALESCE(u.name, '') AS user_name
+                              FROM consumption c LEFT JOIN users u ON u.id = c.user_id
+                              WHERE c.business_date >= @p0 AND c.business_date <= @p1
+                              ORDER BY c.created_at DESC", Map, from, to);
+        }
+
+        private static ConsumptionRow Map(SQLiteDataReader r)
+        {
+            return new ConsumptionRow
+            {
+                Id = Db.S(r, "id"),
+                UserId = Db.S(r, "user_id"),
+                UserName = Db.S(r, "user_name"),
+                MaterialName = Db.S(r, "material_name"),
+                Qty = Db.D(r, "qty"),
+                Unit = Db.S(r, "unit"),
+                UnitCost = Db.D(r, "unit_cost"),
+                Total = Db.D(r, "total"),
+                BusinessDate = Db.S(r, "business_date"),
+                Notes = Db.S(r, "notes"),
+                CreatedAt = Db.Dt(r, "created_at")
+            };
+        }
+    }
 }
