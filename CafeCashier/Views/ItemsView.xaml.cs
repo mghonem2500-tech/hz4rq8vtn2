@@ -23,7 +23,7 @@ namespace CafeCashier.Views
         public void Refresh()
         {
             var items = ItemRepo.All(false);
-            CountText.Text = items.Count(i => i.IsActive) + " صنف متاح من " + items.Count;
+            CountText.Text = ArabicWords.Items(items.Count(i => i.IsActive)) + " متاح من " + items.Count;
             ItemsPanel.Children.Clear();
 
             foreach (var group in items.GroupBy(i => string.IsNullOrWhiteSpace(i.Category) ? "بدون قسم" : i.Category))
