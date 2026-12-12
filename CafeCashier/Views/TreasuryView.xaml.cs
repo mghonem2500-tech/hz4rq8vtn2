@@ -99,8 +99,9 @@ namespace CafeCashier.Views
             try
             {
                 CashTransferRepo.Transfer(toTreasury ? CashTransferRepo.ToTreasury : CashTransferRepo.ToDrawer,
-                    amount, "");
+                    amount, TransferNoteBox.Text);
                 TransferAmountBox.Text = "0";
+                TransferNoteBox.Text = "";
                 Refresh();
                 if (TreasuryChanged != null) TreasuryChanged();
                 Messages.Notice(toTreasury ? "تم نقل المبلغ من الدرج إلى الخزنة." : "تم نقل المبلغ من الخزنة إلى الدرج.");
