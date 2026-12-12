@@ -271,6 +271,7 @@ namespace CafeCashier
                 CheckShiftCloseSlip(shift);
                 CheckStockMoves(shift);
                 CheckKitchen(shift);
+                CheckSupplierAccount(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1092,6 +1093,58 @@ namespace CafeCashier
             try { PaymentRepo.Take(table.Id, 5m, "cash", shift); }
             catch (InvalidOperationException) { refused = true; }
             Check("part payment refuses a table with no bill", refused);
+        }
+
+        /// <summary>
+        /// A supplier account is purchases minus returns minus payments, and the statement's running
+        /// balance has to land exactly on that figure. A payment leaves the treasury at the same time.
+        /// </summary>
+        private static void CheckSupplierAccount(Shift shift)
+        {
+            var supplier = SupplierRepo.All().First();
+            var material = MaterialRepo.All(false).First();
+            var before = SupplierAccountRepo.Balance(supplier.Id);
+            var stockBefore = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id);
+            var treasuryBefore = TreasuryRepo.Balance();
+
+            var purchaseId = PurchaseRepo.Add(supplier.Id, "INV-TEST-1", 0m, "اختبار", new System.Collections.Generic.List<PurchaseLine>
+            {
+                new PurchaseLine { MaterialId = material.Id, MaterialName = material.Name, Qty = 10m, UnitCost = 5m }
+            });
+            CheckMoney("a purchase raises what we owe", SupplierAccountRepo.Balance(supplier.Id) - before, 50m);
+            CheckMoney("a purchase puts stock on the shelf", Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id) - stockBefore, 10m);
+
+            SupplierAccountRepo.ReturnPurchase(purchaseId, new System.Collections.Generic.List<PurchaseLine>
+            {
+                new PurchaseLine { MaterialId = material.Id, MaterialName = material.Name, Qty = 4m, UnitCost = 5m }
+            }, "تالف");
+            CheckMoney("a purchase return lowers what we owe", before + 50m - SupplierAccountRepo.Balance(supplier.Id), 20m);
+            CheckMoney("a purchase return takes stock back off the shelf",
+                Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id) - stockBefore, 6m);
+            StockMove returnMove = null;
+            foreach (var m in StockMoveRepo.Recent(20)) if (m.MaterialId == material.Id && m.Kind == "purchase_return") { returnMove = m; break; }
+            Check("a purchase return writes a stock movement", returnMove != null && returnMove.Delta == -4m);
+
+            var owed = SupplierAccountRepo.Balance(supplier.Id);
+            SupplierAccountRepo.Pay(supplier.Id, 10m, "cash", "دفعة اختبار");
+            CheckMoney("a payment lowers what we owe", owed - SupplierAccountRepo.Balance(supplier.Id), 10m);
+            CheckMoney("a payment leaves the treasury", treasuryBefore - TreasuryRepo.Balance(), 10m);
+
+            var statement = SupplierAccountRepo.Statement(supplier.Id);
+            Check("the statement has lines", statement.Count >= 3);
+            CheckMoney("the statement ends at the balance owed",
+                statement.Count == 0 ? -1m : statement[statement.Count - 1].Balance, SupplierAccountRepo.Balance(supplier.Id));
+
+            Db.Exec("UPDATE materials SET low_stock = 50, stock = 5 WHERE id = @p0", material.Id);
+            var suggested = SupplierAccountRepo.Suggested();
+            SuggestedLine line = null;
+            foreach (var row in suggested) if (row.MaterialId == material.Id) line = row;
+            Check("a suggested order lists a material under its threshold", line != null);
+            CheckMoney("a suggested order tops up to twice the threshold", line == null ? -1m : line.Qty, 95m);
+            var healthy = true;
+            foreach (var row in suggested) if (row.Stock > row.LowStock) healthy = false;
+            Check("a suggested order skips materials above their threshold", healthy);
+            Db.Exec("UPDATE materials SET low_stock = 0 WHERE id = @p0", material.Id);
         }
 
         /// <summary>
