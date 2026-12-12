@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CafeCashier.Services;
 
 namespace CafeCashier.Views
@@ -20,6 +21,27 @@ namespace CafeCashier.Views
             };
             amountBox.TextChanged += delegate { sync(); };
             sync();
+        }
+    }
+
+    /// <summary>
+    /// Every plain list gets the same gentle stripe, so a long column of rows can be read across
+    /// without losing the line. The screens build their own rows; this only shades them, and it
+    /// leaves anything that is not a row alone: a heading, an empty-state line, a button.
+    /// </summary>
+    public static class ListRows
+    {
+        public static void Shade(Panel panel)
+        {
+            if (panel == null) return;
+            var index = 0;
+            foreach (var child in panel.Children)
+            {
+                var border = child as Border;
+                if (border == null) continue;
+                border.Background = (Brush)panel.FindResource(index % 2 == 0 ? "SurfaceAltBrush" : "RowAltBrush");
+                index++;
+            }
         }
     }
 }
