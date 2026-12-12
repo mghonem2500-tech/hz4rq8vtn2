@@ -23,6 +23,7 @@ namespace CafeCashier.Views
         private string _tableId;
         private decimal _shownTotal;
         private readonly List<OrderLine> _counterCart = new List<OrderLine>();
+        private string _category = "";
 
         public PosView()
         {
@@ -43,6 +44,7 @@ namespace CafeCashier.Views
             var tables = _mode == TableMode;
             TablesPanel.Visibility = tables ? Visibility.Visible : Visibility.Collapsed;
             SettleButton.IsEnabled = true;
+            TablesPanel.Width = !tables || string.IsNullOrEmpty(_tableId) ? 250 : 170;
             CartTitle.Text = tables ? "فاتورة الترابيزة" : "فاتورة بيع مباشر";
             ModeChipText.Text = tables ? "وضع الترابيزات" : "بيع مباشر";
         }
@@ -51,8 +53,12 @@ namespace CafeCashier.Views
         {
             ItemsPanel.Children.Clear();
             var search = SearchBox.Text == null ? "" : SearchBox.Text.Trim();
+            BuildCategories();
             foreach (var item in ItemRepo.All(true))
             {
+                // the search always looks across the whole menu; the chips narrow it otherwise
+                if (search.Length == 0 && _category.Length > 0 &&
+                    !string.Equals(item.Category ?? "", _category, StringComparison.Ordinal)) continue;
                 if (search.Length > 0 && item.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0) continue;
 
                 var button = new Button
@@ -85,6 +91,38 @@ namespace CafeCashier.Views
                 button.Click += Item_Click;
                 ItemsPanel.Children.Add(button);
             }
+        }
+
+        private void BuildCategories()
+        {
+            CategoryStrip.Children.Clear();
+            AddCategoryChip("الكل", "");
+            foreach (var category in ItemRepo.Categories())
+            {
+                if (string.IsNullOrWhiteSpace(category)) continue;
+                AddCategoryChip(category, category);
+            }
+        }
+
+        private void AddCategoryChip(string label, string value)
+        {
+            var active = string.Equals(_category, value, StringComparison.Ordinal);
+            var chip = new Button
+            {
+                Content = label,
+                Style = Application.Current.TryFindResource(active ? "PrimaryButton" : "GhostButton") as Style,
+                Padding = new Thickness(14, 6, 14, 6),
+                Margin = new Thickness(0, 0, 6, 0),
+                Tag = value
+            };
+            chip.Click += Category_Click;
+            CategoryStrip.Children.Add(chip);
+        }
+
+        private void Category_Click(object sender, RoutedEventArgs e)
+        {
+            _category = ((sender as Button).Tag as string) ?? "";
+            BuildItems();
         }
 
         private void RefreshTables()
@@ -250,7 +288,9 @@ namespace CafeCashier.Views
                     Messages.Warn("مفيش ترابيزة مختارة", "اختار ترابيزة من القائمة الأول، أو حوّل على بيع مباشر.");
                     return;
                 }
-                OrderRepo.Add(_tableId, item.Id, item.Name, item.Price, 1m, "", shift.ShiftId);
+                var same = OrderRepo.ForTable(_tableId).FirstOrDefault(l => l.ItemId == item.Id && string.IsNullOrEmpty(l.Notes));
+                if (same != null) OrderRepo.SetQuantity(same.Id, same.Quantity + 1m);
+                else OrderRepo.Add(_tableId, item.Id, item.Name, item.Price, 1m, "", shift.ShiftId);
             }
             else
             {
@@ -282,6 +322,21 @@ namespace CafeCashier.Views
             var id = (sender as Button).Tag as string;
             _tableId = id;
             _shownTotal = string.IsNullOrEmpty(id) ? 0m : OrderRepo.Total(id);
+            RefreshTables();
+            RefreshCart();
+        }
+
+        /// <summary>Selects a table that already has orders, so the render shows its lines coming back.</summary>
+        internal void ShowSelectedTableForRender()
+        {
+            _mode = TableMode;
+            ApplyMode();
+            var first = TableRepo.Statuses().FirstOrDefault(t => t.IsOccupied && t.OrderCount > 0);
+            if (first != null)
+            {
+                _tableId = first.Table.Id;
+                _shownTotal = OrderRepo.Total(_tableId);
+            }
             RefreshTables();
             RefreshCart();
         }
