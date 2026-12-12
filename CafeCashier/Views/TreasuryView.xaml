@@ -20,7 +20,8 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" VerticalAlignment="Top">
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel VerticalAlignment="Top">
             <Border Style="{StaticResource Card}" Margin="0,0,12,12" Padding="22">
                 <StackPanel>
                     <TextBlock Text="حركة خزنة" Style="{StaticResource H2}" Margin="0,0,0,6" />
@@ -39,7 +40,7 @@
                     <TextBlock Text="البيان" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                     <TextBox x:Name="ReasonBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,16" />
 
-                    <Button Content="تسجيل الحركة" Style="{StaticResource PrimaryButton}" Padding="24,10" HorizontalAlignment="Left" Click="Add_Click" />
+                    <Button x:Name="AddButton" Content="تسجيل الحركة" Style="{StaticResource PrimaryButton}" Padding="24,10" HorizontalAlignment="Left" IsEnabled="False" Click="Add_Click" />
                 </StackPanel>
             </Border>
 
@@ -55,7 +56,7 @@
                     </ComboBox>
 
                     <TextBlock Text="المبلغ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                    <TextBox x:Name="TransferAmountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,12" TextChanged="TransferAmount_Changed" />
+                    <TextBox x:Name="TransferAmountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,12" />
 
                     <TextBlock Text="البيان" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                     <TextBox x:Name="TransferNoteBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,16" />
@@ -65,6 +66,7 @@
                 </StackPanel>
             </Border>
             </StackPanel>
+            </ScrollViewer>
 
             <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18">
                 <StackPanel>
