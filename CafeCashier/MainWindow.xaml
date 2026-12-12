@@ -62,6 +62,7 @@
                 <Button x:Name="NavReturns" Style="{StaticResource GhostButton}" Content="المرتجعات" Click="NavReturns_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavDashboard" Style="{StaticResource GhostButton}" Content="لوحة اليوم" Click="NavDashboard_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavSections" Style="{StaticResource GhostButton}" Content="الأقسام" Click="NavSections_Click" Margin="3,2" Padding="18,7" />
+                <Button x:Name="NavKitchen" Style="{StaticResource GhostButton}" Content="المطبخ" Click="NavKitchen_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الترابيزات" Click="NavTables_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="3,2" Padding="18,7" />
                 <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="3,2" Padding="18,7" />
