@@ -32,6 +32,17 @@ namespace CafeCashier.Views
             return dialog._answered;
         }
 
+        /// <summary>
+        /// Fills the dialog for a screenshot without showing it, so the render shows exactly the
+        /// card the cashier sees over a dimmed window.
+        /// </summary>
+        internal void PrepareForRender(DialogKind kind, string title, string message, bool ask)
+        {
+            Configure(null, kind, title, message, ask ? "تأكيد" : "تم", "إلغاء", ask);
+            Width = 1024;
+            Height = 768;
+        }
+
         private void Configure(Window owner, DialogKind kind, string title, string message,
             string confirmText, string cancelText, bool ask)
         {
