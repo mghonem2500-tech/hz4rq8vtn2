@@ -44,13 +44,14 @@
          A brass hairline edge with a brighter top stop. No blur anywhere: these are plain brushes,
          so the glass look costs exactly what a flat one costs. -->
     <LinearGradientBrush x:Key="GlassCardBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#1FFFFFFF" Offset="0" />
-        <GradientStop Color="#B317191C" Offset="0.18" />
-        <GradientStop Color="#B317191C" Offset="1" />
+        <GradientStop Color="#33FFFFFF" Offset="0" />
+        <GradientStop Color="#E61A1D21" Offset="0.09" />
+        <GradientStop Color="#E61A1D21" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#B3B98A2E" Offset="0" />
-        <GradientStop Color="#4DB98A2E" Offset="1" />
+        <GradientStop Color="#FFC79A3A" Offset="0" />
+        <GradientStop Color="#99B98A2E" Offset="0.12" />
+        <GradientStop Color="#59B98A2E" Offset="1" />
     </LinearGradientBrush>
     <SolidColorBrush x:Key="SheenBrush" Color="#1FFFFFFF" />
     <SolidColorBrush x:Key="TransparentBrush" Color="#00000000" />
