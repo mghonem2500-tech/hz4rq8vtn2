@@ -164,6 +164,7 @@ namespace CafeCashier.Views
             var printer = PrinterCombo.SelectedItem as string;
             SettingsRepo.Set("printer_name", printer ?? "");
             SettingsRepo.Set("receipt_paper_width", PaperWidthBox.SelectedIndex == 1 ? "58" : "80");
+            SaveTouchSettings();
             var glassNow = GlassCheck.IsChecked == true;
             if (glassNow != Glass.Enabled) Glass.Enabled = glassNow;
 
@@ -238,6 +239,28 @@ namespace CafeCashier.Views
             {
                 TouchStateText.Text = "تعذر تحميل إعدادات اللمس: " + ex.Message;
             }
+        }
+
+        /// <summary>Touch settings save with the one save on the screen, not with a button of their own.</summary>
+        private void SaveTouchSettings()
+        {
+            var mode = TouchModeBox.SelectedIndex == 1 ? TouchSettings.ModeOn
+                : (TouchModeBox.SelectedIndex == 2 ? TouchSettings.ModeOff : TouchSettings.ModeAuto);
+            TouchSettings.Mode = mode;
+
+            var wantLock = TouchLockCheck.IsChecked == true;
+            if (wantLock != TouchSettings.Locked)
+            {
+                if (!Session.Can(Permissions.Settings))
+                {
+                    TouchLockCheck.IsChecked = TouchSettings.Locked;
+                    TouchStateText.Text = "تغيير قفل اللمس يحتاج مستخدماً لديه صلاحية الإعدادات.";
+                    LoadTouch();
+                    return;
+                }
+                TouchSettings.Locked = wantLock;
+            }
+            LoadTouch();
         }
 
         private void SaveTouch_Click(object sender, RoutedEventArgs e)
