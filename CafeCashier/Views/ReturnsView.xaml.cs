@@ -16,6 +16,7 @@ namespace CafeCashier.Views
     {
         private readonly List<TextBox> _qtyBoxes = new List<TextBox>();
         private readonly List<ReturnRepo.SoldLine> _lines = new List<ReturnRepo.SoldLine>();
+        private readonly List<TextBlock> _lineTotals = new List<TextBlock>();
         private string _invoiceNo;
 
         public ReturnsView()
@@ -73,6 +74,7 @@ namespace CafeCashier.Views
                 {
                     Text = Money.Format(invoice.Total),
                     FontSize = 13,
+                    Margin = new Thickness(12, 0, 0, 0),
                     Foreground = Brush("MutedBrush"),
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -102,6 +104,7 @@ namespace CafeCashier.Views
             _invoiceNo = null;
             _lines.Clear();
             _qtyBoxes.Clear();
+            _lineTotals.Clear();
             LinePanel.Children.Clear();
             InvoiceTitle.Text = title;
             TotalText.Text = "0.00";
@@ -112,6 +115,7 @@ namespace CafeCashier.Views
         {
             LinePanel.Children.Clear();
             _qtyBoxes.Clear();
+            _lineTotals.Clear();
 
             if (_lines.Count == 0)
             {
@@ -155,9 +159,12 @@ namespace CafeCashier.Views
 
                 var unit = new TextBlock
                 {
-                    Text = Money.Format(line.Price),
-                    FontSize = 13,
-                    Foreground = Brush("MutedBrush"),
+                    Text = "",
+                    FontSize = 14,
+                    FontWeight = FontWeights.SemiBold,
+                    MinWidth = 70,
+                    TextAlignment = TextAlignment.Left,
+                    Foreground = Brush("TextBrush"),
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
@@ -170,6 +177,7 @@ namespace CafeCashier.Views
 
                 box.Tag = "num";
                 _qtyBoxes.Add(box);
+                _lineTotals.Add(unit);
             }
 
             Recalculate();
@@ -199,6 +207,13 @@ namespace CafeCashier.Views
                 {
                     if (line.ItemName == request.ItemName) { total += Math.Round(line.Price * request.Quantity, 2); break; }
                 }
+            }
+            for (int i = 0; i < _lines.Count && i < _qtyBoxes.Count && i < _lineTotals.Count; i++)
+            {
+                decimal qty;
+                var text = (_qtyBoxes[i].Text ?? "").Trim();
+                var value = decimal.TryParse(text, out qty) && qty > 0 ? Math.Round(_lines[i].Price * qty, 2) : 0m;
+                _lineTotals[i].Text = value > 0m ? Money.Format(value) : "";
             }
             TotalText.Text = Money.Format(total);
             ReturnButton.IsEnabled = picked.Count > 0;
