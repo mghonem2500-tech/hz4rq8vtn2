@@ -811,7 +811,7 @@ namespace CafeCashier.Data
             {
                 var itemId = Db.ScalarString("SELECT id FROM items WHERE name = @p0 LIMIT 1", pair.Item1.ItemName);
                 if (string.IsNullOrEmpty(itemId)) continue;
-                restore.AddRange(StockService.Requirements(itemId, pair.Item2));
+                restore.AddRange(RecipeRepo.Requirements(itemId, pair.Item2));
             }
 
             var businessDate = BusinessDate.Key();
