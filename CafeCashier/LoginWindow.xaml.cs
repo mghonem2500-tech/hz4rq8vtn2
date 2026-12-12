@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Input;
 using CafeCashier.Data;
@@ -32,19 +33,30 @@ namespace CafeCashier
             if (e.Key == Key.Enter) SignIn_Click(sender, e);
         }
 
-        private void SignIn_Click(object sender, RoutedEventArgs e)
+        internal void SignIn_Click(object sender, RoutedEventArgs e)
         {
-            var user = UserRepo.Authenticate(UsernameBox.Text, PinBox.Text);
-            if (user == null)
+            // the step after the password is accepted is where the program used to end without a
+            // word, so it is logged on both sides and a failure here is shown, never swallowed
+            try
             {
-                ErrorText.Text = "اسم الدخول أو الرقم السري غير صحيح.";
-                PinBox.Text = "";
-                PinBox.Focus();
-                return;
-            }
+                var user = UserRepo.Authenticate(UsernameBox.Text, PinBox.Text);
+                if (user == null)
+                {
+                    ErrorText.Text = "اسم الدخول أو الرقم السري غير صحيح.";
+                    PinBox.Text = "";
+                    PinBox.Focus();
+                    return;
+                }
 
-            Session.SignIn(user);
-            DialogResult = true;
+                App.LogStep("login accepted for " + user.Username);
+                Session.SignIn(user);
+                App.LogStep("session started for " + user.Username + " role " + user.Role);
+                DialogResult = true;
+            }
+            catch (Exception ex)
+            {
+                App.Report("تسجيل الدخول", ex);
+            }
         }
     }
 }
