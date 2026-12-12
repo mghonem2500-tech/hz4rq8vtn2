@@ -125,10 +125,16 @@ namespace CafeCashier.Views
             BuildItems();
         }
 
+        private class TablePick
+        {
+            public string Id { get; set; }
+            public string Label { get; set; }
+            public override string ToString() { return Label; }
+        }
+
         private void RefreshTables()
         {
-            OpenTablesList.Children.Clear();
-            if (_mode != TableMode) return;
+            if (TablePicker == null) return;
 
             var open = new List<TableStatus>();
             try
@@ -140,88 +146,90 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                OpenTablesList.Children.Add(Note("تعذر قراءة الترابيزات: " + ex.Message));
+                TablePicker.ItemsSource = null;
+                TablePicker.IsEnabled = false;
+                CartSubtitle.Text = "تعذر قراءة الترابيزات: " + ex.Message;
                 return;
             }
 
-            // longest open first: the table that has been sitting there is the one to look at
             // Sections first, then the table that has been sitting longest: the cashier reads the
             // floor the way the shop is laid out.
             open = open.OrderBy(t => string.IsNullOrEmpty(t.Table.Section) ? "zzz" : t.Table.Section)
                        .ThenByDescending(t => t.ActiveRental != null ? 0 : 1).ToList();
-            if (open.Count == 0)
-            {
-                OpenTablesList.Children.Add(Note("مفيش ترابيزة مفتوحة الآن."));
-                return;
-            }
 
-            string lastSection = null;
+            var picks = new List<TablePick>();
             foreach (var status in open)
             {
                 var sectionName = string.IsNullOrEmpty(status.Table.Section) ? "بدون قسم" : status.Table.Section;
-                if (sectionName != lastSection)
-                {
-                    lastSection = sectionName;
-                    OpenTablesList.Children.Add(new TextBlock
-                    {
-                        Text = sectionName,
-                        FontSize = 11,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = Application.Current.TryFindResource("MutedBrush") as Brush,
-                        Margin = new Thickness(2, 6, 2, 4)
-                    });
-                }
-
-                var isSelected = status.Table.Id == _tableId;
-                var row = new Button
-                {
-                    Style = Application.Current.TryFindResource(isSelected ? "PrimaryButton" : "GhostButton") as Style,
-                    Margin = new Thickness(0, 0, 0, 6),
-                    Padding = new Thickness(10, 8, 10, 8),
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Tag = status.Table.Id
-                };
-
-                var line = new Grid();
-                line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                // What is still due, not the original bill: a table that has been part paid must
-                // read as the number the cashier is about to ask for.
                 var prepaidOnTable = PaymentRepo.Total(status.Table.Id);
                 var dueOnTable = status.OrdersTotal - prepaidOnTable;
                 if (dueOnTable < 0m) dueOnTable = 0m;
 
-                var left = new StackPanel();
-                left.Children.Add(new TextBlock
+                picks.Add(new TablePick
                 {
-                    Text = status.Table.Name,
-                    FontSize = 13,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "TextBrush") as Brush
+                    Id = status.Table.Id,
+                    Label = sectionName + " · " + status.Table.Name + " · " + Money.Format(dueOnTable)
+                            + (prepaidOnTable > 0m ? " (مدفوع " + Money.Format(prepaidOnTable) + ")" : "")
+                            + (status.OrderCount > 0 ? " · " + status.OrderCount.ToString(CultureInfo.InvariantCulture) + " طلب" : "")
                 });
-                left.Children.Add(new TextBlock
-                {
-                    Text = prepaidOnTable > 0m ? "مدفوع " + Money.Format(prepaidOnTable) + " · " + TimeOpen(status) : TimeOpen(status),
-                    FontSize = 11,
-                    Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "MutedBrush") as Brush
-                });
+            }
 
-                var total = new TextBlock
-                {
-                    Text = Money.Format(dueOnTable),
-                    FontSize = 14,
-                    FontWeight = FontWeights.SemiBold,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "TextBrush") as Brush
-                };
-                Grid.SetColumn(total, 1);
+            TablePicker.ItemsSource = picks;
+            TablePicker.IsEnabled = _mode == TableMode && picks.Count > 0;
+            TablePickerRow.Visibility = _mode == TableMode ? Visibility.Visible : Visibility.Collapsed;
 
-                line.Children.Add(left);
-                line.Children.Add(total);
-                row.Content = line;
-                row.Click += Table_Click;
-                OpenTablesList.Children.Add(row);
+            TablePick chosen = null;
+            foreach (var pick in picks) if (pick.Id == _tableId) chosen = pick;
+            _pickingTable = true;
+            TablePicker.SelectedItem = chosen;
+            _pickingTable = false;
+
+            if (_mode == TableMode && picks.Count == 0 && CartSubtitle.Text != null && !CartSubtitle.Text.StartsWith("تعذر"))
+                CartSubtitle.Text = "مفيش ترابيزة مفتوحة الآن.";
+        }
+
+        private void TablePicker_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_pickingTable || TablePicker == null) return;
+            var pick = TablePicker.SelectedItem as TablePick;
+            var id = pick != null ? pick.Id : null;
+            if (!string.Equals(id, _tableId, StringComparison.Ordinal)) _tableOpenedAt = DateTime.Now;
+            _tableId = id;
+            _shownTotal = string.IsNullOrEmpty(id) ? 0m : OrderRepo.Total(id);
+            RefreshTables();
+            RefreshCart();
+        }
+
+        private void RemoveLine_Click(object sender, RoutedEventArgs e)
+        {
+            var lineId = (sender as Button).Tag as string;
+            if (string.IsNullOrEmpty(lineId)) return;
+
+            OrderLine target = null;
+            foreach (var line in CurrentLines()) if (line.Id == lineId) { target = line; break; }
+            if (target == null) return;
+
+            var tableName = "";
+            if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
+            {
+                var table = TableRepo.Get(_tableId);
+                tableName = table != null ? table.Name : "";
+            }
+
+            var question = "هيشيل " + target.ItemName + " × " + target.Quantity.ToString(CultureInfo.InvariantCulture)
+                           + " من " + (string.IsNullOrEmpty(tableName) ? "الفاتورة" : tableName) + ". الحذف نهائي.";
+            if (!Messages.Confirm("حذف الصنف", question)) return;
+
+            try
+            {
+                OrderRepo.Remove(lineId);
+                _shownTotal = string.IsNullOrEmpty(_tableId) ? 0m : OrderRepo.Total(_tableId);
+                RefreshTables();
+                RefreshCart();
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر حذف الصنف", ex.Message);
             }
         }
 
@@ -245,6 +253,7 @@ namespace CafeCashier.Views
             foreach (var line in lines)
             {
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -263,7 +272,23 @@ namespace CafeCashier.Views
                     VerticalAlignment = VerticalAlignment.Center,
                     Foreground = Application.Current.TryFindResource("TextBrush") as Brush
                 };
-                Grid.SetColumn(amount, 1);
+                var remove = new Button
+                {
+                    Content = "✕",
+                    Style = Application.Current.TryFindResource("GhostButton") as Style,
+                    Width = 26,
+                    Height = 26,
+                    Padding = new Thickness(0),
+                    FontSize = 11,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    ToolTip = "حذف الصنف",
+                    Tag = line.Id
+                };
+                remove.Click += RemoveLine_Click;
+
+                Grid.SetColumn(name, 1);
+                Grid.SetColumn(amount, 2);
+                row.Children.Add(remove);
                 row.Children.Add(name);
                 row.Children.Add(amount);
                 CartList.Children.Add(row);
@@ -306,6 +331,7 @@ namespace CafeCashier.Views
         }
 
         private DateTime _tableOpenedAt = DateTime.Now;
+        private bool _pickingTable;
 
         private List<OrderLine> CurrentLines()
         {
@@ -598,15 +624,12 @@ namespace CafeCashier.Views
 
         private void Clear_Click(object sender, RoutedEventArgs e)
         {
-            if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
+            if (_mode == TableMode)
             {
-                var table = TableRepo.Get(_tableId);
-                var name = table != null ? table.Name : "الترابيزة";
-                if (!Messages.Confirm("إلغاء الأصناف اللي اتضافت",
-                        "هيشيل الأصناف اللي اتضافت على " + name + " بعد ما فتحتها. اللي كان عليها قبل كده هيفضل زي ما هو.",
-                        "شيل اللي اتضاف", "رجوع")) return;
-                OrderRepo.ClearAddedSince(_tableId, _tableOpenedAt);
-                _shownTotal = OrderRepo.Total(_tableId);
+                // Closing the basket is not a delete. The table keeps every line it has; a line goes
+                // only through its own X and a confirmation.
+                _tableId = null;
+                _shownTotal = 0m;
             }
             else if (_mode == DirectMode)
             {
