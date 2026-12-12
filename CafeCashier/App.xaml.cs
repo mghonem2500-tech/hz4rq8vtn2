@@ -75,7 +75,10 @@ namespace CafeCashier
                 Backup.RunIfDue();
 
                 // first run: five short steps, then never again
-                if (SettingsRepo.GetInt("setup_done", 0) != 1)
+                // A shop already using the program is never shown the first-time steps, even if the
+                // flag is missing: the data is the proof that this is not a fresh install.
+                var looksLikeFreshInstall = SettingsRepo.GetInt("setup_done", 0) != 1 && UserRepo.Count() == 0 && SettingsRepo.Get("cafe_name", "") == "";
+                if (looksLikeFreshInstall)
                 {
                     splash.SetStatus("إعداد أول مرة…");
                     var setup = new SetupWindow();
