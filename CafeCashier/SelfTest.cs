@@ -1100,8 +1100,8 @@ namespace CafeCashier
             {
                 var needs = RecipeRepo.Requirements(withRecipe.Id, 1m);
                 var materialId = needs[0].MaterialId;
-                // Top the shelf up first, so the check measures the return and not a stock shortage.
-                Db.Exec("UPDATE materials SET stock = stock + @p1 WHERE id = @p0", materialId, 20m);
+                // Fill the shelf first, so the check measures the return and not a stock shortage.
+                foreach (var n in needs) Db.Exec("UPDATE materials SET stock = @p1 WHERE id = @p0", n.MaterialId, 1000m);
                 var stockBefore = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
                 var stockSale = SaleRepo.SettleCounter(
                     new System.Collections.Generic.List<OrderLine>
