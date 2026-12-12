@@ -29,8 +29,9 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Text="من" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -42,6 +43,7 @@
                     <TextBlock Text="الكاشير" Grid.Column="4" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
                     <TextBox x:Name="CashierBox" Grid.Column="5" Width="150" Height="34" VerticalContentAlignment="Center"
                              Tag="text" TextChanged="Filter_Changed" />
+                    <TextBlock Text="الحالة" Grid.Column="6" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
                     <ComboBox x:Name="StatusBox" Grid.Column="7" Width="130" Height="34" VerticalContentAlignment="Center"
                               SelectionChanged="Status_Changed" />
                 </Grid>
