@@ -110,6 +110,7 @@
                             <Button x:Name="NavShiftReport" Style="{StaticResource GhostButton}" Content="تقرير الورديات" Click="NavShiftReport_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                         </StackPanel>
                         <StackPanel x:Name="MenuSystem" Visibility="Collapsed">
+                            <Button x:Name="NavLogs" Style="{StaticResource GhostButton}" Content="السجلات" Click="NavLogs_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                             <Button x:Name="NavSettings" Style="{StaticResource GhostButton}" Content="الإعدادات" Click="NavSettings_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                         </StackPanel>
                 </Grid>
