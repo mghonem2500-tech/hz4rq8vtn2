@@ -44,17 +44,17 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" MaxWidth="560" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+                        <Border Style="{StaticResource Card}" Padding="22" MaxWidth="560" HorizontalAlignment="Left" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Text="لوجو النشاط" Style="{StaticResource H2}" Margin="0,0,0,6" />
                                 <TextBlock Text="بيظهر أعلى البرنامج وعلى الفاتورة."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
                                 <Border Width="132" Height="132" CornerRadius="14" Background="{DynamicResource SurfaceAltBrush}"
                                         BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" ClipToBounds="True"
-                                        HorizontalAlignment="Right">
+                                        HorizontalAlignment="Left">
                                     <Image x:Name="LogoPreview" Stretch="Uniform" Margin="8" />
                                 </Border>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,14,0,0">
                                     <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="14,7" Click="PickLogo_Click" />
                                     <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="14,7" Margin="8,0,0,0"
                                             Foreground="{DynamicResource DangerBrush}" Click="ClearLogo_Click" />
