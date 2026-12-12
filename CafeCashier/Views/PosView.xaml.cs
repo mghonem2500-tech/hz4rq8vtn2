@@ -492,6 +492,13 @@ namespace CafeCashier.Views
             Load();
         }
 
+        /// <summary>F9 from anywhere: open the settle panel for what is on the screen now.</summary>
+        internal bool BeginSettle()
+        {
+            Settle_Click(this, new RoutedEventArgs());
+            return SettlePanel != null && SettlePanel.Visibility == Visibility.Visible;
+        }
+
         private void Settle_Click(object sender, RoutedEventArgs e)
         {
             if (!Session.Can(Permissions.Tables))
