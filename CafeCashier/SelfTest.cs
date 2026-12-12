@@ -124,7 +124,7 @@ namespace CafeCashier
                 Check("receipt lines", receipt.Lines.Count == 2);
                 CheckMoney("table cleared", OrderRepo.Total("table1"), 0m);
 
-                var salesTotal = Db.ScalarDecimal("SELECT COALESCE(SUM(line_total - discount),0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
+                var salesTotal = Db.ScalarDecimal("SELECT COALESCE(SUM(line_total - discount + tax_added),0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
                 CheckMoney("sales recorded", salesTotal, expected - 5m);
 
                 // --- settle a rental table ---
@@ -265,6 +265,7 @@ namespace CafeCashier
                 Check("backup file", File.Exists(backupPath), backupPath);
 
                 CheckCounterSale(shift);
+                CheckTax(shift);
                 CheckReturn(shift);
                 CheckPartialPayment(shift);
                 CheckSectionsAndTables(shift);
@@ -1071,6 +1072,66 @@ namespace CafeCashier
         /// table still shows what is left, and settling takes only the rest without counting the
         /// sale twice.
         /// </summary>
+        /// <summary>
+        /// Tax is computed once on the discounted net, stored with its rate on every row, totals the
+        /// same as the receipt, and a full return leaves nothing behind.
+        /// </summary>
+        private static void CheckTax(Shift shift)
+        {
+            SettingsRepo.Set("tax_enabled", "1");
+            SettingsRepo.Set("tax_percent", "14");
+            try
+            {
+                var items = ItemRepo.All(true);
+                var tea = items.First(i => i.Name == "شاي");
+                var gross = tea.Price * 3m;
+                var discount = 10m;
+                var net = gross - discount;
+                var expectedTax = Math.Round(net * 0.14m, 2);
+
+                var lines = new List<OrderLine>
+                {
+                    new OrderLine
+                    {
+                        ItemId = tea.Id, ItemName = tea.Name, Price = tea.Price, Quantity = 3m,
+                        Notes = "", CreatedAt = DateTime.Now
+                    }
+                };
+                var receipt = SaleRepo.SettleCounter(lines, "cash", discount, shift, "تست", "");
+                CheckMoney("tax on the discounted net", receipt.Tax, expectedTax);
+                CheckMoney("tax rate on the receipt", receipt.TaxRate, 14m);
+                CheckMoney("total carries the tax once", receipt.Total, net + expectedTax);
+
+                var storedTax = Db.ScalarDecimal(
+                    "SELECT COALESCE(SUM(tax), 0) FROM sales WHERE invoice_no = @p0", receipt.InvoiceNo);
+                CheckMoney("rows carry the tax exactly", storedTax, receipt.Tax);
+                var storedRate = Db.ScalarDecimal(
+                    "SELECT COALESCE(MAX(tax_rate), 0) FROM sales WHERE invoice_no = @p0", receipt.InvoiceNo);
+                CheckMoney("rows carry the rate", storedRate, 14m);
+                var paid = Db.ScalarDecimal(
+                    "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE invoice_no = @p0",
+                    receipt.InvoiceNo);
+                CheckMoney("money received equals the total", paid, receipt.Total);
+
+                var back = ReturnRepo.Return(receipt.InvoiceNo,
+                    new List<ReturnLineRequest> { new ReturnLineRequest { ItemName = tea.Name, Quantity = 3m } },
+                    "تست ضريبة", shift);
+                CheckMoney("refund is the net plus the tax", back.Total, receipt.Total);
+                var taxAfter = Db.ScalarDecimal(
+                    "SELECT COALESCE(SUM(tax), 0) FROM sales WHERE invoice_no = @p0", receipt.InvoiceNo);
+                CheckMoney("tax nets to zero after a full return", taxAfter, 0m);
+                var paidAfter = Db.ScalarDecimal(
+                    "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE invoice_no = @p0",
+                    receipt.InvoiceNo);
+                CheckMoney("sales net to zero after a full return", paidAfter, 0m);
+            }
+            finally
+            {
+                SettingsRepo.Set("tax_enabled", "0");
+                SettingsRepo.Set("tax_percent", "0");
+            }
+        }
+
         private static void CheckPartialPayment(Shift shift)
         {
             var today = BusinessDate.Key();
