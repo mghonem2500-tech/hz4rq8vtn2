@@ -57,26 +57,60 @@
 
         <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}"
                 BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="0,0,0,1" Padding="18,8">
-            <WrapPanel x:Name="NavBar" Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button x:Name="NavPos" Style="{StaticResource GhostButton}" Content="نقطة بيع" Click="NavPos_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavReturns" Style="{StaticResource GhostButton}" Content="المرتجعات" Click="NavReturns_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavDashboard" Style="{StaticResource GhostButton}" Content="لوحة اليوم" Click="NavDashboard_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavSections" Style="{StaticResource GhostButton}" Content="الأقسام" Click="NavSections_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavKitchen" Style="{StaticResource GhostButton}" Content="المطبخ" Click="NavKitchen_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الترابيزات" Click="NavTables_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavInventory" Style="{StaticResource GhostButton}" Content="المخزون" Click="NavInventory_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavPurchases" Style="{StaticResource GhostButton}" Content="المشتريات" Click="NavPurchases_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavSuppliers" Style="{StaticResource GhostButton}" Content="الموردون" Click="NavSuppliers_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavCustomers" Style="{StaticResource GhostButton}" Content="العملاء" Click="NavCustomers_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavReports" Style="{StaticResource GhostButton}" Content="التقارير" Click="NavReports_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavTreasury" Style="{StaticResource GhostButton}" Content="الخزنة" Click="NavTreasury_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavExpenses" Style="{StaticResource GhostButton}" Content="المصروفات" Click="NavExpenses_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavStaff" Style="{StaticResource GhostButton}" Content="الموظفون" Click="NavStaff_Click" Margin="3,2" Padding="18,7" />
-                <Button x:Name="NavSettings" Style="{StaticResource GhostButton}" Content="الإعدادات" Click="NavSettings_Click" Margin="3,2" Padding="18,7" />
-            </WrapPanel>
+            <StackPanel x:Name="NavBar" Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button x:Name="GroupSell" Tag="MenuSell" Content="البيع ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+                <Button x:Name="GroupDaily" Tag="MenuDaily" Content="الحركة اليومية ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+                <Button x:Name="GroupStock" Tag="MenuStock" Content="المخزون ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+                <Button x:Name="GroupPurchases" Tag="MenuPurchases" Content="المشتريات ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+                <Button x:Name="GroupMoney" Tag="MenuMoney" Content="المال ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+                <Button x:Name="GroupReports" Tag="MenuReports" Content="التقارير ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+                <Button x:Name="GroupSystem" Tag="MenuSystem" Content="النظام ▾" Style="{StaticResource GhostButton}" Click="NavGroup_Click" Margin="3,2" Padding="16,7" />
+            </StackPanel>
         </Border>
+
+        <!-- Grouped navigation: one row of section buttons, and the open section's pages beneath it.
+             It lives inside the window, not in a popup, so it draws and screenshots with the window. -->
+        <Canvas x:Name="NavMenuLayer" Grid.Row="1" Grid.RowSpan="3" Panel.ZIndex="60"
+                FlowDirection="LeftToRight" Background="#01000000" Visibility="Collapsed"
+                MouseDown="NavMenuLayer_MouseDown">
+            <Border x:Name="NavMenuPanel" FlowDirection="RightToLeft" Canvas.Left="0" Canvas.Top="0"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush2}"
+                    BorderThickness="1" CornerRadius="12" Padding="8">
+                <Grid>
+                        <StackPanel x:Name="MenuSell" Visibility="Collapsed">
+                            <Button x:Name="NavDashboard" Style="{StaticResource GhostButton}" Content="لوحة اليوم" Click="NavDashboard_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavPos" Style="{StaticResource GhostButton}" Content="نقطة بيع" Click="NavPos_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الطاولات" Click="NavTables_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavSections" Style="{StaticResource GhostButton}" Content="الأقسام" Click="NavSections_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavKitchen" Style="{StaticResource GhostButton}" Content="المطبخ" Click="NavKitchen_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel x:Name="MenuDaily" Visibility="Collapsed">
+                            <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavReturns" Style="{StaticResource GhostButton}" Content="المرتجعات" Click="NavReturns_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavCustomers" Style="{StaticResource GhostButton}" Content="العملاء" Click="NavCustomers_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel x:Name="MenuStock" Visibility="Collapsed">
+                            <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavInventory" Style="{StaticResource GhostButton}" Content="المخزون" Click="NavInventory_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel x:Name="MenuPurchases" Visibility="Collapsed">
+                            <Button x:Name="NavSuppliers" Style="{StaticResource GhostButton}" Content="الموردون" Click="NavSuppliers_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavPurchases" Style="{StaticResource GhostButton}" Content="المشتريات" Click="NavPurchases_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel x:Name="MenuMoney" Visibility="Collapsed">
+                            <Button x:Name="NavTreasury" Style="{StaticResource GhostButton}" Content="الخزنة" Click="NavTreasury_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavExpenses" Style="{StaticResource GhostButton}" Content="المصروفات" Click="NavExpenses_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavStaff" Style="{StaticResource GhostButton}" Content="الرواتب والموظفون" Click="NavStaff_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel x:Name="MenuReports" Visibility="Collapsed">
+                            <Button x:Name="NavReports" Style="{StaticResource GhostButton}" Content="التقارير" Click="NavReports_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                        <StackPanel x:Name="MenuSystem" Visibility="Collapsed">
+                            <Button x:Name="NavSettings" Style="{StaticResource GhostButton}" Content="الإعدادات" Click="NavSettings_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                        </StackPanel>
+                </Grid>
+            </Border>
+        </Canvas>
 
         <Border x:Name="UpdateBanner" Grid.Row="2" Visibility="Collapsed" Background="#FF2A2318"
                 BorderBrush="{DynamicResource BrassDeepBrush}" BorderThickness="0,0,0,1" Padding="20,10">
