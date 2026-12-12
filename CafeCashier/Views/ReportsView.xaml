@@ -29,44 +29,87 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,10">
+                <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Card}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="التقرير الشهري" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                            <ComboBox x:Name="MonthBox" Width="170" Height="32" Margin="16,0,0,0" VerticalContentAlignment="Center"
+                                      SelectionChanged="Month_Changed" />
+                            <Button x:Name="ExportButton" Content="تصدير للإكسل" Style="{StaticResource GhostButton}"
+                                    Margin="12,0,0,0" Padding="16,6" Click="Export_Click" />
+                            <TextBlock x:Name="ExportHint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </StackPanel>
+
+                        <Grid x:Name="MonthTable">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="90" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="الشهر" Style="{StaticResource Muted}" />
+                            <TextBlock Grid.Column="1" Text="المبيعات" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="المشتريات" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="المصروفات" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="4" Text="الصافي" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="5" Text="فواتير" Style="{StaticResource Muted}" TextAlignment="Center" />
+                        </Grid>
+
+                        <StackPanel x:Name="MonthRowsPanel" Margin="0,6,0,0" />
+
+                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush2}" Margin="0,10,0,0" Padding="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="تحليل الشهر" Style="{StaticResource H2}" Margin="0,0,0,6" />
+                                <StackPanel x:Name="AnalysisPanel" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,10">
                     <StackPanel>
                         <TextBlock Text="ملخص الفترة" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <StackPanel x:Name="SummaryPanel" />
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,0,10">
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,0,10">
                     <StackPanel>
                         <TextBlock Text="المبيعات حسب القسم" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <StackPanel x:Name="CategoryPanel" />
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,10">
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,10">
                     <StackPanel>
                         <TextBlock Text="أكثر الأصناف مبيعاً" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <StackPanel x:Name="ItemPanel" />
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,0,10">
+                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}" Margin="0,0,0,10">
                     <StackPanel>
                         <TextBlock Text="المبيعات حسب الترابيزة" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <StackPanel x:Name="TablePanel" />
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="المبيعات حسب الوردية" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <StackPanel x:Name="ShiftPanel" />
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}" Margin="0">
+                <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource Card}" Margin="0">
                     <StackPanel>
                         <TextBlock Text="المصروفات حسب النوع" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <StackPanel x:Name="ExpensePanel" />
