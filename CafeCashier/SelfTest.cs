@@ -1698,7 +1698,7 @@ namespace CafeCashier
             });
             var pickerRoot = picker.Content as FrameworkElement;
             picker.Content = null;
-            if (pickerRoot != null) RenderNatural(pickerRoot, Path.Combine(dir, "53-return-picker" + suffix + ".png"));
+            if (pickerRoot != null) RenderElement(pickerRoot, Path.Combine(dir, "53-return-picker" + suffix + ".png"), 560, 560);
         }
 
         private static void RenderNatural(FrameworkElement element, string path)
