@@ -14,7 +14,7 @@
             <TextBlock x:Name="MonthText" Style="{StaticResource Money}" VerticalAlignment="Center" Margin="16,0,0,0" />
         </StackPanel>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" VerticalAlignment="Top">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="440" />
                 <ColumnDefinition Width="*" />
