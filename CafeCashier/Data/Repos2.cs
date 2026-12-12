@@ -13,6 +13,8 @@ namespace CafeCashier.Data
         public decimal Amount { get; set; }
         public string BusinessDate { get; set; }
         public DateTime CreatedAt { get; set; }
+        public string SupplierPaymentId { get; set; }
+        public bool IsSupplierPayment { get { return !string.IsNullOrEmpty(SupplierPaymentId); } }
     }
 
     public class TreasuryRow
@@ -43,12 +45,13 @@ namespace CafeCashier.Data
 
     public static class ExpenseRepo
     {
-        public static void Add(string category, string description, decimal amount, string shiftId)
+        public static string Add(string category, string description, decimal amount, string shiftId)
         {
+            var id = "exp_" + Guid.NewGuid().ToString("N").Substring(0, 12);
             Db.Exec(@"INSERT INTO expenses(id, category, description, amount, business_date, shift_id, created_at)
                       VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
-                "exp_" + Guid.NewGuid().ToString("N").Substring(0, 12),
-                category ?? "أخرى", description ?? "", amount, BusinessDate.Key(), shiftId, DateTime.Now);
+                id, category ?? "أخرى", description ?? "", amount, BusinessDate.Key(), shiftId, DateTime.Now);
+            return id;
         }
 
         private static ExpenseRow Map(SQLiteDataReader r)
@@ -60,8 +63,53 @@ namespace CafeCashier.Data
                 Description = Db.S(r, "description"),
                 Amount = Db.D(r, "amount"),
                 BusinessDate = Db.S(r, "business_date"),
-                CreatedAt = Db.Dt(r, "created_at")
+                CreatedAt = Db.Dt(r, "created_at"),
+                SupplierPaymentId = Db.S(r, "supplier_payment_id")
             };
+        }
+
+        /// <summary>
+        /// Deletes an expense. When the expense is the record of a supplier payment, the payment, the
+        /// treasury movement it made and the expense all go in one transaction, so the supplier's
+        /// debt and the treasury balance come back together or not at all. Returns a plain sentence
+        /// of what was reversed, which is also written to the audit log.
+        /// </summary>
+        public static string Delete(string expenseId, string userName)
+        {
+            var row = Db.QuerySingle("SELECT * FROM expenses WHERE id = @p0", Map, expenseId);
+            if (row == null) throw new InvalidOperationException("المصروف غير موجود، ربما حُذف من قبل.");
+
+            var said = "حُذف مصروف " + row.Category + " بمبلغ " + Money.Format(row.Amount);
+            Db.Tx(conn =>
+            {
+                if (row.IsSupplierPayment)
+                {
+                    string supplierId = null;
+                    decimal paid = 0m;
+                    using (var cmd = Db.Cmd(conn, "SELECT supplier_id, amount FROM supplier_payments WHERE id = @p0", row.SupplierPaymentId))
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        if (reader.Read()) { supplierId = Db.S(reader, "supplier_id"); paid = Db.D(reader, "amount"); }
+                        else throw new InvalidOperationException("دفعة المورد المرتبطة بهذا المصروف غير موجودة، لم يتم حذف شيء.");
+                    }
+
+                    var moves = 0;
+                    using (var cmd = Db.Cmd(conn, "DELETE FROM treasury_moves WHERE payment_id = @p0", row.SupplierPaymentId))
+                        moves = cmd.ExecuteNonQuery();
+                    if (moves != 1) throw new InvalidOperationException("حركة الخزنة المرتبطة بهذه الدفعة غير موجودة، لم يتم حذف شيء.");
+                    using (var cmd = Db.Cmd(conn, "DELETE FROM supplier_payments WHERE id = @p0", row.SupplierPaymentId))
+                        cmd.ExecuteNonQuery();
+
+                    var supplier = supplierId == null ? null : SupplierRepo.Get(supplierId);
+                    said += " وعُكست دفعة المورد " + (supplier == null ? "" : supplier.Name + " ") + "بمبلغ " + Money.Format(paid)
+                          + "، وعاد المبلغ إلى الخزنة الرئيسية، وزادت مديونية المورد بنفس المبلغ";
+                }
+
+                using (var cmd = Db.Cmd(conn, "DELETE FROM expenses WHERE id = @p0", expenseId))
+                    cmd.ExecuteNonQuery();
+                AuditRepo.Write(conn, userName, "expenses", "delete_expense", said);
+            });
+            return said;
         }
 
         public static List<ExpenseRow> Between(string from, string to)
