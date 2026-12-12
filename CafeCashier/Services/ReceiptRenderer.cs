@@ -171,11 +171,10 @@ namespace CafeCashier.Services
 
                 if (!string.IsNullOrWhiteSpace(line.Notes))
                 {
-                    // a stretched block right-aligns to the far edge of the RTL row, so hug the
-                    // start edge instead: HorizontalAlignment.Left is the start (physical right) side
+                    // TODO(note placement): this block sits at the far edge of the RTL row, not under
+                    // the item name. Reverting to the 1.19.1 form until the placement is proven in a
+                    // render: hugging the start edge wrapped and clipped the text in 1.19.3.
                     var notes = Text("• " + line.Notes, 20, FontWeights.Normal, TextAlignment.Right, 0);
-                    notes.HorizontalAlignment = HorizontalAlignment.Left;
-                    notes.MaxWidth = contentWidth;
                     notes.Margin = new Thickness(0, 0, 6, 4);
                     root.Children.Add(notes);
                 }
