@@ -908,8 +908,16 @@ namespace CafeCashier
             var view = new ItemsView();
             view.Refresh();
             Check("the products page has its two tabs", view.ItemsTabs.Items.Count == 2);
+
+            var seed = ItemRepo.All(false).FirstOrDefault();
+            if (seed != null)
+            {
+                seed.Cost = Math.Round(seed.Price * 0.4m, 2);
+                ItemRepo.Save(seed);
+            }
             var log = CafeCashier.Data.AuditRepo.Recent("items", 5);
             Check("saving a product writes a line in the products log", log.Count > 0);
+            Check("the products log names the product", seed != null && log.Count > 0 && (log[0].Details ?? "").Contains(seed.Name));
             for (var i = 0; i < 2; i++)
             {
                 var tab = new ItemsView();
