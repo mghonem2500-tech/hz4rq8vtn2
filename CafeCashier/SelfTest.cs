@@ -358,6 +358,7 @@ namespace CafeCashier
                     RenderTreasuryTabs(dir, suffix);
                     RenderStaffTabs(dir, suffix);
                     RenderConsumption(dir, suffix);
+                    RenderLogs(dir, suffix);
                     RenderStockLog(dir, suffix);
                     RenderQuickCount(dir, suffix);
                     RenderInventoryTabs(dir, suffix);
@@ -904,6 +905,15 @@ namespace CafeCashier
             var view = new ConsumptionView();
             view.Refresh();
             RenderElement(view, Path.Combine(dir, "66-1024-consumption" + suffix + ".png"), 1024, 768);
+        }
+
+        private static void RenderLogs(string dir, string suffix)
+        {
+            var view = new LogsView();
+            view.Refresh();
+            Check("the logs page reads the operations log", AuditRepo.Query("", "", "", "", "", 5).Count > 0);
+            Check("the logs page offers the sections that exist", AuditRepo.Sections().Count > 0);
+            RenderElement(view, Path.Combine(dir, "73-1024-logs" + suffix + ".png"), 1024, 768);
         }
 
         private static void RenderStockLog(string dir, string suffix)
