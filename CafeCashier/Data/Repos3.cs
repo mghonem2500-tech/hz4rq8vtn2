@@ -688,6 +688,9 @@ namespace CafeCashier.Data
                 if (Kind == "sale") return "بيع";
                 if (Kind == "return") return "استرجاع";
                 if (Kind == "purchase") return "توريد";
+                if (Kind == "purchase_return") return "مرتجع مشتريات";
+                if (Kind == "consumption") return "استهلاك";
+                if (Kind == "count") return "جرد";
                 return "تعديل";
             }
         }
