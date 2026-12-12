@@ -23,7 +23,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="22">
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" Padding="22">
                 <DockPanel>
                     <!-- The buttons stay pinned to the bottom of the card, so they are never below a fold. -->
                     <StackPanel DockPanel.Dock="Bottom">
