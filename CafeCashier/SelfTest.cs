@@ -268,6 +268,7 @@ namespace CafeCashier
                 CheckTax(shift);
                 CheckReturn(shift);
                 CheckPartialPayment(shift);
+                CheckSplitPayment(shift);
                 CheckSectionsAndTables(shift);
                 CheckShiftCloseSlip(shift);
                 CheckStockMoves(shift);
@@ -437,6 +438,11 @@ namespace CafeCashier
                 taxed.Tax = Math.Round((taxed.Subtotal - taxed.Discount) * 0.14m, 2);
                 taxed.Total = taxed.Subtotal - taxed.Discount + taxed.Tax;
                 SavePng(ReceiptRenderer.Render(taxed), Path.Combine(dir, "10-receipt-tax.png"));
+
+                var split = BuildDemoReceipt();
+                split.PaymentMethod = "mixed";
+                split.Parts = new List<SalePart> { new SalePart("cash", 20m), new SalePart("transfer", split.Total - 20m) };
+                SavePng(ReceiptRenderer.Render(split), Path.Combine(dir, "11-receipt-split.png"));
 
                 Line("rendered to " + dir);
                 File.WriteAllText(Path.Combine(dir, "render.log"), Log.ToString(), Encoding.UTF8);
@@ -1421,6 +1427,96 @@ namespace CafeCashier
                 SettingsRepo.Set("tax_enabled", "0");
                 SettingsRepo.Set("tax_percent", "0");
             }
+        }
+
+        /// <summary>
+        /// A split payment has to behave like one invoice paid in two ways: the parts add up to the
+        /// invoice exactly, each part shows in the shift and in the reports, and a return gives the
+        /// money back the way it came in, so nothing is lost and nothing is counted twice.
+        /// </summary>
+        private static void CheckSplitPayment(Shift shift)
+        {
+            var today = BusinessDate.Key();
+            var table = TableRepo.All()[0];
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            OrderRepo.Clear(table.Id);
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 3m, "", shift.ShiftId);
+
+            var subtotal = tea.Price * 3m;
+            var tax = SaleTax.Amount(subtotal, SaleTax.Rate);
+            var invoiceTotal = subtotal + tax;
+            var cashPart = Math.Round(invoiceTotal / 2m, 2);
+            var transferPart = invoiceTotal - cashPart;
+
+            // (a) parts that do not add up are refused before anything is written
+            var refused = false;
+            try
+            {
+                SaleRepo.SettleSplit(table.Id,
+                    new List<SalePart> { new SalePart("cash", cashPart), new SalePart("transfer", transferPart - 0.01m) },
+                    0m, shift, "تست");
+            }
+            catch (InvalidOperationException) { refused = true; }
+            Check("split payment refuses parts that do not add up to the invoice", refused);
+            Check("the refused split left the table alone", OrderRepo.ForTable(table.Id).Count > 0);
+
+            var salesBefore = ReportRepo.SalesTotal(today, today);
+            var cashBefore = ReportRepo.CashTotal(today, today);
+            var transferBefore = ReportRepo.TransferTotal(today, today);
+            var shiftBefore = ShiftRepo.Totals(shift);
+
+            var receipt = SaleRepo.SettleSplit(table.Id,
+                new List<SalePart> { new SalePart("cash", cashPart), new SalePart("transfer", transferPart) },
+                0m, shift, "تست");
+            Check("split payment writes one invoice for the whole bill",
+                receipt != null && Math.Abs(receipt.Total - invoiceTotal) < 0.001m,
+                "total=" + (receipt == null ? 0m : receipt.Total));
+            Check("the receipt carries both parts", receipt != null && receipt.Parts != null && receipt.Parts.Count == 2);
+
+            var groupId = receipt == null ? "" : Db.ScalarString("SELECT sale_group_id FROM sales WHERE invoice_no = @p0 LIMIT 1", receipt.InvoiceNo);
+            var stored = SalePaymentsRepo.ForGroup(groupId);
+            Check("the stored parts add up to the invoice exactly",
+                stored.Count == 2 && Math.Abs(stored.Sum(p => p.Amount) - invoiceTotal) < 0.001m,
+                "parts=" + stored.Sum(p => p.Amount));
+
+            // (b) the shift shows each part
+            var shiftAfter = ShiftRepo.Totals(shift);
+            Check("the shift counts the cash part",
+                Math.Abs((shiftAfter.CashSales - shiftBefore.CashSales) - cashPart) < 0.001m,
+                "cash=" + (shiftAfter.CashSales - shiftBefore.CashSales));
+            Check("the shift counts the transfer part",
+                Math.Abs((shiftAfter.TransferSales - shiftBefore.TransferSales) - transferPart) < 0.001m,
+                "transfer=" + (shiftAfter.TransferSales - shiftBefore.TransferSales));
+            Check("the shift's two parts add back to the invoice",
+                Math.Abs((shiftAfter.CashSales - shiftBefore.CashSales) + (shiftAfter.TransferSales - shiftBefore.TransferSales) - invoiceTotal) < 0.001m);
+            Check("only the cash part moved the drawer",
+                Math.Abs((shiftAfter.ExpectedDrawer - shiftBefore.ExpectedDrawer) - cashPart) < 0.001m,
+                "drawer=" + (shiftAfter.ExpectedDrawer - shiftBefore.ExpectedDrawer));
+
+            // (d) the reports add the parts back to the whole
+            Check("the reports count the split invoice once",
+                Math.Abs(ReportRepo.SalesTotal(today, today) - salesBefore - invoiceTotal) < 0.001m);
+            Check("the reports' cash and transfer add back to the invoice",
+                Math.Abs((ReportRepo.CashTotal(today, today) - cashBefore) + (ReportRepo.TransferTotal(today, today) - transferBefore) - invoiceTotal) < 0.001m);
+
+            // (c) a return refunds the same way it was taken
+            var result = ReturnRepo.Return(receipt.InvoiceNo,
+                new List<ReturnLineRequest> { new ReturnLineRequest { ItemName = tea.Name, Quantity = 1m } },
+                "اختبار تقسيم", shift);
+            var net = SalePaymentsRepo.ForGroup(groupId);
+            Check("the return took the refund out of the same parts",
+                Math.Abs(net.Sum(p => p.Amount) - (invoiceTotal - result.Total)) < 0.001m,
+                "net=" + net.Sum(p => p.Amount) + " refund=" + result.Total);
+            var cashNet = net.Where(p => p.Method == "cash").Sum(p => p.Amount);
+            var transferNet = net.Where(p => p.Method == "transfer").Sum(p => p.Amount);
+            Check("the refund came back in the same two ways, each part smaller than before",
+                cashNet > 0m && transferNet > 0m && cashNet < cashPart && transferNet < transferPart,
+                "cash=" + cashNet + " transfer=" + transferNet);
+            Check("after the return the reports' cash and transfer still add up to the sales total",
+                Math.Abs(ReportRepo.CashTotal(today, today) + ReportRepo.TransferTotal(today, today) - ReportRepo.SalesTotal(today, today)) < 0.001m);
+            Check("the shift still adds its parts back to the sale after the return",
+                Math.Abs(ShiftRepo.Totals(shift).CashSales + ShiftRepo.Totals(shift).TransferSales - ShiftRepo.Totals(shift).SalesTotal) < 0.02m,
+                "shift=" + (ShiftRepo.Totals(shift).CashSales + ShiftRepo.Totals(shift).TransferSales - ShiftRepo.Totals(shift).SalesTotal));
         }
 
         private static void CheckPartialPayment(Shift shift)
