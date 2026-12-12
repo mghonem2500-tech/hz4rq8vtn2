@@ -563,6 +563,24 @@ namespace CafeCashier.Data
         {
             Db.Exec("DELETE FROM order_lines WHERE table_id = @p0", tableId);
         }
+
+        /// <summary>
+        /// Empties only what was added to the table during the basket session that started at the
+        /// given moment, and leaves every line the table already had alone. Cancel must never wipe
+        /// an order the table came with.
+        /// </summary>
+        public static int ClearAddedSince(string tableId, DateTime openedAt)
+        {
+            if (string.IsNullOrEmpty(tableId)) return 0;
+            return Db.Exec("DELETE FROM order_lines WHERE table_id = @p0 AND created_at >= @p1", tableId, openedAt);
+        }
+
+        /// <summary>How many lines a table holds right now.</summary>
+        public static int Count(string tableId)
+        {
+            if (string.IsNullOrEmpty(tableId)) return 0;
+            return Db.ScalarInt("SELECT COUNT(*) FROM order_lines WHERE table_id = @p0", tableId);
+        }
     }
 
     public static class RentalRepo
