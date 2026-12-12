@@ -139,7 +139,7 @@ namespace CafeCashier.Views
         {
             if (string.IsNullOrWhiteSpace(NameBox.Text))
             {
-                MessageBox.Show("اكتب اسم الصنف.", "بيانات ناقصة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("بيانات ناقصة", "اكتب اسم الصنف.");
                 return;
             }
 
@@ -167,7 +167,7 @@ namespace CafeCashier.Views
         private void Delete_Click(object sender, RoutedEventArgs e)
         {
             if (_editingId == null) return;
-            if (MessageBox.Show("حذف الصنف نهائياً؟", "تأكيد الحذف", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (!Messages.Confirm("تأكيد الحذف", "حذف الصنف نهائياً؟"))
                 return;
             ItemRepo.Delete(_editingId);
             Refresh();
