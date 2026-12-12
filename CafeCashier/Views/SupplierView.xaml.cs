@@ -57,6 +57,7 @@ namespace CafeCashier.Views
             BalanceText.Text = "المستحق " + Money.FormatWithCurrency(balance);
 
             var rows = SupplierAccountRepo.Statement(supplier.Id);
+            StatementTitle.Text = rows.Count == 0 ? "كشف الحساب" : "كشف الحساب · " + rows.Count.ToString();
             if (rows.Count == 0)
             {
                 StatementPanel.Children.Add(new TextBlock
