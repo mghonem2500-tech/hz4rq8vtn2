@@ -90,6 +90,9 @@ namespace CafeCashier.Views
             }
 
             SectionNameBox.Text = _section;
+            SectionPicker.Items.Clear();
+            foreach (var name in sections) SectionPicker.Items.Add(name);
+            SectionPicker.SelectedItem = _section;
             BuildTables();
         }
 
@@ -158,6 +161,7 @@ namespace CafeCashier.Views
                     _editing = target;
                     TableNameBox.Text = target.Name;
                     CapacityBox.Text = target.Capacity.ToString();
+                    if (!string.IsNullOrEmpty(target.Section)) SectionPicker.SelectedItem = target.Section;
                     SaveTableButton.IsEnabled = true;
                 };
 
@@ -279,10 +283,15 @@ namespace CafeCashier.Views
             {
                 int capacity;
                 if (!int.TryParse((CapacityBox.Text ?? "").Trim(), out capacity) || capacity < 1) capacity = _editing.Capacity;
-                TableRepo.UpdateTable(_editing.Id, TableNameBox.Text, _section, capacity, _editing.SortOrder);
+                var target = SectionPicker.SelectedItem as string;
+                if (string.IsNullOrEmpty(target)) target = _section;
+                // Moving a table to another section is an edit, never a delete: the sales it already
+                // made stay attached to it.
+                TableRepo.UpdateTable(_editing.Id, TableNameBox.Text, target, capacity, _editing.SortOrder);
                 _editing = null;
                 SaveTableButton.IsEnabled = false;
                 TableNameBox.Text = "";
+                _section = target;
                 BuildSections();
             }
             catch (Exception ex)
