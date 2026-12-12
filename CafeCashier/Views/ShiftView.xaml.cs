@@ -170,7 +170,7 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "تعذر فتح الوردية", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("تعذر فتح الوردية", ex.Message);
             }
         }
 
@@ -188,7 +188,7 @@ namespace CafeCashier.Views
                 + "\nالفرق: " + Money.FormatWithCurrency(difference)
                 + "\n\nهل تريد إغلاق الوردية؟";
 
-            if (MessageBox.Show(message, "تأكيد إغلاق الوردية", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (!Messages.Confirm("تأكيد إغلاق الوردية", message))
                 return;
 
             try
@@ -199,7 +199,7 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "تعذر إغلاق الوردية", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("تعذر إغلاق الوردية", ex.Message);
             }
         }
 
@@ -211,14 +211,14 @@ namespace CafeCashier.Views
             var shift = ShiftRepo.Active();
             if (shift == null)
             {
-                MessageBox.Show("افتح الوردية أولاً.", "الوردية مغلقة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً.");
                 return;
             }
 
             var amount = Money.Parse(MoveAmountBox.Text);
             if (amount <= 0)
             {
-                MessageBox.Show("أدخل مبلغاً صحيحاً.", "المبلغ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("المبلغ", "أدخل مبلغاً صحيحاً.");
                 return;
             }
 
