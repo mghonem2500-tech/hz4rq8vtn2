@@ -44,25 +44,25 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,0,12,0" Padding="22">
+            <Border Style="{StaticResource Card}" Margin="0,0,12,0" Padding="18">
                 <StackPanel>
-                    <TextBlock Text="تحويل بين الدرج والخزنة" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                    <TextBlock x:Name="TransferHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,14" Text="" />
-
-                    <TextBlock Text="الاتجاه" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                    <ComboBox x:Name="TransferDirBox" Height="36" Margin="0,0,0,12" SelectedIndex="0">
-                        <ComboBoxItem Content="من الدرج إلى الخزنة" />
-                        <ComboBoxItem Content="من الخزنة إلى الدرج" />
-                    </ComboBox>
-
-                    <TextBlock Text="المبلغ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                    <TextBox x:Name="TransferAmountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,12" />
-
-                    <TextBlock Text="البيان" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                    <TextBox x:Name="TransferNoteBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,16" />
-
-                    <Button x:Name="TransferButton" Content="تحويل" Style="{StaticResource PrimaryButton}" Padding="24,10"
-                            HorizontalAlignment="Left" IsEnabled="False" Click="Transfer_Click" />
+                    <TextBlock Text="تحويل بين الدرج والخزنة" Style="{StaticResource H2}" Margin="0,0,0,4" />
+                    <TextBlock x:Name="TransferHint" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" Text="" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="TransferDirBox" Height="34" VerticalContentAlignment="Center" SelectedIndex="0" Margin="0,0,8,0">
+                            <ComboBoxItem Content="من الدرج إلى الخزنة" />
+                            <ComboBoxItem Content="من الخزنة إلى الدرج" />
+                        </ComboBox>
+                        <TextBox x:Name="TransferAmountBox" Grid.Column="1" Height="34" VerticalContentAlignment="Center"
+                                 Text="0" TextAlignment="Center" Margin="0,0,8,0" />
+                        <Button x:Name="TransferButton" Grid.Column="2" Content="تحويل" Style="{StaticResource PrimaryButton}"
+                                Padding="20,8" IsEnabled="False" Click="Transfer_Click" />
+                    </Grid>
                 </StackPanel>
             </Border>
             </StackPanel>
