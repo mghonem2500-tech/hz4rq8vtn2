@@ -610,7 +610,8 @@ namespace CafeCashier.Views
                 return;
             }
 
-            var payment = PaymentBox.SelectedIndex == 1 ? "transfer" : "cash";
+            var methodIndex = PaymentBox.SelectedIndex;
+            var payment = methodIndex == 1 ? "transfer" : "cash";
             var discount = SaleTax.DiscountEnabled ? Money.Parse(DiscountBox.Text) : 0m;
             if (discount < 0m) discount = 0m;
 
@@ -629,6 +630,20 @@ namespace CafeCashier.Views
                 return;
             }
 
+            List<SalePart> parts = null;
+            if (methodIndex == 2)
+            {
+                var due = subtotal - discount + SaleTax.Amount(subtotal - discount, SaleTax.Rate);
+                if (_mode == TableMode) due -= PaymentRepo.Total(_tableId);
+                if (due <= 0m)
+                {
+                    Messages.Warn("تقسيم الدفع", "لا يوجد مبلغ متبقٍ على هذه الفاتورة.");
+                    return;
+                }
+                parts = SplitPaymentWindow.Ask(Window.GetWindow(this), due);
+                if (parts == null) return;
+            }
+
             try
             {
                 ReceiptModel receipt;
@@ -642,12 +657,17 @@ namespace CafeCashier.Views
                         Load();
                         return;
                     }
-                    receipt = SaleRepo.Settle(_tableId, payment, discount, shift, Session.Current != null ? Session.Current.Name : "");
+                    receipt = parts != null
+                        ? SaleRepo.SettleSplit(_tableId, parts, discount, shift, Session.Current != null ? Session.Current.Name : "")
+                        : SaleRepo.Settle(_tableId, payment, discount, shift, Session.Current != null ? Session.Current.Name : "");
                 }
                 else
                 {
-                    receipt = SaleRepo.SettleCounter(lines, payment, discount, shift,
-                        Session.Current != null ? Session.Current.Name : "", "");
+                    receipt = parts != null
+                        ? SaleRepo.SettleCounterSplit(lines, parts, discount, shift,
+                            Session.Current != null ? Session.Current.Name : "", "")
+                        : SaleRepo.SettleCounter(lines, payment, discount, shift,
+                            Session.Current != null ? Session.Current.Name : "", "");
                     _counterCart.Clear();
                 }
 
