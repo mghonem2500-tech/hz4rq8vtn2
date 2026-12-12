@@ -282,7 +282,7 @@ namespace CafeCashier.Views
                 });
                 var amount = new TextBlock
                 {
-                    Text = (isIn ? "+" : "-") + Money.FormatWithCurrency(row.Amount),
+                    Text = Money.FormatWithCurrency(isIn ? row.Amount : -row.Amount),
                     FontSize = 12.5,
                     FontWeight = FontWeights.SemiBold,
                     MinWidth = 110,
