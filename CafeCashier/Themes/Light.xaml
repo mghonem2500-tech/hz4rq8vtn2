@@ -5,6 +5,7 @@
     <Color x:Key="BgColor">#FFF6F2EA</Color>
     <Color x:Key="SurfaceColor">#FFFFFFFF</Color>
     <Color x:Key="SurfaceAltColor">#FFF1EBDF</Color>
+    <Color x:Key="RowAltColor">#FFF8F3EA</Color>
     <Color x:Key="BorderColor">#FFDDD3C2</Color>
     <Color x:Key="BrassColor">#FFB98A2E</Color>
     <Color x:Key="BrassDeepColor">#FF8F6A1F</Color>
@@ -21,6 +22,7 @@
     </LinearGradientBrush>
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
+    <SolidColorBrush x:Key="RowAltBrush" Color="{StaticResource RowAltColor}" />
     <SolidColorBrush x:Key="BorderBrush2" Color="{StaticResource BorderColor}" />
     <SolidColorBrush x:Key="BrassBrush" Color="{StaticResource BrassColor}" />
     <SolidColorBrush x:Key="BrassDeepBrush" Color="{StaticResource BrassDeepColor}" />
