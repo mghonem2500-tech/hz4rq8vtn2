@@ -1122,6 +1122,17 @@ namespace CafeCashier
             Check("close slip shows the invoice count", invoicesLine == totals.InvoiceCount);
             CheckMoney("close slip shows the sales", salesLine, totals.SalesTotal);
             Check("close slip renders", CafeCashier.Services.ReceiptRenderer.Render(slip) != null);
+
+            var uncounted = ShiftRepo.CloseSlip(shift, (decimal?)null);
+            var saysNotCounted = false;
+            var hasDifference = false;
+            foreach (var line in uncounted.Lines)
+            {
+                if (line.Name == "المعدود" && line.Notes == "لم تُعد") saysNotCounted = true;
+                if (line.Name == "الفرق") hasDifference = true;
+            }
+            Check("an uncounted shift says so on the slip", saysNotCounted);
+            Check("an uncounted shift prints no difference", !hasDifference);
         }
 
         /// <summary>
