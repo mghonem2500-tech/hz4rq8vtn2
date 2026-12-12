@@ -76,13 +76,13 @@ namespace CafeCashier.Views
             }
             else
             {
-                CompareText.Text = s.Sales > 0m ? "أول يوم بمبيعات مسجّلة لهذا الأسبوع." : "لسه مفيش مبيعات النهاردة.";
+                CompareText.Text = s.Sales > 0m ? "أول يوم بمبيعات مسجّلة لهذا الأسبوع." : "لا توجد مبيعات اليوم بعد.";
             }
 
             InsightsPanel.Children.Clear();
             if (s.Insights.Count == 0)
             {
-                InsightsPanel.Children.Add(Line("مفيش ملاحظات على أرقام النهاردة لحد الآن.", false));
+                InsightsPanel.Children.Add(Line("لا توجد ملاحظات على أرقام اليوم حتى الآن.", false));
             }
             else
             {
@@ -124,7 +124,7 @@ namespace CafeCashier.Views
             stock.Add(Pair("خلص", s.OutOfStock.Count.ToString(CultureInfo.InvariantCulture)));
             stock.Add(Pair("قارب على الخلاص", s.LowStock.Count.ToString(CultureInfo.InvariantCulture)));
             if (s.OutOfStock.Count > 0) stock.Add(Pair(s.OutOfStock[0].Name, "مطلوب شراء"));
-            else if (s.RunningOut.Count > 0) stock.Add(Pair(s.RunningOut[0], "هيكفي أيام قليلة"));
+            else if (s.RunningOut.Count > 0) stock.Add(Pair(s.RunningOut[0], "يكفي أياماً قليلة"));
             CardsPanel.Children.Add(Card("المخزون", stock));
 
             var staff = new List<KeyValuePair<string, string>>();
