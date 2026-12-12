@@ -81,12 +81,16 @@
 
                         <Grid x:Name="PrepayRow" Margin="0,0,0,6" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="PrepayBox" Grid.Column="0" Height="36" VerticalContentAlignment="Center" Tag="num" />
-                            <Button Grid.Column="1" Content="دفعة مقدمة" Style="{StaticResource GhostButton}"
-                                    Margin="8,0,0,0" Padding="14,8" Click="Prepay_Click" />
+                            <TextBlock Text="دفعة مقدمة" Style="{StaticResource Muted}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="PrepayBox" Grid.Column="1" Height="36" VerticalContentAlignment="Center"
+                                     Tag="num" ToolTip="المبلغ المدفوع مقدمًا" />
+                            <Button x:Name="PrepayButton" Grid.Column="2" Content="تسجيل" Style="{StaticResource GhostButton}"
+                                    Margin="8,0,0,0" Padding="14,8" IsEnabled="False" Click="Prepay_Click" />
                         </Grid>
 
                         <Button x:Name="SettleButton" Content="تحصيل" Style="{StaticResource PrimaryButton}"
@@ -108,7 +112,11 @@
                                     <ComboBoxItem Content="تحويل" />
                                 </ComboBox>
                                 <TextBlock Text="خصم" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
-                                <TextBox x:Name="DiscountBox" Height="38" VerticalContentAlignment="Center" Text="0" />
+                                <TextBox x:Name="DiscountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,8" />
+                                <TextBlock Text="تليفون العميل (اختياري)" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
+                                <TextBox x:Name="CustomerBox" Height="34" VerticalContentAlignment="Center" Tag="num"
+                                         TextChanged="CustomerBox_Changed" />
+                                <TextBlock x:Name="CustomerHint" Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" Text="" />
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0" HorizontalAlignment="Right">
                                     <Button Content="تأكيد" Style="{StaticResource PrimaryButton}" Padding="22,10" Click="ConfirmSettle_Click" />
                                     <Button Content="رجوع" Style="{StaticResource GhostButton}" Padding="18,10" Margin="8,0,0,0" Click="CancelSettle_Click" />
