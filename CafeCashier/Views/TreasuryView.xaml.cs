@@ -78,7 +78,7 @@ namespace CafeCashier.Views
             var amount = Money.Parse(AmountBox.Text);
             if (amount <= 0)
             {
-                MessageBox.Show("أدخل مبلغاً صحيحاً.", "المبلغ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("المبلغ", "أدخل مبلغاً صحيحاً.");
                 return;
             }
 
