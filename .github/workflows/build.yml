@@ -274,11 +274,21 @@ jobs:
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "ISCC.exe not found" }
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          # a stale installer in dist (or a leftover in the temp dir) must never be able to
+          # become the release asset: wipe both before building, then insist on exactly one
+          if (Test-Path "installer\dist") { Remove-Item "installer\dist" -Recurse -Force }
+          Remove-Item (Join-Path $env:RUNNER_TEMP "CafeCashier-*-setup.exe") -Force -ErrorAction SilentlyContinue
           & $iscc "/DAppVersion=$version" "installer\CafeCashier.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          $setup = Get-ChildItem "installer\dist\*.exe" | Select-Object -First 1
-          if ($null -eq $setup) { throw "installer output not found" }
+          $setups = @(Get-ChildItem "installer\dist\*.exe")
+          if ($setups.Count -eq 0) { throw "installer output not found" }
+          if ($setups.Count -gt 1) { throw "more than one installer in installer\dist: $($setups.Name -join ', ')" }
+          $setup = $setups[0]
+          $expected = "CafeCashier-$version-setup.exe"
+          if ($setup.Name -ne $expected) { throw "installer is $($setup.Name) but version.json says $version (expected $expected)" }
           Copy-Item $setup.FullName (Join-Path $env:RUNNER_TEMP $setup.Name) -Force
+          $staged = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP "CafeCashier-*-setup.exe"))
+          if ($staged.Count -ne 1) { throw "expected exactly one staged installer, found $($staged.Count): $($staged.Name -join ', ')" }
           Write-Host "Built installer $($setup.Name) ($($setup.Length) bytes)"
 
       - name: Upload installer
@@ -341,6 +351,16 @@ jobs:
         run: |
           $v = (Get-Content version.json -Raw | ConvertFrom-Json).version
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: One installer, matching version.json
+        shell: pwsh
+        run: |
+          $v = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $staged = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP "CafeCashier-*-setup.exe"))
+          if ($staged.Count -ne 1) { throw "release would carry $($staged.Count) installers: $($staged.Name -join ', ')" }
+          $expected = "CafeCashier-$v-setup.exe"
+          if ($staged[0].Name -ne $expected) { throw "release would carry $($staged[0].Name) but version.json says $v" }
+          Write-Host "release carries exactly $($staged[0].Name) ($($staged[0].Length) bytes)"
 
       - name: Publish release
         if: ${{ steps.guard.outputs.publish == 'yes' }}
