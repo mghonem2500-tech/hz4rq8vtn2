@@ -197,6 +197,8 @@ namespace CafeCashier.Views
             if (shift == null) return;
             var totals = ShiftRepo.Totals(shift);
             var typed = (CountedBox.Text ?? "").Trim();
+            // No count, no close: the drawer is never closed on a number nobody counted.
+            CloseShiftButton.IsEnabled = typed.Length > 0;
             if (typed.Length == 0)
             {
                 DifferenceText.Text = "اكتب النقدية المعدودة في الدرج.";
