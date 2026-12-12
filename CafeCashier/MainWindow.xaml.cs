@@ -67,17 +67,41 @@ namespace CafeCashier
             return null;
         }
 
+        /// <summary>
+        /// The first screen after the password is the step the program used to die on. Each stage
+        /// is logged before it runs, so a log names the stage that failed, and a failure here is
+        /// reported instead of ending the process.
+        /// </summary>
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            CafeNameText.Text = Brand.Name;
-            if (BrandLogo != null) BrandLogo.Source = Brand.Logo();
-            ApplyPermissions();
-            RefreshHeader();
-            StartNetwork();
-            if (Session.Can(Permissions.Tables)) ShowDashboard();
-            else if (ShiftRepo.Active() == null && Session.Can(Permissions.Shift)) ShowShift();
-            else if (Session.Can(Permissions.Tables)) ShowTables();
-            else ShowFirstAllowed();
+            try
+            {
+                App.LogStep("main window loaded: brand");
+                CafeNameText.Text = Brand.Name;
+                if (BrandLogo != null) BrandLogo.Source = Brand.Logo();
+
+                App.LogStep("main window loaded: permissions");
+                ApplyPermissions();
+
+                App.LogStep("main window loaded: header");
+                RefreshHeader();
+
+                App.LogStep("main window loaded: network");
+                StartNetwork();
+
+                App.LogStep("main window loaded: first screen");
+                if (Session.Can(Permissions.Tables)) ShowDashboard();
+                else if (ShiftRepo.Active() == null && Session.Can(Permissions.Shift)) ShowShift();
+                else if (Session.Can(Permissions.Tables)) ShowTables();
+                else ShowFirstAllowed();
+
+                App.LogStep("main window loaded: screen is " +
+                    (ContentHost.Content == null ? "none" : ContentHost.Content.GetType().Name));
+            }
+            catch (Exception ex)
+            {
+                App.Report("أول شاشة بعد تسجيل الدخول", ex);
+            }
         }
 
 
