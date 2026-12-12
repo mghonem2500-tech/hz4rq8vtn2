@@ -130,6 +130,30 @@ namespace CafeCashier
             if (step == 5) BuildSummary();
         }
 
+        private string _pickedLogo;
+
+        private void PickLogo_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "اختار صورة اللوجو",
+                Filter = "صور (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+            };
+            if (dialog.ShowDialog() != true) return;
+            _pickedLogo = dialog.FileName;
+            try
+            {
+                var image = new System.Windows.Media.Imaging.BitmapImage();
+                image.BeginInit();
+                image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(_pickedLogo, UriKind.Absolute);
+                image.EndInit();
+                SetupLogoPreview.Source = image;
+            }
+            catch { }
+            LogoHint.Text = System.IO.Path.GetFileName(_pickedLogo);
+        }
+
         private void Next_Click(object sender, RoutedEventArgs e)
         {
             if (_step >= 5)
@@ -157,6 +181,7 @@ namespace CafeCashier
             {
                 case 1:
                     if (!string.IsNullOrWhiteSpace(CafeNameBox.Text)) SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
+                    if (!string.IsNullOrWhiteSpace(_pickedLogo)) Brand.SetLogo(_pickedLogo);
                     if (!string.IsNullOrWhiteSpace(CurrencyBox.Text)) SettingsRepo.Set("currency", CurrencyBox.Text.Trim());
                     break;
                 case 2:
