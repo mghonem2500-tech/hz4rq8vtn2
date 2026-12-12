@@ -11,7 +11,8 @@
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
             <TextBlock Text="العملاء والنقاط" Style="{StaticResource H1}" VerticalAlignment="Center" />
-            <TextBox x:Name="SearchBox" Width="200" Height="34" VerticalContentAlignment="Center" Margin="18,0,0,0"
+            <TextBlock Text="بحث" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="18,0,6,0" />
+            <TextBox x:Name="SearchBox" Width="200" Height="34" VerticalContentAlignment="Center"
                      TextChanged="Search_Changed" ToolTip="ابحث بالاسم أو التليفون" />
             <TextBlock x:Name="CountText" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
         </StackPanel>
