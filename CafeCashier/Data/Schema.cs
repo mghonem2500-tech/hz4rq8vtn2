@@ -220,6 +220,9 @@ CREATE TABLE IF NOT EXISTS sales (
     payment_method TEXT NOT NULL DEFAULT 'cash',
     customer_name TEXT,
     discount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    tax_rate REAL NOT NULL DEFAULT 0,
+    tax_added REAL NOT NULL DEFAULT 0,
     business_date TEXT NOT NULL,
     closed_at TEXT NOT NULL,
     shift_id TEXT,
@@ -304,6 +307,9 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
 
             EnsureColumn(conn, "sales", "category", "TEXT DEFAULT ''");
             EnsureColumn(conn, "sales", "notes", "TEXT DEFAULT ''");
+            EnsureColumn(conn, "sales", "tax", "REAL NOT NULL DEFAULT 0");
+            EnsureColumn(conn, "sales", "tax_rate", "REAL NOT NULL DEFAULT 0");
+            EnsureColumn(conn, "sales", "tax_added", "REAL NOT NULL DEFAULT 0");
             EnsureColumn(conn, "stock_moves", "balance", "REAL NOT NULL DEFAULT 0");
             EnsureColumn(conn, "stock_moves", "unit", "TEXT DEFAULT ''");
             EnsureColumn(conn, "order_lines", "state", "TEXT NOT NULL DEFAULT 'new'");
