@@ -174,9 +174,12 @@ namespace CafeCashier
 
                 LogStep("open main window");
                 var window = new MainWindow();
+                FitToVisibleScreen(window);
                 MainWindow = window;
                 window.Show();
                 LogStep("main window shown");
+                LogWindowPlacement("main window shown", window);
+                KeepOnScreen(window);
 
                 UpdateChecker.CheckInBackground(window);
             }
@@ -186,6 +189,106 @@ namespace CafeCashier
                 if (mode != "selftest" && mode != "render") Report("بدء التشغيل", ex);
                 Shutdown(2);
             }
+        }
+
+        /// <summary>
+        /// A window that opens where nobody can see it is the same as a program that does not open.
+        /// The rectangle is clamped into the screen that is connected right now, on every start, and
+        /// the numbers go to the log so the next report names them instead of describing symptoms.
+        /// </summary>
+        private static void FitToVisibleScreen(Window window)
+        {
+            try
+            {
+                var wa = SystemParameters.WorkArea;
+                if (window.MinWidth > wa.Width) window.MinWidth = wa.Width;
+                if (window.MinHeight > wa.Height) window.MinHeight = wa.Height;
+
+                var width = window.Width;
+                var height = window.Height;
+                if (double.IsNaN(width) || width <= 0) width = window.MinWidth > 0 ? window.MinWidth : 1024;
+                if (double.IsNaN(height) || height <= 0) height = window.MinHeight > 0 ? window.MinHeight : 720;
+                if (width > wa.Width) width = wa.Width;
+                if (height > wa.Height) height = wa.Height;
+
+                window.Width = width;
+                window.Height = height;
+                // CenterScreen centres on the primary monitor whatever the saved position says; the
+                // manual position below is the only one that is checked against a real screen first
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = wa.Left + Math.Max(0, (wa.Width - width) / 2);
+                window.Top = wa.Top + Math.Max(0, (wa.Height - height) / 2);
+                Log("placement before show: " + Describe(window) +
+                    " workarea " + wa.Left.ToString("0") + "," + wa.Top.ToString("0") + " " + wa.Width.ToString("0") + "x" + wa.Height.ToString("0") +
+                    " virtual " + SystemParameters.VirtualScreenLeft.ToString("0") + "," + SystemParameters.VirtualScreenTop.ToString("0") + " " +
+                    SystemParameters.VirtualScreenWidth.ToString("0") + "x" + SystemParameters.VirtualScreenHeight.ToString("0") +
+                    " dpi " + Dpi(window));
+            }
+            catch (Exception ex)
+            {
+                Log("placement failed:" + Environment.NewLine + ex);
+            }
+        }
+
+        /// <summary>After it is up: if no part of it is on a connected screen, put it on the primary one.</summary>
+        private static void KeepOnScreen(Window window)
+        {
+            try
+            {
+                var left = window.Left;
+                var top = window.Top;
+                var width = window.ActualWidth > 0 ? window.ActualWidth : window.Width;
+                var height = window.ActualHeight > 0 ? window.ActualHeight : window.Height;
+                var vLeft = SystemParameters.VirtualScreenLeft;
+                var vTop = SystemParameters.VirtualScreenTop;
+                var vRight = vLeft + SystemParameters.VirtualScreenWidth;
+                var vBottom = vTop + SystemParameters.VirtualScreenHeight;
+
+                var onScreen = left < vRight && left + width > vLeft && top < vBottom && top + height > vTop;
+                if (onScreen && window.WindowState != WindowState.Minimized) return;
+
+                var wa = SystemParameters.WorkArea;
+                window.WindowState = WindowState.Normal;
+                window.Left = wa.Left;
+                window.Top = wa.Top;
+                Log("placement corrected to the primary screen: " + Describe(window));
+            }
+            catch (Exception ex)
+            {
+                Log("placement check failed:" + Environment.NewLine + ex);
+            }
+        }
+
+        private static void LogWindowPlacement(string where, Window window)
+        {
+            try
+            {
+                Log(where + ": " + Describe(window) + " state " + window.WindowState +
+                    " visible " + window.IsVisible + " dpi " + Dpi(window));
+            }
+            catch { }
+        }
+
+        private static string Describe(Window window)
+        {
+            try
+            {
+                return "left=" + window.Left.ToString("0") + " top=" + window.Top.ToString("0") +
+                       " width=" + window.ActualWidth.ToString("0") + " height=" + window.ActualHeight.ToString("0");
+            }
+            catch { return "(unreadable)"; }
+        }
+
+        private static string Dpi(Window window)
+        {
+            try
+            {
+                var source = System.Windows.PresentationSource.FromVisual(window);
+                if (source == null) return "unknown";
+                var matrix = source.CompositionTarget.TransformToDevice;
+                return (96 * matrix.M11).ToString("0");
+            }
+            catch { return "unknown"; }
         }
 
         /// <summary>
