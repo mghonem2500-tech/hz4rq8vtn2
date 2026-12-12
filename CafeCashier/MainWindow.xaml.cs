@@ -206,6 +206,14 @@ namespace CafeCashier
             catch { }
         }
 
+        private void HookScreenMotion()
+        {
+            var descriptor = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
+                ContentControl.ContentProperty, typeof(ContentControl));
+            if (descriptor != null)
+                descriptor.AddValueChanged(ContentHost, (s, e) => Motion.Introduce(ContentHost.Content));
+        }
+
         public void ShowTables()
         {
             SetActive(Permissions.Tables);
