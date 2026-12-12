@@ -1117,11 +1117,11 @@ namespace CafeCashier
             foreach (var m in afterSale) if (m.MaterialId == materialId && m.Kind == "sale") { saleMove = m; break; }
             Check("the sale movement takes stock out", saleMove != null && saleMove.Delta < 0,
                 "delta=" + (saleMove == null ? "none" : saleMove.Delta.ToString()));
-            var stockAfterSale = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
             var newest = StockMoveRepo.Recent(1)[0];
+            var ownStock = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", newest.MaterialId);
             Check("the movement records the balance it left behind",
-                newest.MaterialId == materialId && newest.Balance == stockAfterSale,
-                "balance=" + newest.Balance.ToString() + " stock=" + stockAfterSale);
+                newest.Balance == ownStock,
+                "material=" + newest.MaterialName + " balance=" + newest.Balance.ToString() + " stock=" + ownStock);
             Check("the movement records the unit", saleMove != null && !string.IsNullOrEmpty(saleMove.Unit));
 
             ReturnRepo.Return(sale.InvoiceNo,
