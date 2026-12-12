@@ -126,7 +126,7 @@ namespace CafeCashier.Views
             ReturnHint.Text = lastPurchase.Count == 0
                 ? "لا توجد فاتورة شراء لهذا المورد."
                 : "تفتح بنود فاتورة " + (string.IsNullOrWhiteSpace(lastPurchase[0].InvoiceNo) ? "بدون رقم" : lastPurchase[0].InvoiceNo)
-                  + " وتحدد الكمية الراجعة من كل بند (" + Money.FormatWithCurrency(lastPurchase[0].Total) + " إجمالي الفاتورة).";
+                  + " وتحدد الكمية الراجعة من كل بند.";
         }
 
         private void PayBox_TextChanged(object sender, TextChangedEventArgs e)
