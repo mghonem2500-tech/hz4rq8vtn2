@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS stock_moves (
     material_id TEXT,
     material_name TEXT,
     delta REAL NOT NULL DEFAULT 0,
+    balance REAL NOT NULL DEFAULT 0,
+    unit TEXT DEFAULT '',
     kind TEXT NOT NULL DEFAULT 'adjust',
     reason TEXT,
     business_date TEXT NOT NULL,
@@ -251,6 +253,8 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
 
             EnsureColumn(conn, "sales", "category", "TEXT DEFAULT ''");
             EnsureColumn(conn, "sales", "notes", "TEXT DEFAULT ''");
+            EnsureColumn(conn, "stock_moves", "balance", "REAL NOT NULL DEFAULT 0");
+            EnsureColumn(conn, "stock_moves", "unit", "TEXT DEFAULT ''");
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM sections") == 0) SeedSections(conn);
