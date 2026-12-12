@@ -84,6 +84,25 @@ namespace CafeCashier.Services
 
             root.Children.Add(Rule(contentWidth, true, 10));
 
+            // A shift-close slip is a list of totals, not items: no quantity or price columns.
+            if (model.SummaryOnly)
+            {
+                foreach (var line in model.Lines)
+                {
+                    var row = new Grid { Margin = new Thickness(0, 3, 0, 3), Width = contentWidth };
+                    AddColumns(row, 2.0, 1.0);
+                    row.Children.Add(Cell(line.Name ?? "", 0, 23, FontWeights.Normal, TextAlignment.Right));
+                    row.Children.Add(Cell(Money.Format(line.Total), 1, 23, FontWeights.SemiBold, TextAlignment.Left));
+                    root.Children.Add(row);
+                }
+
+                root.Children.Add(Rule(contentWidth, false, 8));
+                root.Children.Add(Text(string.IsNullOrWhiteSpace(model.FooterMessage) ? "وردية مغلقة" : model.FooterMessage,
+                    22, FontWeights.Normal, TextAlignment.Center, 4));
+                root.Children.Add(Text("CafeCashier", 18, FontWeights.Normal, TextAlignment.Center, 2));
+                return root;
+            }
+
             // items
             var header = new Grid { Margin = new Thickness(0, 2, 0, 4), Width = contentWidth };
             AddColumns(header, 3.0, 1.0, 1.4, 1.6);
