@@ -1117,6 +1117,10 @@ namespace CafeCashier
             foreach (var m in afterSale) if (m.MaterialId == materialId && m.Kind == "sale") { saleMove = m; break; }
             Check("the sale movement takes stock out", saleMove != null && saleMove.Delta < 0,
                 "delta=" + (saleMove == null ? "none" : saleMove.Delta.ToString()));
+            var stockAfterSale = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
+            Check("the movement records the balance it left behind", saleMove != null && saleMove.Balance == stockAfterSale,
+                "balance=" + (saleMove == null ? "none" : saleMove.Balance.ToString()) + " stock=" + stockAfterSale);
+            Check("the movement records the unit", saleMove != null && !string.IsNullOrEmpty(saleMove.Unit));
 
             ReturnRepo.Return(sale.InvoiceNo,
                 new System.Collections.Generic.List<ReturnLineRequest> { new ReturnLineRequest { ItemName = item.Name, Quantity = 1m } },
@@ -1423,6 +1427,14 @@ namespace CafeCashier
                 var v = new PosView();
                 v.Load();
                 v.ShowSelectedTableForRender();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "50-1024-inventory-low", delegate
+            {
+                var first = MaterialRepo.All(false).First();
+                Db.Exec("UPDATE materials SET low_stock = 9999 WHERE id = @p0", first.Id);
+                var v = new InventoryView();
+                v.Refresh();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "49-1024-inventory", delegate
