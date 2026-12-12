@@ -56,7 +56,7 @@ namespace CafeCashier.Data
             };
 
             row.Sales = Db.ScalarDecimal(
-                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+                "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
             row.Discounts = Db.ScalarDecimal(
                 "SELECT COALESCE(SUM(discount), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
             row.Invoices = Db.ScalarInt(
