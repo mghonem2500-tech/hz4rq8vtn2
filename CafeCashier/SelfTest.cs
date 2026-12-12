@@ -62,6 +62,7 @@ namespace CafeCashier
                 CheckPadLayouts();
                 ResponsiveChecks();
                 CheckBusinessDay();
+                CheckDialogCopy();
 
                 var shift = ShiftRepo.Open("تست", 100m);
                 Check("open shift", shift != null && shift.Status == "open");
@@ -1010,6 +1011,17 @@ namespace CafeCashier
             Check("business day hours validate", BusinessDate.ValidHours(7, 6) && !BusinessDate.ValidHours(24, 6));
         }
 
+        /// <summary>
+        /// A message must name the action that actually happened. A deletion that talks about saving
+        /// is the kind of thing a cashier notices at the worst moment.
+        /// </summary>
+        private static void CheckDialogCopy()
+        {
+            var deleteText = Messages.DeleteQuestion("الصنف");
+            Check("delete copy talks about deleting", deleteText.Contains("بعد الحذف") && !deleteText.Contains("الحفظ"), deleteText);
+            Check("acknowledgement word is تمام", Messages.AckText == "تمام", Messages.AckText);
+        }
+
         private static void CheckPadLayouts()
         {
             var arabic = new System.Collections.Generic.List<string>();
@@ -1092,7 +1104,7 @@ namespace CafeCashier
             {
                 new object[] { DialogKind.Success, "تم الحفظ", "تم حفظ الفاتورة وإضافتها إلى حساب اليوم.", false, "50-dialog-success" },
                 new object[] { DialogKind.Error, "تعذر الحفظ", "الترابيزة اتغيرت من جهاز آخر. حدّث الشاشة ثم أعد المحاولة.", false, "51-dialog-error" },
-                new object[] { DialogKind.Question, "تأكيد الحذف", "حذف الصنف نهائياً؟ لا يمكن الرجوع بعد الحفظ.", true, "52-dialog-question" }
+                new object[] { DialogKind.Question, "تأكيد الحذف", Messages.DeleteQuestion("الصنف"), true, "52-dialog-question" }
             };
 
             foreach (var kind in kinds)
