@@ -238,6 +238,25 @@ jobs:
           }
           if ($p.ExitCode -ne 0) { throw "self test failed (exit $($p.ExitCode))" }
 
+      - name: Real startup path (splash, login, main window)
+        shell: pwsh
+        run: |
+          # The render harness builds the main window directly, so it can never show that the program
+          # survives its own startup. This starts the program for real: splash shown and closed, the
+          # login window filled in and submitted, then the main window, and it fails if the window is
+          # not visible afterwards or the application has ended.
+          $log = Join-Path $env:RUNNER_TEMP "startup-check.log"
+          $exe = Join-Path (Get-Location) "CafeCashier/bin/Release/net48/CafeCashier.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--startup-check `"$log`"" -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log | Write-Host }
+          if (-not (Test-Path $log)) { throw "the startup check wrote no result" }
+          $text = Get-Content $log -Raw
+          if ($text -match "FAIL") { throw "the real startup path failed" }
+          if ($text -notmatch "PASS main window is visible") { throw "the main window was not visible after startup" }
+          if ($text -notmatch "PASS the application is still running") { throw "the application shut itself down after showing the main window" }
+          if ($p.ExitCode -ne 0) { throw "the startup check exited $($p.ExitCode)" }
+          Write-Host "PASS the program walks its real startup and the main window is there"
+
       - name: Render screens
         shell: pwsh
         run: |
