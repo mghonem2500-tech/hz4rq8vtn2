@@ -50,6 +50,7 @@ namespace CafeCashier.Services
             var uri = new Uri(wanted == Dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative);
             dictionaries.Insert(0, new ResourceDictionary { Source = uri });
             Current = wanted;
+            Glass.Apply();
         }
     }
 }
