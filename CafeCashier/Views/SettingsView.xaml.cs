@@ -242,7 +242,7 @@ namespace CafeCashier.Views
             LoadTouch();
             NetStatusText.Text = removed == 0
                 ? "لا توجد أجهزة مربوطة لقطعها."
-                : "تم قطع " + removed + " جهازاً. ستحتاج الأجهزة للربط من جديد برمز الربط.";
+                : "تم قطع " + ArabicWords.Devices(removed) + ". ستحتاج الأجهزة للربط من جديد برمز الربط.";
         }
 
         private void RefreshQr()
