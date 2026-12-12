@@ -45,6 +45,7 @@ namespace CafeCashier.Views
             var tables = _mode == TableMode;
             SettleButton.IsEnabled = true;
             if (TablePickerRow != null) TablePickerRow.Visibility = tables ? Visibility.Visible : Visibility.Collapsed;
+            if (CustomerBlock != null) CustomerBlock.Visibility = CustomerRepo.Enabled ? Visibility.Visible : Visibility.Collapsed;
             CartTitle.Text = tables ? "فاتورة الترابيزة" : "فاتورة بيع مباشر";
             ModeChipText.Text = tables ? "وضع الترابيزات" : "بيع مباشر";
         }
