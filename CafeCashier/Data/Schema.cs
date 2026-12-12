@@ -116,6 +116,16 @@ CREATE TABLE IF NOT EXISTS materials (
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stock_moves (
+    id TEXT PRIMARY KEY,
+    material_id TEXT,
+    material_name TEXT,
+    delta REAL NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL DEFAULT 'adjust',
+    reason TEXT,
+    business_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS recipes (
     id TEXT PRIMARY KEY,
     item_id TEXT NOT NULL,
@@ -222,6 +232,8 @@ CREATE INDEX IF NOT EXISTS ix_table_payments ON table_payments(table_id);
 CREATE INDEX IF NOT EXISTS ix_expenses_date ON expenses(business_date);
 CREATE INDEX IF NOT EXISTS ix_treasury_date ON treasury_moves(business_date);
 CREATE INDEX IF NOT EXISTS ix_recipes_item ON recipes(item_id);
+CREATE INDEX IF NOT EXISTS ix_stock_moves_date ON stock_moves(business_date);
+CREATE INDEX IF NOT EXISTS ix_stock_moves_material ON stock_moves(material_id);
 CREATE INDEX IF NOT EXISTS ix_payroll_user ON payroll(user_id);
 CREATE INDEX IF NOT EXISTS ix_payroll_date ON payroll(business_date);
 CREATE INDEX IF NOT EXISTS ix_purchases_date ON purchases(business_date);
