@@ -66,7 +66,8 @@
                         <TextBlock Text="النقدية المعدودة فعلياً في الدرج" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                         <TextBox x:Name="CountedBox" Height="40" VerticalContentAlignment="Center" Tag="num" Margin="0,0,0,8" TextChanged="CountedBox_TextChanged" />
                         <TextBlock x:Name="DifferenceText" Style="{StaticResource Muted}" Margin="0,0,0,14" Text="" />
-                        <Button Content="إغلاق الوردية" Style="{StaticResource PrimaryButton}" Padding="30,12" HorizontalAlignment="Left" Click="CloseShift_Click" />
+                        <Button x:Name="CloseShiftButton" Content="إغلاق الوردية" Style="{StaticResource PrimaryButton}"
+                                Padding="30,12" HorizontalAlignment="Left" IsEnabled="False" Click="CloseShift_Click" />
                     </StackPanel>
                 </Grid>
             </Border>
