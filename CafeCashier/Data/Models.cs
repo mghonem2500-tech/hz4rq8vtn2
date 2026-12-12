@@ -127,6 +127,7 @@ namespace CafeCashier.Data
     public class ReceiptModel
     {
         public string BusinessName { get; set; }
+        public string Title { get; set; }
         public string InvoiceNo { get; set; }
         public DateTime ClosedAt { get; set; }
         public string Cashier { get; set; }
