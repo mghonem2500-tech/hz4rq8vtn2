@@ -36,8 +36,17 @@
                                 <ComboBoxItem Content="داكن" />
                             </ComboBox>
 
-                            <TextBlock Text="بداية يوم العمل (ساعة 0-23)" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="DayStartBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+                            <TextBlock Text="يوم العمل" Style="{StaticResource H2}" Margin="0,4,0,8" />
+                            <TextBlock Text="من الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="DayStartBox" Height="36" Margin="0,0,0,8" />
+                            <TextBlock Text="لحد الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="DayEndBox" Height="36" Margin="0,0,0,8" />
+                            <TextBlock x:Name="DayWindowText" Text="" Style="{StaticResource Muted}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <TextBlock Text="أي بيع أو مصروف خارج هذه الساعات يتحسب على يوم العمل المفتوح حالياً، مش يوم جديد. تغيير الساعات مبيغيّرش تواريخ الفواتير القديمة، بيأثر على التسجيل الجديد بس."
+                                       Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <Button Content="حفظ يوم العمل" Style="{StaticResource GhostButton}" Padding="14,7"
+                                    HorizontalAlignment="Right" Click="SaveDayWindow_Click" />
 
                             <CheckBox x:Name="BackupCheck" Content="نسخة احتياطية تلقائية يومياً" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
                             <CheckBox x:Name="NegativeStockCheck" Content="السماح بالبيع بدون رصيد في المخزون" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
