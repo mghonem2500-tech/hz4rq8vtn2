@@ -358,6 +358,8 @@ namespace CafeCashier
                     RenderTreasuryTabs(dir, suffix);
                     RenderStaffTabs(dir, suffix);
                     RenderConsumption(dir, suffix);
+                    RenderReportTabs(dir, suffix);
+                    RenderShiftReport(dir, suffix);
 
                     var tables = new TablesView();
                     tables.Build();
@@ -898,6 +900,30 @@ namespace CafeCashier
             var view = new ConsumptionView();
             view.Refresh();
             RenderElement(view, Path.Combine(dir, "66-1024-consumption" + suffix + ".png"), 1024, 768);
+        }
+
+        private static void RenderReportTabs(string dir, string suffix)
+        {
+            var count = new ReportsView().TabCountForRender;
+            Check("the reports page opens at least the eleven reports", count >= 11);
+            for (var i = 0; i < count; i++)
+            {
+                var view = new ReportsView();
+                view.ShowTabForRender(i);
+                RenderElement(view, Path.Combine(dir, "67-1024-reports-" + (i + 1).ToString(CultureInfo.InvariantCulture) + suffix + ".png"), 1024, 768);
+            }
+        }
+
+        private static void RenderShiftReport(string dir, string suffix)
+        {
+            var today = BusinessDate.Key();
+            var shifts = ReportRepo2.ShiftsIn(today, today, null, null);
+            Check("the shifts report lists the open shift", shifts.Count > 0);
+            Check("a shift row carries its cashier", shifts.Count > 0 && !string.IsNullOrWhiteSpace(shifts[0].CashierName));
+
+            var view = new ShiftReportView();
+            view.Refresh();
+            RenderElement(view, Path.Combine(dir, "68-1024-shiftreport" + suffix + ".png"), 1024, 768);
         }
 
         private static void RenderStaffTabs(string dir, string suffix)
