@@ -74,6 +74,8 @@ namespace CafeCashier.Views
                 border.Child = grid;
                 ListPanel.Children.Add(border);
             }
+
+            ListRows.Shade(ListPanel);
         }
 
         private void UpdateTransferHint()
