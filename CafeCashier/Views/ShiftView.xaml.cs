@@ -177,7 +177,7 @@ namespace CafeCashier.Views
 
                 var amount = new TextBlock
                 {
-                    Text = (isIn ? "+" : "-") + Money.FormatWithCurrency(move.Amount),
+                    Text = Money.FormatWithCurrency(isIn ? move.Amount : -move.Amount),
                     FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Left,
