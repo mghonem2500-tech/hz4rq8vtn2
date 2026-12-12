@@ -1363,13 +1363,6 @@ namespace CafeCashier
                 v.Refresh();
                 return v;
             }, 1024, 768);
-            RenderAtSize(dir, suffix, "48-1024-shift-pulse", delegate
-            {
-                var v = new ShiftView();
-                v.Refresh();
-                v.PulseForTest(25m);
-                return v;
-            }, 1024, 768);
             RenderAtSize(dir, suffix, "46-1024-sections", delegate
             {
                 var v = new SectionsView();
