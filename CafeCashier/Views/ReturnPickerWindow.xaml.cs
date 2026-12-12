@@ -37,6 +37,14 @@ namespace CafeCashier.Views
             return result == true ? window.Chosen : null;
         }
 
+        /// <summary>Fills the window for a screenshot without opening it.</summary>
+        internal void PrepareForRender(string invoiceLabel, List<PurchaseLine> lines)
+        {
+            TitleText.Text = "مرتجع من فاتورة " + invoiceLabel;
+            HintText.Text = "عدّل الكمية لو رجع جزء من البند فقط. اللي تسبه بلا تعديل يرجع بالكامل.";
+            Load(lines);
+        }
+
         private void Load(List<PurchaseLine> lines)
         {
             _lines.Clear();
