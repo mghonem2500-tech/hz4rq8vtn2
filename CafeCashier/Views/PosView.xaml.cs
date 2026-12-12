@@ -1,0 +1,464 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using CafeCashier.Data;
+using CafeCashier.Services;
+
+namespace CafeCashier.Views
+{
+    /// <summary>
+    /// The till: pick an open table and work it, or sell straight over the counter with no table.
+    /// One screen for both, so a cashier never has to leave it to take money.
+    /// </summary>
+    public partial class PosView : UserControl
+    {
+        private const string TableMode = "tables";
+        private const string DirectMode = "direct";
+
+        private string _mode = TableMode;
+        private string _tableId;
+        private decimal _shownTotal;
+        private readonly List<OrderLine> _counterCart = new List<OrderLine>();
+
+        public PosView()
+        {
+            InitializeComponent();
+            Loaded += (s, e) => Load();
+        }
+
+        public void Load()
+        {
+            ApplyMode();
+            BuildItems();
+            RefreshTables();
+            RefreshCart();
+        }
+
+        private void ApplyMode()
+        {
+            var tables = _mode == TableMode;
+            TablesPanel.Visibility = tables ? Visibility.Visible : Visibility.Collapsed;
+            SettleButton.IsEnabled = true;
+            CartTitle.Text = tables ? "فاتورة الترابيزة" : "فاتورة بيع مباشر";
+        }
+
+        private void BuildItems()
+        {
+            ItemsPanel.Children.Clear();
+            var search = SearchBox.Text == null ? "" : SearchBox.Text.Trim();
+            foreach (var item in ItemRepo.All(true))
+            {
+                if (search.Length > 0 && item.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0) continue;
+
+                var button = new Button
+                {
+                    Style = Application.Current.TryFindResource("GhostButton") as Style,
+                    Width = 148,
+                    Height = 64,
+                    Margin = new Thickness(4),
+                    Padding = new Thickness(6),
+                    Tag = item.Id
+                };
+                var stack = new StackPanel();
+                stack.Children.Add(new TextBlock
+                {
+                    Text = item.Name,
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = Application.Current.TryFindResource("TextBrush") as Brush
+                });
+                stack.Children.Add(new TextBlock
+                {
+                    Text = Money.Format(item.Price),
+                    FontSize = 12,
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = Application.Current.TryFindResource("MutedBrush") as Brush
+                });
+                button.Content = stack;
+                button.Click += Item_Click;
+                ItemsPanel.Children.Add(button);
+            }
+        }
+
+        private void RefreshTables()
+        {
+            OpenTablesList.Children.Clear();
+            if (_mode != TableMode) return;
+
+            var open = new List<TableStatus>();
+            try
+            {
+                foreach (var status in TableRepo.Statuses())
+                {
+                    if (status.IsOccupied) open.Add(status);
+                }
+            }
+            catch (Exception ex)
+            {
+                OpenTablesList.Children.Add(Note("تعذر قراءة الترابيزات: " + ex.Message));
+                return;
+            }
+
+            // longest open first: the table that has been sitting there is the one to look at
+            open = open.OrderByDescending(t => t.ActiveRental != null ? 0 : 1).ToList();
+            if (open.Count == 0)
+            {
+                OpenTablesList.Children.Add(Note("مفيش ترابيزة مفتوحة الآن."));
+                return;
+            }
+
+            foreach (var status in open)
+            {
+                var isSelected = status.Table.Id == _tableId;
+                var row = new Button
+                {
+                    Style = Application.Current.TryFindResource(isSelected ? "PrimaryButton" : "GhostButton") as Style,
+                    Margin = new Thickness(0, 0, 0, 6),
+                    Padding = new Thickness(10, 8, 10, 8),
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Tag = status.Table.Id
+                };
+
+                var line = new Grid();
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var left = new StackPanel();
+                left.Children.Add(new TextBlock
+                {
+                    Text = status.Table.Name,
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "TextBrush") as Brush
+                });
+                left.Children.Add(new TextBlock
+                {
+                    Text = TimeOpen(status),
+                    FontSize = 11,
+                    Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "MutedBrush") as Brush
+                });
+
+                var total = new TextBlock
+                {
+                    Text = Money.Format(status.OrdersTotal),
+                    FontSize = 14,
+                    FontWeight = FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "TextBrush") as Brush
+                };
+                Grid.SetColumn(total, 1);
+
+                line.Children.Add(left);
+                line.Children.Add(total);
+                row.Content = line;
+                row.Click += Table_Click;
+                OpenTablesList.Children.Add(row);
+            }
+        }
+
+        private static string TimeOpen(TableStatus status)
+        {
+            if (status.ActiveRental != null)
+            {
+                var minutes = (int)Math.Max(0, (DateTime.Now - status.ActiveRental.StartTime).TotalMinutes);
+                return "إيجار · " + minutes.ToString(CultureInfo.InvariantCulture) + " دقيقة";
+            }
+            if (status.OrderCount > 0) return status.OrderCount.ToString(CultureInfo.InvariantCulture) + " طلب";
+            return "";
+        }
+
+        private void RefreshCart()
+        {
+            CartList.Children.Clear();
+            var lines = CurrentLines();
+            var total = lines.Sum(l => l.LineTotal);
+
+            foreach (var line in lines)
+            {
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var name = new TextBlock
+                {
+                    Text = line.ItemName + " × " + line.Quantity.ToString(CultureInfo.InvariantCulture),
+                    FontSize = 13,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Application.Current.TryFindResource("TextBrush") as Brush
+                };
+                var amount = new TextBlock
+                {
+                    Text = Money.Format(line.LineTotal),
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Application.Current.TryFindResource("TextBrush") as Brush
+                };
+                Grid.SetColumn(amount, 1);
+                row.Children.Add(name);
+                row.Children.Add(amount);
+                CartList.Children.Add(row);
+            }
+
+            if (lines.Count == 0) CartList.Children.Add(Note("الفاتورة فاضية. اضغط على صنف تبدأ."));
+
+            TotalText.Text = Money.Format(total);
+            SettleTotalText.Text = Money.Format(total);
+            CartSubtitle.Text = _mode == TableMode
+                ? (string.IsNullOrEmpty(_tableId) ? "اختار ترابيزة من القائمة" : "ترابيزة مختارة")
+                : "بدون ترابيزة · تتحسب بيع كاشير";
+        }
+
+        private List<OrderLine> CurrentLines()
+        {
+            if (_mode == DirectMode) return _counterCart;
+            if (string.IsNullOrEmpty(_tableId)) return new List<OrderLine>();
+            try { return OrderRepo.ForTable(_tableId); }
+            catch { return new List<OrderLine>(); }
+        }
+
+        private void Item_Click(object sender, RoutedEventArgs e)
+        {
+            if (!Session.Can(Permissions.Tables))
+            {
+                Messages.Warn("الصلاحيات", "لا تملك صلاحية إضافة أصناف على الترابيزات.");
+                return;
+            }
+
+            var id = (sender as Button).Tag as string;
+            var item = ItemRepo.All(true).FirstOrDefault(i => i.Id == id);
+            if (item == null) return;
+
+            var shift = ShiftRepo.Active();
+            if (shift == null)
+            {
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً من صفحة الوردية.");
+                return;
+            }
+
+            if (_mode == TableMode)
+            {
+                if (string.IsNullOrEmpty(_tableId))
+                {
+                    Messages.Warn("مفيش ترابيزة مختارة", "اختار ترابيزة من القائمة الأول، أو حوّل على بيع مباشر.");
+                    return;
+                }
+                OrderRepo.Add(_tableId, item.Id, item.Name, item.Price, 1m, "", shift.ShiftId);
+            }
+            else
+            {
+                var existing = _counterCart.FirstOrDefault(l => l.ItemId == item.Id && string.IsNullOrEmpty(l.Notes));
+                if (existing != null)
+                {
+                    existing.Quantity += 1m;
+                }
+                else
+                {
+                    _counterCart.Add(new OrderLine
+                    {
+                        ItemId = item.Id,
+                        ItemName = item.Name,
+                        Price = item.Price,
+                        Quantity = 1m,
+                        Notes = "",
+                        CreatedAt = DateTime.Now
+                    });
+                }
+            }
+
+            RefreshTables();
+            RefreshCart();
+        }
+
+        private void Table_Click(object sender, RoutedEventArgs e)
+        {
+            var id = (sender as Button).Tag as string;
+            _tableId = id;
+            _shownTotal = string.IsNullOrEmpty(id) ? 0m : OrderRepo.Total(id);
+            RefreshTables();
+            RefreshCart();
+        }
+
+        /// <summary>Puts the screen in counter mode for a screenshot.</summary>
+        internal void ShowDirectForRender()
+        {
+            _mode = DirectMode;
+            ApplyMode();
+            RefreshTables();
+            RefreshCart();
+        }
+
+        /// <summary>Opens the settle panel for a screenshot, with a line in the cart.</summary>
+        internal void ShowSettleForRender()
+        {
+            _mode = DirectMode;
+            ApplyMode();
+            var item = ItemRepo.All(true).FirstOrDefault();
+            if (item != null)
+            {
+                _counterCart.Add(new OrderLine
+                {
+                    ItemId = item.Id,
+                    ItemName = item.Name,
+                    Price = item.Price,
+                    Quantity = 2m,
+                    Notes = "",
+                    CreatedAt = DateTime.Now
+                });
+            }
+            RefreshCart();
+            SettleTotalText.Text = Money.Format(_counterCart.Sum(l => l.LineTotal));
+            SettlePanel.Visibility = Visibility.Visible;
+        }
+
+        private void ModeTables_Click(object sender, RoutedEventArgs e)
+        {
+            _mode = TableMode;
+            ApplyMode();
+            RefreshTables();
+            RefreshCart();
+        }
+
+        private void ModeDirect_Click(object sender, RoutedEventArgs e)
+        {
+            _mode = DirectMode;
+            _tableId = null;
+            ApplyMode();
+            RefreshTables();
+            RefreshCart();
+        }
+
+        private void Search_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (IsLoaded) BuildItems();
+        }
+
+        private void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            Load();
+        }
+
+        private void Settle_Click(object sender, RoutedEventArgs e)
+        {
+            if (!Session.Can(Permissions.Tables))
+            {
+                Messages.Warn("الصلاحيات", "لا تملك صلاحية تحصيل الفواتير.");
+                return;
+            }
+
+            var lines = CurrentLines();
+            if (lines.Count == 0)
+            {
+                Messages.Warn("الفاتورة فاضية", "أضف صنف واحد على الأقل قبل التحصيل.");
+                return;
+            }
+
+            SettleTotalText.Text = Money.Format(lines.Sum(l => l.LineTotal));
+            SettlePanel.Visibility = Visibility.Visible;
+        }
+
+        private void CancelSettle_Click(object sender, RoutedEventArgs e)
+        {
+            SettlePanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void ConfirmSettle_Click(object sender, RoutedEventArgs e)
+        {
+            var shift = ShiftRepo.Active();
+            if (shift == null)
+            {
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً من صفحة الوردية.");
+                return;
+            }
+
+            var payment = PaymentBox.SelectedIndex == 1 ? "transfer" : "cash";
+            var discount = Money.Parse(DiscountBox.Text);
+            if (discount < 0m) discount = 0m;
+
+            var lines = CurrentLines();
+            var subtotal = lines.Sum(l => l.LineTotal);
+
+            if (discount > 0m && !Session.Can(Permissions.Discount))
+            {
+                Messages.Warn("الصلاحيات", "لا تملك صلاحية الخصم على الفاتورة.");
+                return;
+            }
+
+            if (discount > subtotal)
+            {
+                Messages.Warn("الخصم", "الخصم أكبر من إجمالي الفاتورة.");
+                return;
+            }
+
+            try
+            {
+                ReceiptModel receipt;
+                if (_mode == TableMode)
+                {
+                    // another till may have changed this table while it sat selected here
+                    var now = OrderRepo.Total(_tableId);
+                    if (Math.Abs(now - _shownTotal) > 0.01m)
+                    {
+                        Messages.Warn("الترابيزة اتغيرت", "الترابيزة اتغيرت من جهاز آخر. حدّث الشاشة ثم أعد المحاولة.");
+                        Load();
+                        return;
+                    }
+                    receipt = SaleRepo.Settle(_tableId, payment, discount, shift, Session.Current != null ? Session.Current.Name : "");
+                }
+                else
+                {
+                    receipt = SaleRepo.SettleCounter(lines, payment, discount, shift,
+                        Session.Current != null ? Session.Current.Name : "", "");
+                    _counterCart.Clear();
+                }
+
+                SettlePanel.Visibility = Visibility.Collapsed;
+                DiscountBox.Text = "0";
+                _tableId = null;
+                _shownTotal = 0m;
+                Load();
+
+                Messages.Notice("تم التحصيل · " + receipt.InvoiceNo);
+                try { new ReceiptPreviewWindow(receipt).Show(); } catch { }
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر التحصيل", ex.Message);
+            }
+        }
+
+        private void Clear_Click(object sender, RoutedEventArgs e)
+        {
+            if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
+            {
+                if (!Messages.Confirm("إلغاء الفاتورة", "إلغاء كل أصناف الترابيزة؟")) return;
+                OrderRepo.Clear(_tableId);
+                _shownTotal = 0m;
+            }
+            else if (_mode == DirectMode)
+            {
+                _counterCart.Clear();
+            }
+            RefreshTables();
+            RefreshCart();
+        }
+
+        private TextBlock Note(string text)
+        {
+            return new TextBlock
+            {
+                Text = text,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Application.Current.TryFindResource("MutedBrush") as Brush,
+                Margin = new Thickness(0, 6, 0, 6)
+            };
+        }
+    }
+}
