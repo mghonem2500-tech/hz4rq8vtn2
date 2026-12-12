@@ -273,6 +273,7 @@ namespace CafeCashier
                 CheckStockMoves(shift);
                 CheckKitchen(shift);
                 CheckSupplierAccount(shift);
+                CheckLiquidity();
                 CheckCashTransfer(shift);
                 CheckMonthlyReport(shift);
                 CheckLineRemove(shift);
@@ -352,6 +353,7 @@ namespace CafeCashier
                     RenderSettingsTabs(dir, suffix);
                     RenderSupplierTabs(dir, suffix);
                     RenderPurchaseTabs(dir, suffix);
+                    RenderTreasuryTabs(dir, suffix);
 
                     var tables = new TablesView();
                     tables.Build();
@@ -802,8 +804,7 @@ namespace CafeCashier
         }
 
         /// <summary>All seven settings tabs at 1024x768, so the tidying can be judged tab by tab.</summary>
-        private static void RenderSupplierTabs(string dir, string suffix)
-        {
+        private static void RenderSupplierTabs(string dir, string suffix)        {
             for (var i = 0; i < 3; i++)
             {
                 var view = new SupplierView();
@@ -822,6 +823,17 @@ namespace CafeCashier
                 view.Refresh();
                 view.PurchaseTabs.SelectedIndex = i;
                 RenderElement(view, Path.Combine(dir, "63-1024-purchase-" + (i + 1) + suffix + ".png"), 1024, 768);
+            }
+        }
+
+        private static void RenderTreasuryTabs(string dir, string suffix)
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                var view = new TreasuryView();
+                view.Refresh();
+                view.TreasuryTabs.SelectedIndex = i;
+                RenderElement(view, Path.Combine(dir, "64-1024-treasury-" + (i + 1) + suffix + ".png"), 1024, 768);
             }
         }
 
@@ -1287,6 +1299,43 @@ namespace CafeCashier
             Db.Exec("UPDATE materials SET low_stock = 0 WHERE id = @p0", material.Id);
 
             CheckPaymentChain();
+        }
+
+        /// <summary>
+        /// The liquidity book: a day's cash and transfers come from the sales of that day, its admin
+        /// expenses from the expense log, and a manager receipt takes what the day still owes out of
+        /// the main treasury in one action. Receiving more than the day owes is refused.
+        /// </summary>
+        private static void CheckLiquidity()
+        {
+            var today = BusinessDate.Key();
+            var day = TreasuryBookRepo.Day(today);
+            Check("the liquidity book has today", day != null);
+            if (day == null) return;
+
+            var cash = Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales
+                                          WHERE business_date = @p0 AND payment_method = 'cash'", today);
+            CheckMoney("a day's cash is the cash taken that day", day.Cash, cash);
+            CheckMoney("a day's net is cash and transfer less its expenses", day.Net, day.Cash + day.Transfer - day.Expenses);
+
+            var take = day.Remaining;
+            Check("a day with takings has something due", take > 0m);
+            if (take <= 0m) return;
+
+            if (TreasuryRepo.Balance() < take) TreasuryRepo.Add("in", take, "رأس مال اختبار");
+            var treasuryBefore = TreasuryRepo.Balance();
+
+            var refused = false;
+            try { TreasuryBookRepo.Receive(today, take + 1m, "اختبار"); }
+            catch (InvalidOperationException) { refused = true; }
+            Check("receiving more than the day still owes is refused", refused);
+            CheckMoney("a refused receipt moves nothing", TreasuryRepo.Balance(), treasuryBefore);
+
+            TreasuryBookRepo.Receive(today, take, "استلام اختبار");
+            CheckMoney("a manager receipt leaves the main treasury", treasuryBefore - TreasuryRepo.Balance(), take);
+            var after = TreasuryBookRepo.Day(today);
+            CheckMoney("the day owes nothing after the receipt", after == null ? -1m : after.Remaining, 0m);
+            Check("the receipt is written in the log", AuditRepo.Recent("treasury", 5).Count > 0);
         }
 
         /// <summary>
