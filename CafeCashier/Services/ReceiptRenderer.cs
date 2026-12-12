@@ -203,6 +203,13 @@ namespace CafeCashier.Services
             root.Children.Add(MoneyRow("المجموع", Money.Format(model.Subtotal), contentWidth, 24, FontWeights.Normal));
             if (model.Discount > 0)
                 root.Children.Add(MoneyRow("خصم", Money.Format(model.Discount), contentWidth, 24, FontWeights.Normal));
+            if (model.Tax > 0)
+            {
+                var taxLabel = model.TaxRate > 0m
+                    ? "ضريبة " + model.TaxRate.ToString("0.##", CultureInfo.InvariantCulture) + "%"
+                    : "ضريبة";
+                root.Children.Add(MoneyRow(taxLabel, Money.Format(model.Tax), contentWidth, 24, FontWeights.Normal));
+            }
 
             // total band: label above, amount below, so they can never overlap
             var band = new Border
