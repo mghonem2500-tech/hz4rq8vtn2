@@ -275,6 +275,7 @@ namespace CafeCashier
                 CheckCashTransfer(shift);
                 CheckMonthlyReport(shift);
                 CheckLineRemove(shift);
+                CheckLoyalty(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1151,6 +1152,50 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// Loyalty is points only: a settled amount earns one point per ten, points can be spent but
+        /// never below zero, and every balance is the sum of the rows behind it.
+        /// </summary>
+        private static void CheckLoyalty(Shift shift)
+        {
+            var phone = "0100000" + (DateTime.Now.Ticks % 10000).ToString("0000");
+            var id = CustomerRepo.Add("عميل اختبار النقاط", phone, "");
+            var customer = CustomerRepo.Get(id);
+            Check("a customer starts with no points", customer != null && customer.Points == 0m);
+            Check("a customer is found by phone", CustomerRepo.ByPhone(phone) != null);
+
+            var duplicate = false;
+            try { CustomerRepo.Add("نفس الرقم", phone, ""); }
+            catch (InvalidOperationException) { duplicate = true; }
+            Check("two customers cannot share a phone number", duplicate);
+
+            var earned = CustomerRepo.Earn(id, 125m, "INV-LOYAL-1", "");
+            CheckMoney("a 125 sale earns 12 points", earned, 12m);
+            CheckMoney("the balance is what was earned", CustomerRepo.Get(id).Points, 12m);
+
+            CustomerRepo.Burn(id, 5m, "استخدام", "INV-LOYAL-2");
+            CheckMoney("spending points lowers the balance", CustomerRepo.Get(id).Points, 7m);
+
+            var refused = false;
+            try { CustomerRepo.Burn(id, 50m, "أكتر من رصيده", ""); }
+            catch (InvalidOperationException) { refused = true; }
+            Check("spending more than the balance is refused", refused);
+            CheckMoney("a refused spend changes nothing", CustomerRepo.Get(id).Points, 7m);
+
+            var history = CustomerRepo.History(id, 20);
+            Check("the history has both movements", history.Count == 2);
+            CheckMoney("the newest row carries the live balance", history.Count == 0 ? -1m : history[0].Balance, 7m);
+            var total = 0m;
+            foreach (var move in history) total += move.Delta;
+            CheckMoney("the movements add up to the balance", total, 7m);
+
+            CheckMoney("a sale below ten earns nothing", CustomerRepo.PointsFor(9.99m), 0m);
+            CheckMoney("a sale of exactly ten earns one", CustomerRepo.PointsFor(10m), 1m);
+
+            CustomerRepo.Delete(id);
+            Check("deleting a customer takes its points with it", CustomerRepo.ByPhone(phone) == null);
+        }
+
+        /// <summary>
         /// The monthly report: the month's figures agree with the reports screen's own range totals,
         /// the sentences quote those figures rather than inventing them, and the export is a file
         /// Excel can open with the same numbers in it.
@@ -1675,6 +1720,21 @@ namespace CafeCashier
                 Db.Exec("UPDATE materials SET low_stock = 9999 WHERE id = @p0", first.Id);
                 var v = new InventoryView();
                 v.Refresh();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "56-1024-customers", delegate
+            {
+                if (CustomerRepo.Count() == 0)
+                {
+                    var sample = CustomerRepo.Add("أحمد سمير", "01001234567", "");
+                    CustomerRepo.Earn(sample, 240m, "INV-DEMO", "");
+                    CustomerRepo.Earn(sample, 65m, "INV-DEMO-2", "");
+                    CustomerRepo.Burn(sample, 10m, "استخدام نقاط", "INV-DEMO-3");
+                    CustomerRepo.Add("منى عبد الله", "01109876543", "");
+                }
+                var v = new CustomersView();
+                v.Load();
+                v.SelectFirstWithPointsForRender();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "55-1024-reports-monthly", delegate
