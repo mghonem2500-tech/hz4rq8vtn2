@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using CafeCashier.Data;
@@ -113,6 +115,15 @@ namespace CafeCashier
                     return;
                 }
 
+                if (mode == "startup-check")
+                {
+                    // the real path, the one no other check walks: splash shown and closed, the login
+                    // window filled in through its own handler, then the main window. It fails the
+                    // build if the main window is not visible afterwards or the process has gone.
+                    RunStartupCheck(e.Args.Length > 1 ? e.Args[1] : Path.Combine(Path.GetTempPath(), "cafecashier-startup-check.log"));
+                    return;
+                }
+
                 if (mode == "upgrade-marker-write" || mode == "seed-legacy")
                 {
                     Shutdown(UpgradeMarker.Write(e.Args.Length > 1 ? e.Args[1] : "marker", mode == "seed-legacy", e.Args.Length > 2 ? e.Args[2] : null));
@@ -213,6 +224,88 @@ namespace CafeCashier
                 if (mode != "selftest" && mode != "render") Report("بدء التشغيل", ex);
                 Shutdown(2);
             }
+        }
+
+        /// <summary>
+        /// Walks the startup the way the shop walks it: a splash that is shown and then closed, the
+        /// login window with its credentials submitted through its own click handler, then the main
+        /// window. The build fails if the main window is not visible or the application has ended,
+        /// which is the failure that no render could ever show.
+        /// </summary>
+        private void RunStartupCheck(string logPath)
+        {
+            var lines = new List<string>();
+            try
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                LogStep("check: splash");
+                var splash = new SplashWindow();
+                splash.Show();
+
+                LogStep("check: prepare data");
+                splash.SetStatus("تجهيز البيانات…");
+                AppData.Prepare();
+                ThemeManager.ApplySaved();
+                Backup.RunIfDue();
+
+                if (SettingsRepo.GetInt("setup_done", 0) != 1) SettingsRepo.Set("setup_done", "1");
+                if (UserRepo.Count() == 0) UserRepo.Add("المدير", "manager", "1234", UserRepo.Manager);
+
+                var account = UserRepo.All(true).FirstOrDefault();
+                if (account == null)
+                {
+                    lines.Add("FAIL no user to sign in with");
+                }
+                else
+                {
+                    LogStep("check: login window");
+                    var login = new LoginWindow();
+                    login.Loaded += (s2, a2) => login.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        login.UsernameBox.Text = account.Username;
+                        login.PinBox.Text = account.Pin ?? "";
+                        login.SignIn_Click(null, null);
+                    }));
+                    var accepted = login.ShowDialog() == true;
+                    lines.Add((accepted ? "PASS " : "FAIL ") + "login accepted through the login window");
+                }
+
+                LogStep("check: close the splash, as the real startup does");
+                splash.Close();
+
+                LogStep("check: open the main window");
+                var window = new MainWindow();
+                FitToVisibleScreen(window);
+                MainWindow = window;
+                window.Show();
+                ShutdownMode = ShutdownMode.OnMainWindowClose;
+                LogStep("check: main window shown");
+
+                // give the dispatcher two seconds of real life: this is the window in which the old
+                // build closed the last window, decided it was finished, and ended the process
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                timer.Tick += (s2, a2) => { timer.Stop(); frame.Continue = false; };
+                timer.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+
+                lines.Add((window.IsVisible ? "PASS " : "FAIL ") + "main window is visible");
+                lines.Add((Windows.Count > 0 ? "PASS " : "FAIL ") + "the application is still running with a window open");
+                lines.Add((window.ContentHost != null && window.ContentHost.Content != null ? "PASS " : "FAIL ") +
+                          "a screen is loaded in the main window" +
+                          (window.ContentHost == null || window.ContentHost.Content == null ? "" : " (" + window.ContentHost.Content.GetType().Name + ")"));
+            }
+            catch (Exception ex)
+            {
+                lines.Add("FAIL startup check threw: " + ex.GetType().Name + ": " + ex.Message);
+                Log("startup check threw:" + Environment.NewLine + ex);
+            }
+
+            foreach (var line in lines) Log("startup check: " + line);
+            try { File.WriteAllLines(logPath, lines.ToArray()); } catch { }
+            var failed = lines.Count(l => l.StartsWith("FAIL")) ;
+            Log("startup check: " + (failed == 0 ? "all checks passed" : failed + " check(s) failed"));
+            Current.Shutdown(failed == 0 ? 0 : 1);
         }
 
         private static Mutex _instanceLock;
