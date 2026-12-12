@@ -59,6 +59,7 @@ namespace CafeCashier
                 var items = ItemRepo.All(true);
                 Check("seed items", items.Count >= 30, "count=" + items.Count);
                 Check("categories", ItemRepo.Categories().Count >= 4, string.Join(",", ItemRepo.Categories()));
+                CheckPadLayouts();
 
                 var shift = ShiftRepo.Open("تست", 100m);
                 Check("open shift", shift != null && shift.Status == "open");
@@ -429,7 +430,7 @@ namespace CafeCashier
             if (numpadRoot != null)
             {
                 numpad.Content = null;
-                RenderElement(numpadRoot, Path.Combine(dir, "33-numpad-" + suffix + ".png"), 360, 360);
+                RenderNatural(numpadRoot, Path.Combine(dir, "33-numpad-" + suffix + ".png"));
             }
 
             var keyboard = new OnScreenInput(OnScreenInput.PadKind.Text, null);
@@ -437,7 +438,7 @@ namespace CafeCashier
             if (keyboardRoot != null)
             {
                 keyboard.Content = null;
-                RenderElement(keyboardRoot, Path.Combine(dir, "34-keyboard-" + suffix + ".png"), 680, 400);
+                RenderNatural(keyboardRoot, Path.Combine(dir, "34-keyboard-" + suffix + ".png"));
             }
 
             for (var step = 0; step <= 5; step++)
@@ -877,6 +878,56 @@ namespace CafeCashier
             model.Lines.Add(new ReceiptLine { Name = "عصير مانجو طازج", Quantity = 3, Price = 35m, Total = 105m });
             model.Lines.Add(new ReceiptLine { Name = "شاي", Quantity = 4, Price = 10m, Total = 40m });
             return model;
+        }
+
+        /// <summary>
+        /// Render at the size the element actually asks for. A fixed canvas can quietly crop a key
+        /// off the edge of a pad and the picture then lies about what the cashier sees.
+        /// </summary>
+        /// <summary>
+        /// Every letter of both layouts must be on the pad and must actually type. A missing key is
+        /// invisible in a screenshot until someone cannot write a word, so it is checked here.
+        /// </summary>
+        private static void CheckPadLayouts()
+        {
+            var arabic = new System.Collections.Generic.List<string>();
+            foreach (var row in OnScreenInput.RowsForTest(false)) arabic.AddRange(row);
+            var latin = new System.Collections.Generic.List<string>();
+            foreach (var row in OnScreenInput.RowsForTest(true)) latin.AddRange(row);
+
+            var needed = new System.Collections.Generic.List<string>();
+            foreach (var c in "ابتثجحخدذرزسشصضطظعغفقكلمنهوي") needed.Add(c.ToString());
+            needed.AddRange(new[] { "ء", "أ", "إ", "آ", "ؤ", "ئ", "ة", "ى", "لا" });
+
+            var missing = new System.Collections.Generic.List<string>();
+            foreach (var c in needed) if (!arabic.Contains(c)) missing.Add(c);
+            Check("arabic pad has every letter", missing.Count == 0, "missing=" + string.Join(" ", missing));
+
+            var latinMissing = new System.Collections.Generic.List<string>();
+            foreach (var c in "abcdefghijklmnopqrstuvwxyz") if (!latin.Contains(c.ToString())) latinMissing.Add(c.ToString());
+            Check("latin pad has every letter", latinMissing.Count == 0, "missing=" + string.Join("", latinMissing));
+
+            Check("pads carry digits", arabic.Contains("0") && arabic.Contains("9") && latin.Contains("0") && latin.Contains("9"));
+
+            var box = new TextBox();
+            var pad = new OnScreenInput(OnScreenInput.PadKind.Text, box);
+            foreach (var c in "طاولة") pad.TypeForTest(c.ToString());
+            Check("pad types a whole word", box.Text == "طاولة", "got=" + box.Text);
+            pad.TypeForTest("⌫");
+            Check("pad backspace works", box.Text == "طاول", "got=" + box.Text);
+
+            var digits = new TextBox();
+            var numpad = new OnScreenInput(OnScreenInput.PadKind.Number, digits);
+            foreach (var c in "1250") numpad.TypeForTest(c.ToString());
+            Check("numpad types digits", digits.Text == "1250", "got=" + digits.Text);
+        }
+
+        private static void RenderNatural(FrameworkElement element, string path)
+        {
+            element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var width = Math.Max(1, (int)Math.Ceiling(element.DesiredSize.Width));
+            var height = Math.Max(1, (int)Math.Ceiling(element.DesiredSize.Height));
+            RenderElement(element, path, width, height);
         }
 
         private static void RenderElement(FrameworkElement element, string path, int width = 1360, int height = 820)
