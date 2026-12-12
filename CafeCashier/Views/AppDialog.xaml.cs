@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using CafeCashier.Services;
 
 namespace CafeCashier.Views
 {
@@ -39,7 +40,7 @@ namespace CafeCashier.Views
         /// </summary>
         internal void PrepareForRender(DialogKind kind, string title, string message, bool ask)
         {
-            Configure(null, kind, title, message, ask ? "تأكيد" : "تم", "إلغاء", ask);
+            Configure(null, kind, title, message, ask ? "تأكيد" : Messages.AckText, "إلغاء", ask);
             Width = 1024;
             Height = 768;
         }
@@ -60,7 +61,7 @@ namespace CafeCashier.Views
             TitleText.Text = title ?? "";
             MessageText.Text = message ?? "";
 
-            OkButton.Content = string.IsNullOrEmpty(confirmText) ? "تم" : confirmText;
+            OkButton.Content = string.IsNullOrEmpty(confirmText) ? "تمام" : confirmText;
             CancelButton.Content = string.IsNullOrEmpty(cancelText) ? "إلغاء" : cancelText;
             CancelButton.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
 
