@@ -24,11 +24,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Refuse to publish over an existing release
-        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'version.json') || contains(join(github.event.head_commit.added, ','), 'version.json'))) }}
+      - name: Check the release tag
+        id: guard
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          IS_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           $v = (Get-Content version.json -Raw | ConvertFrom-Json).version
           Write-Host "version.json says $v"
@@ -42,10 +43,15 @@ jobs:
             $response = $_.Exception.Response
             if ($response -and $response.StatusCode) { $status = [int]$response.StatusCode } else { throw }
           }
-          if ($status -ne 404) {
+          if ($status -eq 404) {
+            "publish=yes" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "tag v$v is free, this run publishes it"
+          } elseif ($env:IS_DISPATCH -eq 'true') {
             throw "release v$v already exists (HTTP $status). Bump version.json before publishing, so no release is ever overwritten."
+          } else {
+            "publish=no" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "release v$v already exists, this push publishes nothing"
           }
-          Write-Host "tag v$v is free"
 
       - name: Assemble source
         shell: pwsh
@@ -337,7 +343,7 @@ jobs:
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Publish release
-        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(join(github.event.head_commit.modified, ','), 'version.json') || contains(join(github.event.head_commit.added, ','), 'version.json'))) }}
+        if: ${{ steps.guard.outputs.publish == 'yes' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
