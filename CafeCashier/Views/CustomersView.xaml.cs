@@ -35,13 +35,13 @@ namespace CafeCashier.Views
                     shown.Add(customer);
             }
 
-            CountText.Text = all.Count == 0 ? "مفيش عملاء لسه" : CustomerRepo.CustomersWord(all.Count);
+            CountText.Text = all.Count == 0 ? "لا يوجد عملاء بعد" : CustomerRepo.CustomersWord(all.Count);
             ListPanel.Children.Clear();
             if (shown.Count == 0)
             {
                 ListPanel.Children.Add(new TextBlock
                 {
-                    Text = all.Count == 0 ? "أضف أول عميل من اليمين." : "مفيش عميل بالبحث ده.",
+                    Text = all.Count == 0 ? "أضف أول عميل من اليمين." : "لا يوجد عميل بهذا البحث.",
                     FontSize = 12,
                     Foreground = (Brush)FindResource("MutedBrush")
                 });
@@ -116,13 +116,13 @@ namespace CafeCashier.Views
                 return;
             }
 
-            PointsText.Text = "عنده " + CustomerRepo.PointsWord(customer.Points);
+            PointsText.Text = "رصيده " + CustomerRepo.PointsWord(customer.Points);
             var moves = CustomerRepo.History(customer.Id, 40);
             if (moves.Count == 0)
             {
                 HistoryPanel.Children.Add(new TextBlock
                 {
-                    Text = "مفيش نقاط اتحركت لسه.",
+                    Text = "لا توجد نقاط تحركت بعد.",
                     FontSize = 12,
                     Foreground = (Brush)FindResource("MutedBrush")
                 });
