@@ -15,11 +15,11 @@
             <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="14,0,0,5" />
         </StackPanel>
 
-        <TabControl x:Name="SettingsTabs" Grid.Row="1" Background="Transparent" BorderThickness="0"
-                    Padding="0" Margin="0,0,0,10">
+        <TabControl x:Name="SettingsTabs" Grid.Row="1" Style="{StaticResource SectionTabs}" Margin="0,0,0,10"
+                    ItemContainerStyle="{StaticResource SectionTab}">
 
             <TabItem Header="النشاط">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="340" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
@@ -68,7 +68,7 @@
             </TabItem>
 
             <TabItem Header="الطباعة">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="340" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
@@ -113,7 +113,7 @@
             </TabItem>
 
             <TabItem Header="البيع">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="340" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
@@ -148,7 +148,7 @@
             </TabItem>
 
             <TabItem Header="يوم العمل والوردية">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="340" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
@@ -185,7 +185,7 @@
             </TabItem>
 
             <TabItem Header="الشبكة والأجهزة">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="480" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
@@ -241,7 +241,7 @@
             </TabItem>
 
             <TabItem Header="البيانات">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="340" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
@@ -261,7 +261,7 @@
             </TabItem>
 
             <TabItem Header="المظهر والبرنامج">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
                     <WrapPanel HorizontalAlignment="Right">
                         <StackPanel Width="340" Margin="6,0,6,12">
                             <Border Style="{StaticResource Card}" Padding="18">
