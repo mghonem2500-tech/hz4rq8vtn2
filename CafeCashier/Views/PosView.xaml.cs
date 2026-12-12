@@ -250,6 +250,14 @@ namespace CafeCashier.Views
             TotalText.Text = Money.Format(total);
             SettleTotalText.Text = Money.Format(total);
 
+            var paid = _mode == TableMode && !string.IsNullOrEmpty(_tableId) ? PaymentRepo.Total(_tableId) : 0m;
+            SettleTotalText.Text = Money.Format(total - paid);
+            SettlePaidText.Text = paid > 0m
+                ? "مدفوع مقدمًا " + Money.Format(paid) + " · المتبقي " + Money.Format(total - paid)
+                : "";
+            PrepayRow.Visibility = _mode == TableMode && !string.IsNullOrEmpty(_tableId) && total > 0m
+                ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
             var tableName = "";
             if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
             {
@@ -434,7 +442,12 @@ namespace CafeCashier.Views
                 return;
             }
 
-            SettleTotalText.Text = Money.Format(lines.Sum(l => l.LineTotal));
+            var linesTotal = lines.Sum(l => l.LineTotal);
+            var paidNow = _mode == TableMode && !string.IsNullOrEmpty(_tableId) ? PaymentRepo.Total(_tableId) : 0m;
+            SettleTotalText.Text = Money.Format(linesTotal - paidNow);
+            SettlePaidText.Text = paidNow > 0m
+                ? "مدفوع مقدمًا " + Money.Format(paidNow) + " · المتبقي " + Money.Format(linesTotal - paidNow)
+                : "";
             if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
             {
                 var table = TableRepo.Get(_tableId);
@@ -448,6 +461,35 @@ namespace CafeCashier.Views
                 SettleTargetText.Text = "بيع مباشر بدون ترابيزة";
             }
             SettlePanel.Visibility = Visibility.Visible;
+        }
+
+        private void Prepay_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_tableId) || _mode != TableMode) return;
+            var shift = ShiftRepo.Active();
+            if (shift == null)
+            {
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً من صفحة الوردية.");
+                return;
+            }
+            var amount = Money.Parse(PrepayBox.Text);
+            if (amount <= 0m)
+            {
+                Messages.Warn("المبلغ", "اكتب المبلغ المدفوع مقدماً.");
+                return;
+            }
+            try
+            {
+                PaymentRepo.Take(_tableId, amount, "cash", shift);
+                PrepayBox.Text = "";
+                RefreshCart();
+                RefreshTables();
+                Messages.Info("تم", "تم تسجيل دفعة مقدمة " + Money.Format(amount) + ". المتبقي على الترابيزة " + Money.Format(PaymentRepo.Due(_tableId)) + ".");
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر تسجيل الدفعة", ex.Message);
+            }
         }
 
         private void CancelSettle_Click(object sender, RoutedEventArgs e)
