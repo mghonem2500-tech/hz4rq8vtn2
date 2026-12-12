@@ -254,6 +254,26 @@ CREATE TABLE IF NOT EXISTS net_devices (
     created_at TEXT,
     last_seen TEXT
 );
+CREATE TABLE IF NOT EXISTS customers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT,
+    points REAL NOT NULL DEFAULT 0,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS customer_points (
+    id TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL,
+    delta REAL NOT NULL DEFAULT 0,
+    balance REAL NOT NULL DEFAULT 0,
+    reason TEXT,
+    sale_group_id TEXT,
+    business_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_customer_points_customer ON customer_points(customer_id);
+CREATE INDEX IF NOT EXISTS ix_customers_phone ON customers(phone);
 CREATE INDEX IF NOT EXISTS ix_order_lines_table ON order_lines(table_id);
 CREATE INDEX IF NOT EXISTS ix_rentals_table ON rentals(table_id, status);
 CREATE INDEX IF NOT EXISTS ix_sales_business_date ON sales(business_date);
