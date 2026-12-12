@@ -1,0 +1,62 @@
+<UserControl x:Class="CafeCashier.Views.QuickCountView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="الجرد السريع" Style="{StaticResource H1}" />
+            <TextBlock x:Name="HintText" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12,16,12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="السبب" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="ReasonBox" Grid.Column="1" Height="34" VerticalContentAlignment="Center" />
+                <Button Grid.Column="2" Content="حفظ الجرد" Style="{StaticResource PrimaryButton}" Padding="22,8"
+                        Margin="12,0,0,0" Click="Save_Click" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="SummaryText" Style="{StaticResource Muted}" Margin="0,0,0,10" />
+
+                <Grid Grid.Row="1" Margin="4,0,4,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="المادة" Style="{StaticResource Muted}" FontSize="11" Margin="4,0,4,0" />
+                    <TextBlock Grid.Column="1" Text="الوحدة" Style="{StaticResource Muted}" FontSize="11" TextAlignment="Left" Margin="4,0,4,0" />
+                    <TextBlock Grid.Column="2" Text="رصيد النظام" Style="{StaticResource Muted}" FontSize="11" TextAlignment="Left" Margin="4,0,4,0" />
+                    <TextBlock Grid.Column="3" Text="الكمية الفعلية" Style="{StaticResource Muted}" FontSize="11" TextAlignment="Left" Margin="4,0,4,0" />
+                </Grid>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="RowsPanel" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
