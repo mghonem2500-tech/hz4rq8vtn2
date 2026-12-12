@@ -263,6 +263,15 @@ namespace CafeCashier.Services
                     response["data"] = TableDetail(Str(body, "table"));
                     return 200;
 
+                case "/api/kitchen":
+                    return Kitchen(response);
+
+                case "/api/kitchen/state":
+                    return Mutate(body, delegate
+                    {
+                        KitchenRepo.SetState(Str(body, "line"), Str(body, "state"));
+                    }, response);
+
                 case "/api/order/add":
                     return Mutate(body, delegate
                     {
@@ -377,6 +386,27 @@ namespace CafeCashier.Services
             return 200;
         }
 
+        /// <summary>The kitchen board over the LAN: open lines, oldest first, with their state.</summary>
+        private static int Kitchen(Dictionary<string, object> response)
+        {
+            var rows = new List<Dictionary<string, object>>();
+            foreach (var line in KitchenRepo.Open())
+            {
+                var row = new Dictionary<string, object>();
+                row["id"] = line.Id;
+                row["table"] = line.TableName;
+                row["item"] = line.ItemName;
+                row["qty"] = line.Quantity;
+                row["notes"] = line.Notes ?? "";
+                row["state"] = line.State;
+                row["age"] = line.AgeMinutes;
+                rows.Add(row);
+            }
+            response["data"] = rows;
+            response["new_count"] = KitchenRepo.NewCount();
+            return 200;
+        }
+
         private static string RequiredPermission(string path)
         {
             switch (path)
@@ -392,6 +422,9 @@ namespace CafeCashier.Services
                 case "/api/rental/addtime":
                 case "/api/rental/cancel":
                 case "/api/table/settle":
+                    return Permissions.Tables;
+                case "/api/kitchen":
+                case "/api/kitchen/state":
                     return Permissions.Tables;
                 case "/api/shift/open":
                 case "/api/shift/close":
