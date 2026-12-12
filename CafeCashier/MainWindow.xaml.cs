@@ -80,6 +80,7 @@ namespace CafeCashier
 
         private void ApplyPermissions()
         {
+            NavPos.Visibility = Visible(Session.Can(Permissions.Tables));
             NavDashboard.Visibility = Visible(Session.Can(Permissions.Tables) || Session.Can(Permissions.Reports));
             NavTables.Visibility = Visible(Session.Can(Permissions.Tables));
             NavShift.Visibility = Visible(Session.Can(Permissions.Shift));
@@ -123,6 +124,7 @@ namespace CafeCashier
         {
             var buttons = new System.Collections.Generic.Dictionary<string, System.Windows.Controls.Button>
             {
+                { "pos", NavPos },
                 { "dashboard", NavDashboard },
                 { Permissions.Tables, NavTables },
                 { Permissions.Shift, NavShift },
@@ -239,6 +241,20 @@ namespace CafeCashier
         }
 
         private void NavStaff_Click(object sender, RoutedEventArgs e) { ShowStaff(); }
+
+        private void NavPos_Click(object sender, RoutedEventArgs e)
+        {
+            ShowPos();
+        }
+
+        public void ShowPos()
+        {
+            var view = new PosView();
+            ContentHost.Content = view;
+            view.Load();
+            SetActive("pos");
+            RefreshHeader();
+        }
 
         private void NavDashboard_Click(object sender, RoutedEventArgs e)
         {
