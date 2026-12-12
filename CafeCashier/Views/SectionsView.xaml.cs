@@ -69,7 +69,7 @@ namespace CafeCashier.Views
                 };
                 var tally = new TextBlock
                 {
-                    Text = count + " ترابيزة",
+                    Text = ArabicWords.Tables(count),
                     FontSize = 12,
                     Margin = new Thickness(10, 0, 0, 0),
                     Foreground = Brush(isSelected ? "InkBrush" : "MutedBrush")
@@ -143,7 +143,7 @@ namespace CafeCashier.Views
                 });
                 text.Children.Add(new TextBlock
                 {
-                    Text = table.Capacity + " كراسي" + (table.IsActive ? "" : " · موقوفة"),
+                    Text = ArabicWords.Chairs(table.Capacity) + (table.IsActive ? "" : " · موقوفة"),
                     FontSize = 12,
                     Foreground = Brush(table.IsActive ? "MutedBrush" : "MutedBrush")
                 });
