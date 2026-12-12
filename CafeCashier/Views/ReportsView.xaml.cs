@@ -49,18 +49,20 @@ namespace CafeCashier.Views
             {
                 var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
 
                 AddCell(grid, 0, row.Label, TextAlignment.Right, "TextBrush");
                 AddCell(grid, 1, Money.Format(row.Sales), TextAlignment.Center, "TextBrush");
-                AddCell(grid, 2, Money.Format(row.Purchases), TextAlignment.Center, "MutedBrush");
-                AddCell(grid, 3, Money.Format(row.Expenses), TextAlignment.Center, "MutedBrush");
-                AddCell(grid, 4, Money.Format(row.Gross), TextAlignment.Center, row.Gross >= 0m ? "SuccessBrush" : "DangerBrush");
-                AddCell(grid, 5, row.Invoices.ToString(), TextAlignment.Center, "MutedBrush");
+                AddCell(grid, 2, Money.Format(row.Tax), TextAlignment.Center, "MutedBrush");
+                AddCell(grid, 3, Money.Format(row.Purchases), TextAlignment.Center, "MutedBrush");
+                AddCell(grid, 4, Money.Format(row.Expenses), TextAlignment.Center, "MutedBrush");
+                AddCell(grid, 5, Money.Format(row.Gross), TextAlignment.Center, row.Gross >= 0m ? "SuccessBrush" : "DangerBrush");
+                AddCell(grid, 6, row.Invoices.ToString(), TextAlignment.Center, "MutedBrush");
                 MonthRowsPanel.Children.Add(grid);
             }
 
