@@ -247,10 +247,19 @@ namespace CafeCashier.Views
 
             try
             {
-                var result = ReturnRepo.Return(_invoiceNo, picked, ReasonBox.Text, ShiftRepo.Active());
-                Messages.Info("تم الاسترجاع", "تم تسجيل استرجاع بقيمة " + Money.Format(result.Total) + " على الفاتورة " + result.InvoiceNo);
+                var shift = ShiftRepo.Active();
+                var result = ReturnRepo.Return(_invoiceNo, picked, ReasonBox.Text, shift);
                 SelectInvoice(_invoiceNo);
                 LoadInvoices();
+                try
+                {
+                    var slip = ReturnRepo.ReceiptFor(result, shift);
+                    if (slip != null) new ReceiptPreviewWindow(slip).Show();
+                }
+                catch
+                {
+                    Messages.Info("تم الاسترجاع", "تم تسجيل استرجاع بقيمة " + Money.Format(result.Total) + " على الفاتورة " + result.InvoiceNo);
+                }
             }
             catch (Exception ex)
             {
