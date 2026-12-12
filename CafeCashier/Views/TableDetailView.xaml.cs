@@ -195,7 +195,7 @@ namespace CafeCashier.Views
             var rentalAmount = rental == null ? 0m : RentalMath.Quote(rental, DateTime.Now).Amount;
 
             CartTotalText.Text = Money.FormatWithCurrency(ordersTotal + rentalAmount);
-            CartCountText.Text = lines.Count + " سطر";
+            CartCountText.Text = ArabicWords.Lines(lines.Count);
             SettleSubtotalText.Text = Money.FormatWithCurrency(ordersTotal + rentalAmount);
             SettleTotalText.Text = Money.FormatWithCurrency(ordersTotal + rentalAmount);
         }
