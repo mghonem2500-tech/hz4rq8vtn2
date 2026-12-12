@@ -92,6 +92,7 @@
                         <StackPanel x:Name="MenuStock" Visibility="Collapsed">
                             <Button x:Name="NavItems" Style="{StaticResource GhostButton}" Content="الأصناف" Click="NavItems_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                             <Button x:Name="NavInventory" Style="{StaticResource GhostButton}" Content="المخزون" Click="NavInventory_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavQuickCount" Style="{StaticResource GhostButton}" Content="الجرد السريع" Click="NavQuickCount_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                         </StackPanel>
                         <StackPanel x:Name="MenuPurchases" Visibility="Collapsed">
                             <Button x:Name="NavSuppliers" Style="{StaticResource GhostButton}" Content="الموردون" Click="NavSuppliers_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
