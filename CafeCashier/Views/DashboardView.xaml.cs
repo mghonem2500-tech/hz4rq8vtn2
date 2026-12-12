@@ -155,24 +155,58 @@ namespace CafeCashier.Views
             if (peak <= 0m) return;
 
             var brass = (Brush)Application.Current.TryFindResource("BrassBrush");
+            var brassDeep = (Brush)Application.Current.TryFindResource("BrassDeepBrush");
             var quiet = (Brush)Application.Current.TryFindResource("SurfaceAltBrush");
+            var line = (Brush)Application.Current.TryFindResource("BorderBrush2");
+            var muted = (Brush)Application.Current.TryFindResource("MutedBrush");
 
-            var bars = new UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Bottom, Height = 64 };
-            for (var hour = 0; hour < 24; hour++)
+            var strongest = 0;
+            for (var hour = 0; hour < 24; hour++) if (byHour[hour] == peak) { strongest = hour; break; }
+
+            // The chart runs along the business day, from its first hour to its last, in reading order.
+            var startHour = BusinessDate.StartHour;
+            var bars = new UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Bottom, Height = 58 };
+            var labels = new UniformGrid { Rows = 1, Height = 16, Margin = new Thickness(0, 2, 0, 0) };
+
+            for (var slot = 0; slot < 24; slot++)
             {
+                var hour = (startHour + slot) % 24;
                 var value = byHour[hour];
+                var isStrongest = hour == strongest && value > 0m;
                 var bar = new Border
                 {
                     Margin = new Thickness(1, 0, 1, 0),
                     CornerRadius = new CornerRadius(3),
-                    Background = value > 0m ? brass : quiet,
-                    Height = value > 0m ? Math.Max(3, 64 * (double)(value / peak)) : 2,
+                    Background = isStrongest ? brassDeep : (value > 0m ? brass : quiet),
+                    BorderBrush = isStrongest ? brassDeep : line,
+                    BorderThickness = new Thickness(isStrongest ? 1 : 0),
+                    Height = value > 0m ? Math.Max(3, 58 * (double)(value / peak)) : 2,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     ToolTip = DashboardRepo.HourLabel(hour) + " · " + Money.Format(value)
                 };
                 bars.Children.Add(bar);
+
+                labels.Children.Add(new TextBlock
+                {
+                    Text = slot % 3 == 0 ? ShortHour(hour) : "",
+                    FontSize = 9,
+                    Foreground = muted,
+                    TextAlignment = TextAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Top
+                });
             }
+
             HourlyChart.Children.Add(bars);
+            HourlyChart.Children.Add(labels);
+        }
+
+        private static string ShortHour(int hour)
+        {
+            var suffix = hour < 12 ? "ص" : "م";
+            var shown = hour % 12;
+            if (shown == 0) shown = 12;
+            return shown.ToString(CultureInfo.InvariantCulture) + suffix;
         }
 
         private static KeyValuePair<string, string> Pair(string name, string value)
