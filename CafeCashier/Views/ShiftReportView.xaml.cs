@@ -99,7 +99,7 @@ namespace CafeCashier.Views
                 });
             }
             Table("تفاصيل الورديات", new[] { "الوردية", "الحالة", "الفتح", "الإغلاق", "رصيد البداية", "المبيعات", "المرتجعات", "النقدي", "التحويل", "المصروفات" },
-                detail, new double[] { 58, 52, 52, 78, 82, 76, 74, 74, 74 },
+                detail, new double[] { 54, 54, 64, 80, 92, 90, 88, 88, 88 },
                 "لا توجد ورديات في هذه الفترة. غيّر التاريخ أو افتح وردية من صفحة الوردية.");
 
             var closed = new List<string[]>();
@@ -133,7 +133,7 @@ namespace CafeCashier.Views
                 });
             }
             Table("أداء الكاشيرين باليوم", new[] { "الكاشير", "اليوم", "الورديات", "المبيعات", "المصروفات", "صافي الفرق" },
-                byCashier, new double[] { 90, 52, 88, 88, 88 },
+                byCashier, new double[] { 78, 54, 90, 90, 90 },
                 "لا يوجد كاشير مسجَّل في هذه الفترة.");
 
             var receipts = new List<string[]>();
@@ -141,13 +141,13 @@ namespace CafeCashier.Views
             foreach (var day in TreasuryBookRepo.Days(From, To))
             {
                 taken += day.Receipt;
-                left += day.Remaining;
+                if (day.Due) left += day.Remaining;
                 receipts.Add(new[]
                 {
                     day.BusinessDate,
                     Money.FormatWithCurrency(day.Net),
                     Money.FormatWithCurrency(day.Receipt),
-                    Money.FormatWithCurrency(day.Remaining)
+                    day.Due ? Money.FormatWithCurrency(day.Remaining) : "—"
                 });
             }
             Table("استلام المدير لصافي اليوم", new[] { "اليوم", "صافي اليوم", "المستلم", "المتبقي" }, receipts,
