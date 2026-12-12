@@ -343,6 +343,7 @@ namespace CafeCashier
                 { Permissions.Inventory, NavInventory },
                 { "quickcount", NavQuickCount },
                 { "stocklog", NavStockLog },
+                { "sales", NavSales },
                 { Permissions.Purchases, NavPurchases },
                 { Permissions.Reports, NavReports },
                 { "shiftreport", NavShiftReport },
@@ -631,6 +632,15 @@ namespace CafeCashier
             RefreshHeader();
         }
 
+        public void ShowSales()
+        {
+            SetActive("sales");
+            var view = new SalesView();
+            ContentHost.Content = view;
+            view.Refresh();
+            RefreshHeader();
+        }
+
         public void ShowQuickCount()
         {
             SetActive("quickcount");
@@ -655,6 +665,7 @@ namespace CafeCashier
         }
 
         private void NavInventory_Click(object sender, RoutedEventArgs e) { ShowInventory(); }
+        private void NavSales_Click(object sender, RoutedEventArgs e) { ShowSales(); }
         private void NavQuickCount_Click(object sender, RoutedEventArgs e) { ShowQuickCount(); }
         private void NavStockLog_Click(object sender, RoutedEventArgs e) { ShowStockLog(); }
         private void NavPurchases_Click(object sender, RoutedEventArgs e) { ShowPurchases(); }
