@@ -1551,6 +1551,10 @@ namespace CafeCashier
             }, 1024, 768);
             RenderAtSize(dir, suffix, "52-1024-suppliers", delegate
             {
+                // The low-stock picture above forces a threshold of 9999; put a believable one back
+                // so the supplier picture shows the suggestion strip the way a shop would see it.
+                var shelf = MaterialRepo.All(false).First();
+                Db.Exec("UPDATE materials SET low_stock = 12, stock = 4 WHERE id = @p0", shelf.Id);
                 var v = new SupplierView();
                 v.Load();
                 v.SelectFirstForRender();
