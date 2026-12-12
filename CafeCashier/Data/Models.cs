@@ -148,6 +148,8 @@ namespace CafeCashier.Data
         public decimal Subtotal { get; set; }
         public decimal Total { get; set; }
         public decimal PaidEarlier { get; set; }
+        /// <summary>The parts of a split payment, when the invoice was paid in more than one way.</summary>
+        public List<SalePart> Parts { get; set; }
         public bool SummaryOnly { get; set; }
 
         public ReceiptModel()
