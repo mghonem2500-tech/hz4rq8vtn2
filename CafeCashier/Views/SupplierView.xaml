@@ -7,71 +7,129 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
-            <TextBlock Text="حساب الموردين" Style="{StaticResource H1}" VerticalAlignment="Center" />
-            <TextBlock Text="المورد" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="18,0,6,0" />
-            <ComboBox x:Name="SupplierBox" Width="220" Height="34" SelectionChanged="Supplier_Changed">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock x:Name="BalanceText" Style="{StaticResource Money}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,12">
+            <TextBlock Text="الموردون" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <TextBlock x:Name="HeaderHint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
         </StackPanel>
 
-        <Grid Grid.Row="1" VerticalAlignment="Top">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <TabControl x:Name="SupplierTabs" Grid.Row="1" Style="{StaticResource SectionTabs}"
+                    ItemContainerStyle="{StaticResource SectionTab}">
 
-            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="16">
-                <StackPanel>
-                    <TextBlock Text="دفعة لمورد" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                    <TextBlock Text="المبلغ" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
-                    <TextBox x:Name="PayBox" Height="34" VerticalContentAlignment="Center" Tag="num" Margin="0,0,0,8" />
-                    <TextBlock Text="ملاحظة" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
-                    <TextBox x:Name="PayNoteBox" Height="34" VerticalContentAlignment="Center" Tag="text" Margin="0,0,0,8" />
-                    <Button x:Name="PayButton" Content="تسجيل الدفعة" Style="{StaticResource PrimaryButton}"
-                            Padding="18,9" IsEnabled="False" Click="Pay_Click" />
-                    <Border Height="1" Background="{DynamicResource BorderBrush2}" Margin="0,14,0,12" />
-                    <TextBlock Text="مرتجع من آخر فاتورة" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                    <TextBlock x:Name="ReturnHint" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap" />
-                    <Button x:Name="ReturnButton" Content="تسجيل مرتجع" Style="{StaticResource GhostButton}"
-                            Padding="18,9" IsEnabled="False" Click="Return_Click" />
-                </StackPanel>
-            </Border>
+            <TabItem Header="الموردون">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="360" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="16">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <TextBlock x:Name="StatementTitle" Grid.Row="0" Text="كشف الحساب" Style="{StaticResource H2}" Margin="0,0,0,10" />
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="StatementPanel" />
-                    </ScrollViewer>
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="20">
+                        <StackPanel>
+                            <TextBlock x:Name="FormTitle" Text="مورد جديد" Style="{StaticResource H2}" Margin="0,0,0,12" />
+                            <TextBlock Text="الاسم" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="SupplierNameBox" Height="36" VerticalContentAlignment="Center" Margin="0,0,0,10" />
+                            <TextBlock Text="الهاتف" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="SupplierPhoneBox" Height="36" VerticalContentAlignment="Center" Margin="0,0,0,10" />
+                            <TextBlock Text="ملاحظات" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="SupplierNotesBox" Height="36" VerticalContentAlignment="Center" Margin="0,0,0,14" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="SaveSupplierButton" Content="إضافة مورد" Style="{StaticResource PrimaryButton}"
+                                        Padding="22,9" Click="SaveSupplier_Click" />
+                                <Button x:Name="NewSupplierButton" Content="جديد" Style="{StaticResource GhostButton}"
+                                        Padding="16,9" Margin="8,0,0,0" Click="NewSupplier_Click" Visibility="Collapsed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock x:Name="SupplierTitle" Text="الموردون" Style="{StaticResource H2}" VerticalAlignment="Center" />
+                                <TextBox x:Name="SearchBox" Width="220" Height="34" VerticalContentAlignment="Center"
+                                         Margin="16,0,0,0" TextChanged="Search_Changed" />
+                            </StackPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="SupplierPanel" />
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
                 </Grid>
-            </Border>
-        </Grid>
+            </TabItem>
 
-        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <TextBlock Text="طلب شراء مقترح" Style="{StaticResource H2}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="SuggestHint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
-                    <Button x:Name="SuggestOrderButton" Content="اعمل طلب شراء" Style="{StaticResource GhostButton}"
-                            Margin="14,0,0,0" Padding="14,5" VerticalAlignment="Center" Click="SuggestOrder_Click" />
-                </StackPanel>
-                <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="SuggestPanel" />
-                </ScrollViewer>
-            </StackPanel>
-        </Border>
+            <TabItem Header="الدفعات">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="340" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="20">
+                        <StackPanel>
+                            <TextBlock Text="دفعة لمورد" Style="{StaticResource H2}" Margin="0,0,0,12" />
+                            <TextBlock Text="المورد" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="PaySupplierBox" Height="34" Margin="0,0,0,10">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="المبلغ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="PayBox" Height="34" VerticalContentAlignment="Center" Tag="num" Margin="0,0,0,10" />
+                            <TextBlock Text="طريقة الدفع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="PayMethodBox" Height="34" Margin="0,0,0,10" />
+                            <TextBlock Text="ملاحظة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <TextBox x:Name="PayNoteBox" Height="34" VerticalContentAlignment="Center" Tag="text" Margin="0,0,0,14" />
+                            <Button x:Name="PayButton" Content="تسجيل الدفعة" Style="{StaticResource PrimaryButton}"
+                                    Padding="18,9" IsEnabled="False" Click="Pay_Click" />
+                            <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Text="الدفعة تُسجل مرة واحدة: في حساب المورد، وفي الخزنة الرئيسية، وفي المصروفات." />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="PaymentsTitle" Grid.Row="0" Text="سجل الدفعات" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="PaymentsPanel" />
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="كشف الحساب">
+                <Grid Margin="0,12,0,0" VerticalAlignment="Top">
+                    <Border Style="{StaticResource Card}" Padding="18" VerticalAlignment="Top">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock Text="المورد" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox x:Name="SupplierBox" Width="240" Height="34" SelectionChanged="Supplier_Changed">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock x:Name="BalanceText" Style="{StaticResource Money}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                            </StackPanel>
+                            <TextBlock x:Name="StatementTitle" Text="كشف الحساب" Style="{StaticResource H2}" Margin="0,4,0,10" />
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="StatementPanel" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
     </Grid>
 </UserControl>
