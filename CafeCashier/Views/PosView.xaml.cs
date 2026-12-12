@@ -145,15 +145,33 @@ namespace CafeCashier.Views
             }
 
             // longest open first: the table that has been sitting there is the one to look at
-            open = open.OrderByDescending(t => t.ActiveRental != null ? 0 : 1).ToList();
+            // Sections first, then the table that has been sitting longest: the cashier reads the
+            // floor the way the shop is laid out.
+            open = open.OrderBy(t => string.IsNullOrEmpty(t.Table.Section) ? "zzz" : t.Table.Section)
+                       .ThenByDescending(t => t.ActiveRental != null ? 0 : 1).ToList();
             if (open.Count == 0)
             {
                 OpenTablesList.Children.Add(Note("مفيش ترابيزة مفتوحة الآن."));
                 return;
             }
 
+            string lastSection = null;
             foreach (var status in open)
             {
+                var sectionName = string.IsNullOrEmpty(status.Table.Section) ? "بدون قسم" : status.Table.Section;
+                if (sectionName != lastSection)
+                {
+                    lastSection = sectionName;
+                    OpenTablesList.Children.Add(new TextBlock
+                    {
+                        Text = sectionName,
+                        FontSize = 11,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = Application.Current.TryFindResource("MutedBrush") as Brush,
+                        Margin = new Thickness(2, 6, 2, 4)
+                    });
+                }
+
                 var isSelected = status.Table.Id == _tableId;
                 var row = new Button
                 {
