@@ -184,6 +184,15 @@ CREATE TABLE IF NOT EXISTS invoice_seq (
     business_date TEXT PRIMARY KEY,
     last_no INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS table_payments (
+    id TEXT PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    method TEXT NOT NULL DEFAULT 'cash',
+    shift_id TEXT,
+    business_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -204,6 +213,7 @@ CREATE INDEX IF NOT EXISTS ix_rentals_table ON rentals(table_id, status);
 CREATE INDEX IF NOT EXISTS ix_sales_business_date ON sales(business_date);
 CREATE INDEX IF NOT EXISTS ix_sales_shift ON sales(shift_id);
 CREATE INDEX IF NOT EXISTS ix_moves_shift ON drawer_moves(shift_id);
+CREATE INDEX IF NOT EXISTS ix_table_payments ON table_payments(table_id);
 CREATE INDEX IF NOT EXISTS ix_expenses_date ON expenses(business_date);
 CREATE INDEX IF NOT EXISTS ix_treasury_date ON treasury_moves(business_date);
 CREATE INDEX IF NOT EXISTS ix_recipes_item ON recipes(item_id);
