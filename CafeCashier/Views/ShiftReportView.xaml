@@ -1,0 +1,57 @@
+<UserControl x:Class="CafeCashier.Views.ShiftReportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="تقرير الورديات" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <TextBlock x:Name="PeriodText" Grid.Column="1" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12,16,12" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="من" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBox x:Name="FromBox" Grid.Column="1" Width="110" Height="34" VerticalContentAlignment="Center"
+                             Tag="num" TextChanged="Filter_Changed" />
+                    <TextBlock Text="إلى" Grid.Column="2" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
+                    <TextBox x:Name="ToBox" Grid.Column="3" Width="110" Height="34" VerticalContentAlignment="Center"
+                             Tag="num" TextChanged="Filter_Changed" />
+                    <TextBlock Text="الكاشير" Grid.Column="4" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,6,0" />
+                    <TextBox x:Name="CashierBox" Grid.Column="5" Width="150" Height="34" VerticalContentAlignment="Center"
+                             Tag="text" TextChanged="Filter_Changed" />
+                    <ComboBox x:Name="StatusBox" Grid.Column="7" Width="130" Height="34" VerticalContentAlignment="Center"
+                              SelectionChanged="Status_Changed" />
+                </Grid>
+                <TextBlock Style="{StaticResource Muted}" FontSize="11" Margin="0,8,0,0"
+                           Text="كل رقم في هذه الصفحة من جداول الوردية والمبيعات والمصروفات نفسها. الفاتورة تُسجَّل نقديًا أو تحويلًا، ولا يوجد دفع مقسّم. واستلام المدير يُسجَّل لليوم لا للوردية." />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Body" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>
