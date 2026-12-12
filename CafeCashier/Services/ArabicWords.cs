@@ -21,6 +21,8 @@ namespace CafeCashier.Services
 
         public static string Items(int count) { return Count(count, "صنف واحد", "صنفين", "أصناف", "صنف"); }
 
+        public static string Expenses(int count) { return Count(count, "مصروف واحد", "مصروفين", "مصروفات", "مصروف"); }
+
         public static string Suppliers(int count) { return Count(count, "مورد واحد", "موردين", "موردين", "مورد"); }
 
         public static string Tables(int count) { return Count(count, "ترابيزة واحدة", "ترابيزتين", "ترابيزات", "ترابيزة"); }
