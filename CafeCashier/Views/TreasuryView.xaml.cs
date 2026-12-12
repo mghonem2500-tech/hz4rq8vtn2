@@ -20,6 +20,7 @@ namespace CafeCashier.Views
         public void Refresh()
         {
             BalanceText.Text = "الرصيد: " + Money.FormatWithCurrency(TreasuryRepo.Balance());
+            UpdateTransferHint();
             ListPanel.Children.Clear();
 
             var rows = TreasuryRepo.Recent(60);
@@ -70,6 +71,48 @@ namespace CafeCashier.Views
 
                 border.Child = grid;
                 ListPanel.Children.Add(border);
+            }
+        }
+
+        private void UpdateTransferHint()
+        {
+            if (TransferHint == null) return;
+            var shift = ShiftRepo.Active();
+            TransferHint.Text = shift == null
+                ? "افتح وردية أولاً. التحويل يكون بين درج الوردية والخزنة."
+                : "في الدرج " + Money.FormatWithCurrency(ShiftRepo.Totals(shift).ExpectedDrawer)
+                  + " · في الخزنة " + Money.FormatWithCurrency(TreasuryRepo.Balance());
+        }
+
+        private void TransferAmount_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (TransferButton == null) return;
+            TransferButton.IsEnabled = Money.Parse(TransferAmountBox.Text) > 0m;
+        }
+
+        private void Transfer_Click(object sender, RoutedEventArgs e)
+        {
+            var amount = Money.Parse(TransferAmountBox.Text);
+            if (amount <= 0m)
+            {
+                Messages.Warn("التحويل", "اكتب مبلغ التحويل.");
+                return;
+            }
+
+            var toTreasury = TransferDirBox.SelectedIndex == 0;
+            try
+            {
+                CashTransferRepo.Transfer(toTreasury ? CashTransferRepo.ToTreasury : CashTransferRepo.ToDrawer,
+                    amount, TransferNoteBox.Text);
+                TransferAmountBox.Text = "0";
+                TransferNoteBox.Text = "";
+                Refresh();
+                if (TreasuryChanged != null) TreasuryChanged();
+                Messages.Notice(toTreasury ? "تم نقل المبلغ من الدرج إلى الخزنة." : "تم نقل المبلغ من الخزنة إلى الدرج.");
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر التحويل", ex.Message);
             }
         }
 
