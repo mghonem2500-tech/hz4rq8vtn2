@@ -101,73 +101,77 @@ namespace CafeCashier.Data
 
             if (month.Invoices == 0 && month.Sales == 0m)
             {
-                lines.Add("الشهر ده مفيهوش مبيعات مسجلة، فمفيش تحليل يتقال عنه.");
+                lines.Add("الشهر ده مفيهوش مبيعات متسجلة، فمفيش حاجة أقولها عنه.");
                 return lines;
             }
 
             lines.Add("بعت " + Money.FormatWithCurrency(month.Sales) + " على " + InvoiceWord(month.Invoices)
-                      + (month.Invoices > 0 ? "، يعني متوسط الفاتورة " + Money.FormatWithCurrency(month.Sales / month.Invoices) + "." : "."));
+                      + (month.Invoices > 0
+                          ? "، والفاتورة الواحدة طلعت " + Money.FormatWithCurrency(month.Sales / month.Invoices) + " في المتوسط."
+                          : "."));
 
             if (previous != null && previous.Sales > 0m)
             {
                 var change = month.Sales - previous.Sales;
                 var percent = Math.Abs(change) * 100m / previous.Sales;
                 lines.Add(change >= 0m
-                    ? "المبيعات زادت " + Money.FormatWithCurrency(change) + " عن " + previous.Label + " (" + percent.ToString("0.#", CultureInfo.InvariantCulture) + "%)."
-                    : "المبيعات قلت " + Money.FormatWithCurrency(-change) + " عن " + previous.Label + " (" + percent.ToString("0.#", CultureInfo.InvariantCulture) + "%).");
+                    ? "المبيعات زادت عن " + previous.Label + " بـ " + Money.FormatWithCurrency(change)
+                      + "، يعني " + percent.ToString("0.#", CultureInfo.InvariantCulture) + "% أكتر."
+                    : "المبيعات قلت عن " + previous.Label + " بـ " + Money.FormatWithCurrency(-change)
+                      + "، يعني " + percent.ToString("0.#", CultureInfo.InvariantCulture) + "% أقل.");
             }
             else if (previous != null && previous.Sales == 0m && month.Sales > 0m)
             {
-                lines.Add(previous.Label + " ماكانش فيه مبيعات، فالمقارنة معاه مش مفيدة.");
+                lines.Add("الشهر اللي فات (" + previous.Label + ") ماكانش فيه مبيعات، فمفيش مقارنة تتقال.");
             }
 
             var spent = month.Purchases + month.Expenses;
-            if (month.Sales > 0m)
-            {
-                var share = spent * 100m / month.Sales;
-                lines.Add("خرج " + Money.FormatWithCurrency(spent) + " مشتريات ومصروفات، يعني "
-                          + share.ToString("0.#", CultureInfo.InvariantCulture) + "% من المبيعات.");
-            }
-            else
-            {
-                lines.Add("خرج " + Money.FormatWithCurrency(spent) + " مشتريات ومصروفات.");
-            }
+            lines.Add(month.Sales > 0m
+                ? "خرج " + Money.FormatWithCurrency(spent) + " مشتريات ومصروفات، يعني "
+                  + (spent * 100m / month.Sales).ToString("0.#", CultureInfo.InvariantCulture) + "% من المبيعات."
+                : "خرج " + Money.FormatWithCurrency(spent) + " مشتريات ومصروفات.");
 
             lines.Add(month.Gross >= 0m
-                ? "الصافي بعد المشتريات والمصروفات " + Money.FormatWithCurrency(month.Gross) + "."
-                : "الصافي بالسالب " + Money.FormatWithCurrency(-month.Gross) + "، يعني الشهر كلف أكتر ما دخل.");
+                ? "فضل بعد المشتريات والمصروفات " + Money.FormatWithCurrency(month.Gross) + "."
+                : "الصافي بالسالب " + Money.FormatWithCurrency(-month.Gross) + "، يعني الشهر صرف أكتر ما دخل.");
 
             if (month.Discounts > 0m && month.Sales > 0m)
             {
                 var discountShare = month.Discounts * 100m / (month.Sales + month.Discounts);
-                lines.Add("الخصومات " + Money.FormatWithCurrency(month.Discounts) + "، يعني "
+                lines.Add("الخصومات كانت " + Money.FormatWithCurrency(month.Discounts) + "، يعني "
                           + discountShare.ToString("0.#", CultureInfo.InvariantCulture) + "% من قيمة البيع قبل الخصم.");
             }
 
             if (month.ClosedShifts > 0)
             {
                 if (Math.Abs(month.DrawerVariance) < 0.01m)
-                    lines.Add("الدرج اتقفل مطابق في " + month.ClosedShifts + " وردية.");
+                    lines.Add("الدرج اتقفل مطابق في " + ShiftWord(month.ClosedShifts) + ".");
                 else if (month.DrawerVariance > 0m)
-                    lines.Add("الدرج فيه زيادة " + Money.FormatWithCurrency(month.DrawerVariance) + " على المتوقع في " + month.ClosedShifts + " وردية مقفولة.");
+                    lines.Add("الدرج كان فيه زيادة " + Money.FormatWithCurrency(month.DrawerVariance) + " في " + ShiftWord(month.ClosedShifts) + ".");
                 else
-                    lines.Add("الدرج فيه عجز " + Money.FormatWithCurrency(-month.DrawerVariance) + " عن المتوقع في " + month.ClosedShifts + " وردية مقفولة.");
+                    lines.Add("الدرج كان فيه عجز " + Money.FormatWithCurrency(-month.DrawerVariance) + " في " + ShiftWord(month.ClosedShifts) + ".");
             }
             else
             {
-                lines.Add("مفيش وردية مقفولة في الشهر ده، فالدرج مش متحاسب عليه.");
+                lines.Add("مفيش وردية مقفولة الشهر ده، فالدرج لسه مااتحاسبش عليه.");
             }
 
             return lines;
         }
 
         /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
-        private static string InvoiceWord(int count)
+        private static string ShiftWord(int count)
         {
-            if (count == 1) return "فاتورة واحدة";
-            if (count == 2) return "فاتورتين";
-            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " فواتير";
-            return count.ToString(CultureInfo.InvariantCulture) + " فاتورة";
+            if (count == 1) return "وردية واحدة";
+            if (count == 2) return "ورديتين";
+            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " ورديات";
+            return count.ToString(CultureInfo.InvariantCulture) + " وردية";
+        }
+
+        /// <summary>The month names in order, so a test can hold them to their spelling.</summary>
+        public static string[] MonthNameList()
+        {
+            return (string[])MonthNames.Clone();
         }
 
         public static string ToCsv(IList<MonthRow> rows)
