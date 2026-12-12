@@ -112,6 +112,8 @@ namespace CafeCashier.Views
                 row.Children.Add(balance);
                 MovesPanel.Children.Add(row);
             }
+
+            ListRows.Shade(MovesPanel);
         }
 
         private void ExportMoves_Click(object sender, RoutedEventArgs e)
@@ -198,6 +200,8 @@ namespace CafeCashier.Views
                 border.Child = grid;
                 MaterialPanel.Children.Add(border);
             }
+
+            ListRows.Shade(MaterialPanel);
         }
 
         private void BuildSelectors(List<Material> materials)
@@ -279,6 +283,8 @@ namespace CafeCashier.Views
                 border.Child = grid;
                 RecipePanel.Children.Add(border);
             }
+
+            ListRows.Shade(RecipePanel);
         }
 
         private void LoadForEdit(Material material)
