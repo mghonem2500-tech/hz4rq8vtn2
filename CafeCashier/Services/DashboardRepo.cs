@@ -268,7 +268,7 @@ namespace CafeCashier.Services
             }
             else if (s.Sales > 0m && s.SameDayLastWeek == 0m)
             {
-                s.Insights.Add("مفيش مبيعات مسجّلة لنفس اليوم الأسبوع اللي فات، فالمقارنة مش متاحة.");
+                s.Insights.Add("لا توجد مبيعات مسجلة لنفس اليوم من الأسبوع الماضي، فالمقارنة غير متاحة.");
             }
 
             if (s.TrailingAverage > 0m && s.Sales > 0m)
@@ -300,13 +300,13 @@ namespace CafeCashier.Services
 
             if (s.TopByQuantity.Count > 0 && s.TopByQuantity[0].Value > 0m)
             {
-                s.Insights.Add("أكثر صنف ماشي النهاردة " + s.TopByQuantity[0].Name + " بعدد "
+                s.Insights.Add("أكثر صنف مبيعاً اليوم " + s.TopByQuantity[0].Name + " بعدد "
                     + ((int)s.TopByQuantity[0].Value).ToString(money) + ".");
             }
 
             if (s.SlowMovers.Count > 0)
             {
-                s.Insights.Add(s.SlowMovers[0].Name + " مفيش له مبيعات من أسبوع، يمكن تشيله من القائمة.");
+                s.Insights.Add(s.SlowMovers[0].Name + " لا توجد له مبيعات منذ أسبوع، ويمكن إزالته من القائمة.");
             }
 
             if (s.Expenses > 0m && s.TrailingAverage > 0m && s.Expenses > s.TrailingAverage * 0.25m)
@@ -320,7 +320,7 @@ namespace CafeCashier.Services
             }
             else if (s.RunningOut.Count > 0)
             {
-                s.Insights.Add(s.RunningOut[0] + " مش هيكفي الأسبوع على معدل الاستهلاك النهاردة.");
+                s.Insights.Add(s.RunningOut[0] + " لن يكفي الأسبوع بمعدل الاستهلاك الحالي.");
             }
 
             if (s.RentalsRunning > 0)
@@ -340,11 +340,11 @@ namespace CafeCashier.Services
 
             if (!s.ShiftOpen)
             {
-                s.Insights.Add("مفيش وردية مفتوحة، فلازم تفتح وردية قبل أي بيع.");
+                s.Insights.Add("لا توجد وردية مفتوحة، ويجب فتح وردية قبل أي بيع.");
             }
             else if (s.Orders > 0 && s.Discounts > s.Sales * 0.1m)
             {
-                s.Insights.Add("الخصومات النهاردة " + Money.Format(s.Discounts) + " جنيه، أكتر من ١٠٪ من المبيعات.");
+                s.Insights.Add("خصومات اليوم " + Money.Format(s.Discounts) + " جنيه، أكثر من 10٪ من المبيعات.");
             }
         }
     }
