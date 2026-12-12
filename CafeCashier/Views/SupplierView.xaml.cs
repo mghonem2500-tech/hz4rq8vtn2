@@ -122,6 +122,8 @@ namespace CafeCashier.Views
                 }
             }
 
+            ListRows.Shade(StatementPanel);
+
             var lastPurchase = PurchaseRepo.ForSupplier(supplier.Id, 1);
             ReturnButton.IsEnabled = lastPurchase.Count > 0;
             ReturnHint.Text = lastPurchase.Count == 0
