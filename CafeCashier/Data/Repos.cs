@@ -82,7 +82,8 @@ namespace CafeCashier.Data
                 Section = Db.S(r, "section"),
                 Capacity = Db.I(r, "capacity"),
                 CustomerName = Db.S(r, "customer_name"),
-                SortOrder = Db.I(r, "sort_order")
+                SortOrder = Db.I(r, "sort_order"),
+                IsActive = Db.I(r, "is_active") != 0
             };
         }
 
@@ -94,6 +95,94 @@ namespace CafeCashier.Data
         public static CafeTable Get(string id)
         {
             return Db.QuerySingle("SELECT * FROM cafe_tables WHERE id = @p0", Map, id);
+        }
+
+        /// <summary>Every table, including the ones taken off the floor, for the management screen.</summary>
+        public static List<CafeTable> AllWithInactive()
+        {
+            return Db.Query("SELECT * FROM cafe_tables ORDER BY sort_order, name", Map);
+        }
+
+        public static List<string> Sections()
+        {
+            return Db.Query("SELECT name FROM sections ORDER BY sort_order, name", r => r.GetString(0));
+        }
+
+        public static void AddSection(string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) throw new InvalidOperationException("اكتب اسم القسم");
+            if (Sections().Exists(x => string.Equals(x, name, StringComparison.Ordinal)))
+                throw new InvalidOperationException("يوجد قسم بنفس الاسم");
+            var order = Db.ScalarInt("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM sections");
+            Db.Exec("INSERT INTO sections(id, name, sort_order) VALUES(@p0, @p1, @p2)",
+                "sec_" + Guid.NewGuid().ToString("N").Substring(0, 10), name, order);
+        }
+
+        /// <summary>Renames a section and carries every table in it along.</summary>
+        public static void RenameSection(string from, string to)
+        {
+            to = (to ?? "").Trim();
+            if (to.Length == 0) throw new InvalidOperationException("اكتب اسم القسم");
+            if (string.Equals(from, to, StringComparison.Ordinal)) return;
+            if (Sections().Exists(x => string.Equals(x, to, StringComparison.Ordinal)))
+                throw new InvalidOperationException("يوجد قسم بنفس الاسم");
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, "UPDATE sections SET name = @p0 WHERE name = @p1", to, from))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET section = @p0, updated_at = @p1 WHERE section = @p2", to, DateTime.Now, from))
+                    cmd.ExecuteNonQuery();
+            });
+        }
+
+        public static void DeleteSection(string name)
+        {
+            var used = Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE section = @p0 AND is_active = 1", name);
+            if (used > 0) throw new InvalidOperationException("القسم فيه " + used + " ترابيزة. انقلها أو احذفها أولاً.");
+            Db.Exec("DELETE FROM sections WHERE name = @p0", name);
+        }
+
+        public static string AddTable(string name, string section, int capacity, string type)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) throw new InvalidOperationException("اكتب اسم الترابيزة");
+            if (Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE name = @p0 AND is_active = 1", name) > 0)
+                throw new InvalidOperationException("يوجد ترابيزة بنفس الاسم");
+            if (capacity < 1) capacity = 1;
+            var order = Db.ScalarInt("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM cafe_tables");
+            var id = "t_" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            Db.Exec(@"INSERT INTO cafe_tables(id, name, type, section, capacity, customer_name, sort_order, is_active, created_at, updated_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, '', @p5, 1, @p6, @p6)",
+                id, name, string.IsNullOrEmpty(type) ? "regular" : type, section ?? "", capacity, order, DateTime.Now);
+            return id;
+        }
+
+        public static void UpdateTable(string id, string name, string section, int capacity, int sortOrder)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) throw new InvalidOperationException("اكتب اسم الترابيزة");
+            if (capacity < 1) capacity = 1;
+            Db.Exec("UPDATE cafe_tables SET name = @p0, section = @p1, capacity = @p2, sort_order = @p3, updated_at = @p4 WHERE id = @p5",
+                name, section ?? "", capacity, sortOrder, DateTime.Now, id);
+        }
+
+        /// <summary>
+        /// Takes a table off the floor without touching a single sale: the history stays, the table
+        /// just stops appearing where a cashier picks one.
+        /// </summary>
+        public static void DeactivateTable(string id)
+        {
+            var open = Db.ScalarInt("SELECT COUNT(*) FROM order_lines WHERE table_id = @p0", id);
+            if (open > 0) throw new InvalidOperationException("على الترابيزة طلب مفتوح. حصّله أو ألغيه أولاً.");
+            var rentals = Db.ScalarInt("SELECT COUNT(*) FROM rentals WHERE table_id = @p0 AND status = 'active'", id);
+            if (rentals > 0) throw new InvalidOperationException("على الترابيزة وقت شغال. أوقفه أولاً.");
+            Db.Exec("UPDATE cafe_tables SET is_active = 0, updated_at = @p0 WHERE id = @p1", DateTime.Now, id);
+        }
+
+        public static void ActivateTable(string id)
+        {
+            Db.Exec("UPDATE cafe_tables SET is_active = 1, updated_at = @p0 WHERE id = @p1", DateTime.Now, id);
         }
 
         public static void SetCustomer(string tableId, string customerName)
