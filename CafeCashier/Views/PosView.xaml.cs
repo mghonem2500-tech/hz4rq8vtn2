@@ -572,7 +572,7 @@ namespace CafeCashier.Views
             _settleCustomer = phone.Length == 0 ? null : CustomerRepo.ByPhone(phone);
             if (phone.Length == 0) CustomerHint.Text = "";
             else if (_settleCustomer == null) CustomerHint.Text = "مفيش عميل بالرقم ده، والفاتورة هتتحسب من غير نقاط.";
-            else CustomerHint.Text = _settleCustomer.Name + " · عنده " + Money.Qty(_settleCustomer.Points) + " نقطة";
+            else CustomerHint.Text = _settleCustomer.Name + " · عنده " + CustomerRepo.PointsWord(_settleCustomer.Points);
         }
 
         private void CancelSettle_Click(object sender, RoutedEventArgs e)
@@ -636,7 +636,7 @@ namespace CafeCashier.Views
                     {
                         var earned = CustomerRepo.Earn(_settleCustomer.Id, receipt.Total, receipt.InvoiceNo, "");
                         if (earned > 0m)
-                            Messages.Info("نقاط العميل", "اتضاف " + Money.Qty(earned) + " نقطة لـ " + _settleCustomer.Name + ".");
+                            Messages.Info("نقاط العميل", "اتضاف " + CustomerRepo.PointsWord(earned) + " لـ " + _settleCustomer.Name + ".");
                     }
                     catch (Exception ex)
                     {
