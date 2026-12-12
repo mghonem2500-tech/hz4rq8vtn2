@@ -270,6 +270,7 @@ namespace CafeCashier
                 CheckSectionsAndTables(shift);
                 CheckShiftCloseSlip(shift);
                 CheckStockMoves(shift);
+                CheckKitchen(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1094,6 +1095,48 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// The kitchen board moves a line along without touching money or stock: a new line arrives
+        /// as جديد, each tap moves it one step, and the day's takings do not move at all.
+        /// </summary>
+        private static void CheckKitchen(Shift shift)
+        {
+            var table = TableRepo.All()[2];
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            OrderRepo.Clear(table.Id);
+            var salesBefore = ReportRepo.SalesTotal(BusinessDate.Key(), BusinessDate.Key());
+            var stockBefore = Db.ScalarDecimal("SELECT COALESCE(SUM(stock), 0) FROM materials");
+
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 2m, "بدون سكر", shift.ShiftId);
+            KitchenLine line = null;
+            foreach (var row in KitchenRepo.Open()) if (row.TableId == table.Id) { line = row; break; }
+            Check("a new order line reaches the kitchen", line != null);
+            Check("it arrives as جديد", line != null && line.StateLabel == "جديد", line == null ? "" : line.StateLabel);
+            Check("it carries the table name", line != null && !string.IsNullOrEmpty(line.TableName));
+            Check("it carries the note", line != null && line.Notes == "بدون سكر");
+
+            var newBefore = KitchenRepo.NewCount();
+            KitchenRepo.SetState(line.Id, KitchenRepo.Next(line.State));
+            KitchenLine afterTap = null;
+            foreach (var row in KitchenRepo.Open()) if (row.Id == line.Id) { afterTap = row; break; }
+            Check("one tap moves it to تحت التحضير", afterTap != null && afterTap.StateLabel == "تحت التحضير");
+            Check("the new count drops when it moves on", KitchenRepo.NewCount() == newBefore - 1);
+
+            KitchenRepo.SetState(line.Id, "ready");
+            KitchenLine readyLine = null;
+            foreach (var row in KitchenRepo.Open()) if (row.Id == line.Id) { readyLine = row; break; }
+            Check("it can be marked جاهز", readyLine != null && readyLine.StateLabel == "جاهز");
+
+            CheckMoney("the kitchen does not move the day's takings", ReportRepo.SalesTotal(BusinessDate.Key(), BusinessDate.Key()), salesBefore);
+            CheckMoney("the kitchen does not move stock", Db.ScalarDecimal("SELECT COALESCE(SUM(stock), 0) FROM materials"), stockBefore);
+
+            KitchenRepo.SetState(line.Id, "served");
+            var stillOpen = false;
+            foreach (var row in KitchenRepo.Open()) if (row.Id == line.Id) stillOpen = true;
+            Check("a served line leaves the kitchen board", !stillOpen);
+            OrderRepo.Clear(table.Id);
+        }
+
+        /// <summary>
         /// Every way stock moves has to leave a line behind: a sale takes, a return gives back, a
         /// hand edit says so, and the CSV carries one row per movement for Excel.
         /// </summary>
@@ -1437,6 +1480,12 @@ namespace CafeCashier
                 Db.Exec("UPDATE materials SET low_stock = 9999 WHERE id = @p0", first.Id);
                 var v = new InventoryView();
                 v.Refresh();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "51-1024-kitchen", delegate
+            {
+                var v = new KitchenView();
+                v.Load();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "49-1024-inventory", delegate
