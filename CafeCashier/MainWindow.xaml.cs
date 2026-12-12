@@ -293,6 +293,7 @@ namespace CafeCashier
             NavInventory.Visibility = Visible(Session.Can(Permissions.Inventory));
             NavPurchases.Visibility = Visible(Session.Can(Permissions.Purchases));
             NavReports.Visibility = Visible(Session.Can(Permissions.Reports));
+            NavShiftReport.Visibility = Visible(Session.Can(Permissions.Reports));
             NavTreasury.Visibility = Visible(Session.Can(Permissions.Treasury));
             NavExpenses.Visibility = Visible(Session.Can(Permissions.Expenses));
             NavStaff.Visibility = Visible(Session.Can(Permissions.Staff));
@@ -339,6 +340,7 @@ namespace CafeCashier
                 { Permissions.Inventory, NavInventory },
                 { Permissions.Purchases, NavPurchases },
                 { Permissions.Reports, NavReports },
+                { "shiftreport", NavShiftReport },
                 { Permissions.Treasury, NavTreasury },
                 { Permissions.Expenses, NavExpenses },
                 { Permissions.Staff, NavStaff },
@@ -582,6 +584,15 @@ namespace CafeCashier
             RefreshHeader();
         }
 
+        public void ShowShiftReport()
+        {
+            SetActive("shiftreport");
+            var view = new ShiftReportView();
+            ContentHost.Content = view;
+            view.Refresh();
+            RefreshHeader();
+        }
+
         public void ShowTreasury()
         {
             SetActive(Permissions.Treasury);
@@ -613,6 +624,7 @@ namespace CafeCashier
         private void NavInventory_Click(object sender, RoutedEventArgs e) { ShowInventory(); }
         private void NavPurchases_Click(object sender, RoutedEventArgs e) { ShowPurchases(); }
         private void NavReports_Click(object sender, RoutedEventArgs e) { ShowReports(); }
+        private void NavShiftReport_Click(object sender, RoutedEventArgs e) { ShowShiftReport(); }
         private void NavTreasury_Click(object sender, RoutedEventArgs e) { ShowTreasury(); }
         private void NavExpenses_Click(object sender, RoutedEventArgs e) { ShowExpenses(); }
         private void NavSettings_Click(object sender, RoutedEventArgs e) { ShowSettings(); }
