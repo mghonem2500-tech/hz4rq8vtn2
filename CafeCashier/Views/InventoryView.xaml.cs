@@ -130,6 +130,8 @@ namespace CafeCashier.Views
         private void BuildMaterialRows(List<Material> materials)
         {
             MaterialPanel.Children.Clear();
+            if (MaterialTitle != null)
+                MaterialTitle.Text = materials.Count == 0 ? "المواد" : "المواد · " + materials.Count.ToString();
 
             if (materials.Count == 0)
             {
