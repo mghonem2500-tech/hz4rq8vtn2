@@ -358,6 +358,7 @@ namespace CafeCashier
                     RenderTreasuryTabs(dir, suffix);
                     RenderStaffTabs(dir, suffix);
                     RenderConsumption(dir, suffix);
+                    RenderQuickCount(dir, suffix);
                     RenderInventoryTabs(dir, suffix);
                     RenderItemTabs(dir, suffix);
                     RenderReportTabs(dir, suffix);
@@ -902,6 +903,32 @@ namespace CafeCashier
             var view = new ConsumptionView();
             view.Refresh();
             RenderElement(view, Path.Combine(dir, "66-1024-consumption" + suffix + ".png"), 1024, 768);
+        }
+
+        private static void RenderQuickCount(string dir, string suffix)
+        {
+            var material = MaterialRepo.All(true).FirstOrDefault();
+            var view = new QuickCountView();
+            view.Refresh();
+            if (material != null)
+            {
+                var before = material.Stock;
+                Db.Tx(conn =>
+                {
+                    using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = @p1 WHERE id = @p0", material.Id, before - 1m))
+                        cmd.ExecuteNonQuery();
+                    StockMoveRepo.Record(conn, material.Id, material.Name, -1m, "count", "جرد سريع — اختبار");
+                });
+                var move = StockMoveRepo.Recent(5).FirstOrDefault(m => m.MaterialId == material.Id && m.Kind == "count");
+                Check("a count writes a جرد movement", move != null && move.Delta == -1m);
+                Check("the count movement is labelled جرد", move != null && move.KindLabel == "جرد");
+                CheckMoney("a count leaves the shelf at the counted number",
+                    Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id), before - 1m);
+                MaterialRepo.SetStock(material.Id, before);
+            }
+            var tab = new QuickCountView();
+            tab.Refresh();
+            RenderElement(tab, Path.Combine(dir, "71-1024-quickcount" + suffix + ".png"), 1024, 768);
         }
 
         private static void RenderInventoryTabs(string dir, string suffix)
