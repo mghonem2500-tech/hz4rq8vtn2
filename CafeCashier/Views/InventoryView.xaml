@@ -24,7 +24,7 @@
         <StackPanel>
         <Grid VerticalAlignment="Top" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="400" />
+                <ColumnDefinition Width="340" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -79,12 +79,12 @@
                     <Grid Grid.Row="1" Margin="4,0,4,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="70" />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="96" />
-                            <ColumnDefinition Width="104" />
-                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="58" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="84" />
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="68" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="المادة" Style="{StaticResource Muted}" FontSize="11" Margin="4,0,4,0" />
                         <TextBlock Grid.Column="1" Text="الوحدة" Style="{StaticResource Muted}" FontSize="11" TextAlignment="Left" Margin="4,0,4,0" />
