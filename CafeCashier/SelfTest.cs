@@ -267,6 +267,7 @@ namespace CafeCashier
                 CheckCounterSale(shift);
                 CheckReturn(shift);
                 CheckPartialPayment(shift);
+                CheckPrepayAcrossShifts(shift);
 
                 Line("");
                 Line(_failures == 0 ? "RESULT: PASS" : "RESULT: FAIL (" + _failures + " failures)");
@@ -1087,6 +1088,39 @@ namespace CafeCashier
             try { PaymentRepo.Take(table.Id, 5m, "cash", shift); }
             catch (InvalidOperationException) { refused = true; }
             Check("part payment refuses a table with no bill", refused);
+        }
+
+        /// <summary>
+        /// A prepayment has to outlive the shift it was taken in: the table keeps its balance after
+        /// the shift closes, and the next shift takes only the rest, so the day counts the sale once.
+        /// </summary>
+        private static void CheckPrepayAcrossShifts(Shift shift)
+        {
+            var today = BusinessDate.Key();
+            var table = TableRepo.All()[1];
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            OrderRepo.Clear(table.Id);
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 2m, "", shift.ShiftId);
+
+            var before = ShiftRepo.Totals(shift).ExpectedDrawer;
+            PaymentRepo.Take(table.Id, tea.Price, "cash", shift);
+            Check("prepayment lands in the shift's drawer at once",
+                ShiftRepo.Totals(shift).ExpectedDrawer - before == tea.Price);
+            Check("prepayment is written to the database, not held in memory",
+                Db.ScalarInt("SELECT COUNT(*) FROM table_payments WHERE table_id = @p0", table.Id) == 1);
+
+            ShiftRepo.Close(shift.ShiftId, ShiftRepo.Totals(shift).ExpectedDrawer);
+            var next = ShiftRepo.Open("تست وردية", 0m);
+            var nextBefore = ShiftRepo.Totals(next).ExpectedDrawer;
+            var salesBefore = ReportRepo.SalesTotal(today, today);
+
+            var receipt = SaleRepo.Settle(table.Id, "cash", 0m, next, "تست وردية");
+            Check("table still remembers the prepayment after the shift closed",
+                receipt != null && receipt.PaidEarlier == tea.Price);
+            CheckMoney("new shift takes only the rest",
+                ShiftRepo.Totals(next).ExpectedDrawer - nextBefore, tea.Price);
+            CheckMoney("the day counts the sale once across both shifts",
+                ReportRepo.SalesTotal(today, today) - salesBefore, tea.Price * 2m);
         }
 
         /// <summary>
