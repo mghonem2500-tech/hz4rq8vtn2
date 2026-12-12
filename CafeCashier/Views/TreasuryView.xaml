@@ -63,8 +63,14 @@
                         <Button x:Name="TransferButton" Grid.Column="2" Content="تحويل" Style="{StaticResource PrimaryButton}"
                                 Padding="20,8" IsEnabled="False" Click="Transfer_Click" />
                     </Grid>
-                    <TextBox x:Name="TransferNoteBox" Height="32" VerticalContentAlignment="Center" Margin="0,8,0,0"
-                             ToolTip="البيان" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="البيان" Style="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBox x:Name="TransferNoteBox" Grid.Column="1" Height="32" VerticalContentAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Border>
             </StackPanel>
