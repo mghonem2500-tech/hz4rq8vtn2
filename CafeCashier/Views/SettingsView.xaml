@@ -21,8 +21,8 @@
 
             <TabItem Header="النشاط">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <svc:ResponsivePanel MinItemWidth="340" Gap="12" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                    <svc:ResponsivePanel MinItemWidth="340" Gap="12">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="بيانات النشاط" Style="{StaticResource H2}" Margin="0,0,0,16" />
                                 <svc:ResponsivePanel MinItemWidth="190" Gap="16">
@@ -44,10 +44,10 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="لوجو النشاط" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                                <TextBlock Text="بيظهر أعلى البرنامج وعلى الفاتورة."
+                                <TextBlock Text="يظهر أعلى البرنامج وعلى الفاتورة."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
                                 <Border Width="112" Height="112" CornerRadius="14" Background="{DynamicResource SurfaceAltBrush}"
                                         BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" ClipToBounds="True"
@@ -64,7 +64,7 @@
                                     <Button x:Name="ClearLogoButton" Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="8,0,0,0"
                                             Foreground="{DynamicResource DangerBrush}" IsEnabled="False" Click="ClearLogo_Click" />
                                 </StackPanel>
-                                <TextBlock Text="PNG أو JPG، ومقاس مربع زي 512×512 لأفضل طباعة."
+                                <TextBlock Text="PNG أو JPG، وبمقاس مربع مثل 512×512 لأفضل طباعة."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
                             </StackPanel>
                         </Border>
@@ -74,8 +74,8 @@
 
             <TabItem Header="الطباعة">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <svc:ResponsivePanel MinItemWidth="340" Gap="12" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                    <svc:ResponsivePanel MinItemWidth="340" Gap="12">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="طابعة الفواتير" Style="{StaticResource H2}" Margin="0,0,0,16" />
                                 <TextBlock Text="الطابعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
@@ -109,10 +109,10 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="تجربة الطباعة" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                                <TextBlock Text="اطبع فاتورة تجريبية على الطابعة المختارة واتأكد إن العربي طالع صح."
+                                <TextBlock Text="اطبع فاتورة تجريبية على الطابعة المختارة للتأكد من ظهور العربية بشكل صحيح."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
                                 <Button Content="طباعة فاتورة تجريبية" Style="{StaticResource GhostButton}" Padding="16,8"
                                         HorizontalAlignment="Left" Click="TestPrint_Click" />
@@ -127,7 +127,7 @@
             <TabItem Header="البيع">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <svc:ResponsivePanel MinItemWidth="300" Gap="12" VerticalAlignment="Center">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="أسعار الإيجار" Style="{StaticResource H2}" Margin="0,0,0,14" />
                                 <TextBlock Text="سعر نصف ساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
@@ -139,7 +139,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="قواعد البيع" Style="{StaticResource H2}" Margin="0,0,0,10" />
                                 <CheckBox x:Name="NegativeStockCheck" Content="السماح بالبيع بدون رصيد في المخزون"
@@ -149,7 +149,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="الخصم والضريبة" Style="{StaticResource H2}" Margin="0,0,0,10" />
                                 <CheckBox x:Name="DiscountEnabledCheck" Content="تشغيل الخصم على الفاتورة"
@@ -160,9 +160,9 @@
                                           Foreground="{DynamicResource TextBrush}" Margin="0,2,0,8" />
                                 <TextBlock Text="نسبة الضريبة %" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                                 <TextBox x:Name="TaxPercentBox" Height="38" VerticalContentAlignment="Center" Tag="num" />
-                                <TextBlock Text="الضريبة تتحسب على الصافي بعد الخصم، وتتسجل نسبتها مع كل صنف، فالفواتير القديمة تفضل بنسبتها. ومش بتتطبق غير لما النسبة تكون أكبر من صفر."
+                                <TextBlock Text="تُحسب الضريبة على الصافي بعد الخصم، وتُسجَّل نسبتها مع كل صنف، فتبقى الفواتير القديمة بنسبتها. ولا تُطبَّق إلا إذا كانت النسبة أكبر من صفر."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
-                                <TextBlock Text="النسبة صفر معناها إن الخصم مسموح من غير مبلغ مبدئي، والكاشير بيكتبه بنفسه."
+                                <TextBlock Text="النسبة صفر تعني أن الخصم مسموح دون مبلغ مبدئي، ويكتبه الكاشير بنفسه."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
                             </StackPanel>
                         </Border>
@@ -172,8 +172,8 @@
 
             <TabItem Header="يوم العمل والوردية">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <svc:ResponsivePanel MinItemWidth="340" Gap="12" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                    <svc:ResponsivePanel MinItemWidth="340" Gap="12">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="يوم العمل" Style="{StaticResource H2}" Margin="0,0,0,14" />
                                 <svc:ResponsivePanel MinItemWidth="160" Gap="16">
@@ -182,20 +182,20 @@
                                         <ComboBox x:Name="DayStartBox" Height="36" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="لحد الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                        <TextBlock Text="إلى الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                                         <ComboBox x:Name="DayEndBox" Height="36" />
                                     </StackPanel>
                                 </svc:ResponsivePanel>
                                 <TextBlock x:Name="DayWindowText" Text="" Style="{StaticResource Muted}" FontSize="12"
                                            TextWrapping="Wrap" Margin="0,10,0,0" />
-                                <TextBlock Text="أي بيع أو مصروف خارج هذه الساعات يتحسب على يوم العمل المفتوح حالياً، مش يوم جديد. تغيير الساعات مبيغيّرش تواريخ الفواتير القديمة، بيأثر على التسجيل الجديد بس."
+                                <TextBlock Text="أي بيع أو مصروف خارج هذه الساعات يُحتسب على يوم العمل المفتوح حالياً، وليس يوماً جديداً. تغيير الساعات لا يغيّر تواريخ الفواتير القديمة، ويؤثر على التسجيل الجديد فقط."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,10" />
                                 <Button Content="حفظ يوم العمل" Style="{StaticResource GhostButton}" Padding="14,7"
                                         HorizontalAlignment="Left" Click="SaveDayWindow_Click" />
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="الوردية والنسخ" Style="{StaticResource H2}" Margin="0,0,0,10" />
                                 <CheckBox x:Name="BackupCheck" Content="نسخة احتياطية تلقائية يومياً"
@@ -210,8 +210,8 @@
 
             <TabItem Header="الشبكة والأجهزة">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <svc:ResponsivePanel MinItemWidth="340" Gap="12" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                    <svc:ResponsivePanel MinItemWidth="340" Gap="12">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="الشبكة والهواتف" Style="{StaticResource H2}" Margin="0,0,0,10" />
                                 <TextBlock Text="شغّل الخادم على هذا الجهاز، ثم افتح العنوان الظاهر من متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل."
@@ -239,7 +239,7 @@
                                             <TextBlock x:Name="NetTokenText" Text="" FontSize="18" FontWeight="Bold"
                                                        Foreground="{DynamicResource BrassBrush}" Margin="0,2,0,0" />
                                         </StackPanel>
-                                        <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="6" VerticalAlignment="Top">
+                                        <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="6">
                                             <Image x:Name="QrImage" Width="112" Height="112" Stretch="Uniform" />
                                         </Border>
                                     </Grid>
@@ -265,8 +265,8 @@
 
             <TabItem Header="البيانات">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <svc:ResponsivePanel MinItemWidth="340" Gap="12" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                    <svc:ResponsivePanel MinItemWidth="340" Gap="12">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="النسخ والملفات" Style="{StaticResource H2}" Margin="0,0,0,12" />
                                 <Button Content="نسخة احتياطية الآن" Style="{StaticResource GhostButton}" Margin="0,0,0,8"
@@ -283,8 +283,8 @@
 
             <TabItem Header="المظهر والبرنامج">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <svc:ResponsivePanel MinItemWidth="340" Gap="12" VerticalAlignment="Top">
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                    <svc:ResponsivePanel MinItemWidth="340" Gap="12">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="المظهر" Style="{StaticResource H2}" Margin="0,0,0,14" />
                                 <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
@@ -299,7 +299,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" VerticalAlignment="Top">
+                        <Border Style="{StaticResource Card}" Padding="22">
                             <StackPanel>
                                 <TextBlock Text="الإدخال باللمس" Style="{StaticResource H2}" Margin="0,0,0,8" />
                                 <TextBlock Text="لوحة أرقام ولوحة حروف تظهران فوق الشاشة عند لمس أي حقل، ويمكن سحبهما وتكبير حجمهما."
