@@ -58,7 +58,7 @@ namespace CafeCashier.Views
 
         public void Refresh()
         {
-            BalanceText.Text = "رصيد الخزنة الآن: " + Money.FormatWithCurrency(TreasuryRepo.Balance());
+            BalanceText.Text = "رصيد الخزنة الآن: " + Ltr(Money.FormatWithCurrency(TreasuryRepo.Balance()));
             UpdateTransferHint();
 
             if (MonthBox.SelectedIndex < 0 || YearBox.SelectedItem == null) return;
@@ -70,17 +70,26 @@ namespace CafeCashier.Views
             var transfer = days.Sum(d => d.Transfer);
             var expenses = days.Sum(d => d.Expenses);
             var receipts = days.Sum(d => d.Receipt);
-            CashText.Text = Money.FormatWithCurrency(cash);
-            TransferText.Text = Money.FormatWithCurrency(transfer);
-            ExpensesText.Text = Money.FormatWithCurrency(expenses);
-            NetText.Text = Money.FormatWithCurrency(cash + transfer - expenses);
-            ManagerText.Text = Money.FormatWithCurrency(cash + transfer - expenses - receipts);
+            CashText.Text = Ltr(Money.FormatWithCurrency(cash));
+            TransferText.Text = Ltr(Money.FormatWithCurrency(transfer));
+            ExpensesText.Text = Ltr(Money.FormatWithCurrency(expenses));
+            NetText.Text = Ltr(Money.FormatWithCurrency(cash + transfer - expenses));
+            ManagerText.Text = Ltr(Money.FormatWithCurrency(cash + transfer - expenses - receipts));
             PeriodHint.Text = "من " + from + " إلى " + to + " · استُلم للمدير " + Money.FormatWithCurrency(receipts);
 
             BuildDays(days);
             BuildOps();
             BuildReceipts();
             BuildAdminExpenses(from, to);
+        }
+
+        /// <summary>
+        /// A minus in front of a number, not behind it: Arabic reads right to left, so a bare minus
+        /// ends up on the wrong side of the digits unless the number is marked as a left-to-right run.
+        /// </summary>
+        private static string Ltr(string text)
+        {
+            return "\u200E" + text + "\u200E";
         }
 
         private Brush Brush(string key)
@@ -152,12 +161,12 @@ namespace CafeCashier.Views
                 var cells = new[]
                 {
                     Cell(day.BusinessDate, "TextBrush", ColumnWidth(0), false, true),
-                    Cell(Money.Format(day.Cash), "TextBrush", ColumnWidth(1), false, false),
-                    Cell(Money.Format(day.Transfer), "TextBrush", ColumnWidth(2), false, false),
-                    Cell(Money.Format(day.Expenses), "DangerBrush", ColumnWidth(3), false, false),
-                    Cell(Money.Format(day.Net), "TextBrush", ColumnWidth(4), true, false),
-                    Cell(Money.Format(day.Receipt), "SuccessBrush", ColumnWidth(5), false, false),
-                    Cell(Money.Format(day.Remaining), day.Due ? "DangerBrush" : "MutedBrush", ColumnWidth(6), true, false)
+                    Cell(Ltr(Money.Format(day.Cash)), "TextBrush", ColumnWidth(1), false, false),
+                    Cell(Ltr(Money.Format(day.Transfer)), "TextBrush", ColumnWidth(2), false, false),
+                    Cell(Ltr(Money.Format(day.Expenses)), "DangerBrush", ColumnWidth(3), false, false),
+                    Cell(Ltr(Money.Format(day.Net)), "TextBrush", ColumnWidth(4), true, false),
+                    Cell(Ltr(Money.Format(day.Receipt)), "SuccessBrush", ColumnWidth(5), false, false),
+                    Cell(Ltr(Money.Format(day.Remaining)), day.Due ? "DangerBrush" : "MutedBrush", ColumnWidth(6), true, false)
                 };
                 for (var i = 0; i < cells.Length; i++)
                 {
@@ -209,10 +218,10 @@ namespace CafeCashier.Views
         {
             switch (index)
             {
-                case 0: return 84;
-                case 4: return 76;
-                case 6: return 76;
-                default: return 68;
+                case 0: return 96;
+                case 4: return 78;
+                case 6: return 78;
+                default: return 70;
             }
         }
 
