@@ -1078,6 +1078,10 @@ namespace CafeCashier
             Check("return does not count as an invoice", ReportRepo.InvoiceCount(today, today) == invoices);
             Check("return writes a negative row on the invoice",
                 Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE invoice_no = @p0 AND kind = 'return' AND quantity < 0 AND line_total < 0", sale.InvoiceNo) == 1);
+            var slip = ReturnRepo.ReceiptFor(result, shift);
+            Check("refund receipt carries the amount", slip != null && slip.Total == tea.Price);
+            Check("refund receipt is titled as a return", slip != null && slip.Title == "إيصال استرجاع");
+            Check("refund receipt renders", CafeCashier.Services.ReceiptRenderer.Render(slip) != null);
             Check("return keeps the rest of the invoice",
                 ReturnRepo.Remaining(sale.InvoiceNo).Count == 1 && ReturnRepo.Remaining(sale.InvoiceNo)[0].Quantity == 2m);
 
