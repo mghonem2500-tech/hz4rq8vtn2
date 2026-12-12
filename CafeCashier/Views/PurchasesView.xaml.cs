@@ -191,7 +191,7 @@ namespace CafeCashier.Views
             var material = LineMaterialBox.SelectedItem as Material;
             if (material == null)
             {
-                MessageBox.Show("أضف مادة من صفحة المخزون أولاً.", "البنود", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("البنود", "أضف مادة من صفحة المخزون أولاً.");
                 return;
             }
 
@@ -199,7 +199,7 @@ namespace CafeCashier.Views
             var cost = Money.Parse(LineCostBox.Text);
             if (qty <= 0)
             {
-                MessageBox.Show("أدخل كمية صحيحة.", "البنود", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("البنود", "أدخل كمية صحيحة.");
                 return;
             }
             if (cost <= 0) cost = material.Cost;
@@ -222,12 +222,12 @@ namespace CafeCashier.Views
             var supplier = SupplierBox.SelectedItem as Supplier;
             if (supplier == null)
             {
-                MessageBox.Show("أضف مورداً أولاً.", "المورد", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("المورد", "أضف مورداً أولاً.");
                 return;
             }
             if (_lines.Count == 0)
             {
-                MessageBox.Show("أضف بنداً واحداً على الأقل.", "البنود", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("البنود", "أضف بنداً واحداً على الأقل.");
                 return;
             }
 
@@ -238,7 +238,7 @@ namespace CafeCashier.Views
             InvoiceBox.Text = "";
             PaidBox.Text = "0";
             Refresh();
-            MessageBox.Show("تم حفظ الفاتورة وإضافة الكميات إلى المخزون.", "تم", MessageBoxButton.OK, MessageBoxImage.Information);
+            Messages.Notice("تم حفظ الفاتورة وإضافة الكميات إلى المخزون.");
         }
 
         private void AddSupplier_Click(object sender, RoutedEventArgs e)
@@ -246,7 +246,7 @@ namespace CafeCashier.Views
             var name = (SupplierNameBox.Text ?? "").Trim();
             if (name.Length == 0)
             {
-                MessageBox.Show("أدخل اسم المورد.", "المورد", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("المورد", "أدخل اسم المورد.");
                 return;
             }
 
