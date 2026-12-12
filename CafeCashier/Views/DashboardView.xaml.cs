@@ -105,7 +105,7 @@ namespace CafeCashier.Views
             {
                 Pair("إيجارات شغالة", s.RentalsRunning.ToString(CultureInfo.InvariantCulture)),
                 Pair("أقدم إيجار شغال", s.RentalsRunning > 0
-                    ? Math.Max(1, s.OldestRentalMinutes).ToString(CultureInfo.InvariantCulture) + " دقيقة"
+                    ? ArabicWords.Minutes(Math.Max(1, s.OldestRentalMinutes))
                     : "—")
             }));
 
@@ -129,7 +129,7 @@ namespace CafeCashier.Views
 
             var staff = new List<KeyValuePair<string, string>>();
             foreach (var person in s.StaffToday)
-                staff.Add(Pair(person.Name, Money.Format(person.Value) + " · " + person.Count.ToString(CultureInfo.InvariantCulture) + " فاتورة"));
+                staff.Add(Pair(person.Name, Money.Format(person.Value) + " · " + ArabicWords.Invoices(person.Count)));
             if (staff.Count == 0) staff.Add(Pair("لا مبيعات مسجّلة", "—"));
             CardsPanel.Children.Add(Card("الموظفون", staff));
         }
