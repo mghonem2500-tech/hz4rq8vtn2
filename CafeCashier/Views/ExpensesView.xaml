@@ -33,7 +33,7 @@
                     <TextBlock Text="المبلغ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                     <TextBox x:Name="AmountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,16" />
 
-                    <Button Content="تسجيل المصروف" Style="{StaticResource PrimaryButton}" Padding="24,10" HorizontalAlignment="Left" Click="Add_Click" />
+                    <Button x:Name="AddButton" Content="تسجيل المصروف" Style="{StaticResource PrimaryButton}" Padding="24,10" HorizontalAlignment="Left" IsEnabled="False" Click="Add_Click" />
                 </StackPanel>
             </Border>
 
