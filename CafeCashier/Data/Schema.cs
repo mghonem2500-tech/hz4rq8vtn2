@@ -177,7 +177,8 @@ CREATE TABLE IF NOT EXISTS sales (
     business_date TEXT NOT NULL,
     closed_at TEXT NOT NULL,
     shift_id TEXT,
-    category TEXT DEFAULT ''
+    category TEXT DEFAULT '',
+    notes TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS invoice_seq (
     business_date TEXT PRIMARY KEY,
@@ -222,6 +223,7 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             }
 
             EnsureColumn(conn, "sales", "category", "TEXT DEFAULT ''");
+            EnsureColumn(conn, "sales", "notes", "TEXT DEFAULT ''");
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM items") == 0) SeedItems(conn);
