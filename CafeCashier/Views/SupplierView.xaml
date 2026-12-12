@@ -52,7 +52,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="كشف الحساب" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                    <TextBlock x:Name="StatementTitle" Grid.Row="0" Text="كشف الحساب" Style="{StaticResource H2}" Margin="0,0,0,10" />
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="StatementPanel" />
                     </ScrollViewer>
