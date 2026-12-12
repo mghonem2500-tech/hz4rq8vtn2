@@ -39,7 +39,7 @@ namespace CafeCashier
             catch { }
         }
 
-        private static void LogStep(string step)
+        internal static void LogStep(string step)
         {
             Log("step: " + step);
         }
@@ -123,7 +123,14 @@ namespace CafeCashier
                 // data first: a stable folder, a one-time copy of older data, a copy before the schema moves
                 splash.SetStatus("تجهيز البيانات…");
                 LogStep("prepare data");
-                AppData.Prepare();
+                try
+                {
+                    AppData.Prepare();
+                }
+                catch (Exception dataError)
+                {
+                    if (!RecoverFromDataFailure(dataError)) return;
+                }
                 LogStep("apply saved theme");
                 ThemeManager.ApplySaved();
                 LogStep("backup if due");
@@ -182,10 +189,70 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// A data file that cannot be opened must not end the process. The old file is moved aside
+        /// and a fresh one is created, so the program still opens and the shop's old data is still
+        /// on disk under a name it can be told about. Every step here is written to the log first.
+        /// </summary>
+        private static bool RecoverFromDataFailure(Exception first)
+        {
+            Log("data failure:" + Environment.NewLine + first);
+            string path = null;
+            try { path = Db.ResolvePath(); } catch { }
+            Log("data path: " + (path ?? "(unknown)"));
+
+            string movedTo = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                {
+                    movedTo = path + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                    File.Move(path, movedTo);
+                    foreach (var suffix in new[] { "-wal", "-shm" })
+                    {
+                        try
+                        {
+                            if (File.Exists(path + suffix)) File.Move(path + suffix, movedTo + suffix);
+                        }
+                        catch { }
+                    }
+                    Log("moved the unusable data file to " + movedTo);
+                }
+            }
+            catch (Exception moveError)
+            {
+                movedTo = null;
+                Log("could not move the data file aside:" + Environment.NewLine + moveError);
+            }
+
+            try
+            {
+                LogStep("prepare data (fresh file)");
+                AppData.Prepare();
+                LogStep("prepare data (fresh file) ok");
+                try
+                {
+                    MessageBox.Show(
+                        "تعذر فتح ملف البيانات القديم، فتم نقله جانباً وبدأ البرنامج بملف جديد.\n\n" +
+                        "الملف القديم محفوظ في:\n" + (movedTo ?? path ?? "(غير معروف)") + "\n\n" +
+                        first.Message,
+                        "ملف البيانات", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                catch { }
+                return true;
+            }
+            catch (Exception second)
+            {
+                Report("ملف البيانات: " + (path ?? "(غير معروف)"), second);
+                Shutdown(2);
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Logs the exception with its stack and tells the owner in a plain Windows box. Deliberately
         /// not the themed dialog: the themed dialog is one of the things that can be the failure.
         /// </summary>
-        private static void Report(string where, Exception ex)
+        internal static void Report(string where, Exception ex)
         {
             try
             {
