@@ -134,32 +134,37 @@ namespace CafeCashier.Views
         private void BuildPayrollRows()
         {
             PayrollPanel.Children.Clear();
-            var user = PayUserBox.SelectedItem as User;
-            if (user == null)
-            {
-                SalaryText.Text = Money.FormatWithCurrency(0m);
-                AdvanceText.Text = Money.FormatWithCurrency(0m);
-                UserTotalText.Text = Money.FormatWithCurrency(0m);
-                return;
-            }
 
-            var salaries = PayrollRepo.TotalFor(user.Id, "salary");
-            var advances = PayrollRepo.TotalFor(user.Id, "advance");
+            // the rows are the whole month for everybody, so they agree with the figures above them;
+            // the employee chosen in the form never filters this list, it only fills the form
+            var today = BusinessDate.Today(DateTime.Now);
+            var from = new DateTime(today.Year, today.Month, 1).ToString("yyyy-MM-dd");
+            var to = new DateTime(today.Year, today.Month, 1).AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd");
+
+            var salaries = PayrollRepo.SalariesBetween(from, to);
+            var advances = PayrollRepo.AdvancesBetween(from, to);
             SalaryText.Text = Money.FormatWithCurrency(salaries);
             AdvanceText.Text = Money.FormatWithCurrency(advances);
             UserTotalText.Text = Money.FormatWithCurrency(salaries - advances);
 
-            var rows = PayrollRepo.ForUser(user.Id, 20);
+            BuildEmployeeLine(from, to);
+
+            var rows = PayrollRepo.Between(from, to);
+            if (PayrollTitle != null)
+                PayrollTitle.Text = rows.Count == 0 ? "رواتب وسلف الشهر" : "رواتب وسلف الشهر · " + rows.Count.ToString();
             if (rows.Count == 0)
             {
                 PayrollPanel.Children.Add(new TextBlock
                 {
-                    Text = "لا توجد حركات لهذا الموظف.",
+                    Text = "لا توجد رواتب أو سلف مسجلة هذا الشهر.",
                     Foreground = (Brush)FindResource("MutedBrush"),
                     FontSize = 12
                 });
                 return;
             }
+
+            var names = new Dictionary<string, string>();
+            foreach (var user in UserRepo.All(false)) names[user.Id] = user.Name;
 
             foreach (var row in rows)
             {
@@ -170,18 +175,63 @@ namespace CafeCashier.Views
                     Padding = new Thickness(10, 6, 10, 6),
                     Margin = new Thickness(0, 0, 0, 5)
                 };
-                border.Child = new TextBlock
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                string name;
+                grid.Children.Add(new TextBlock
                 {
-                    Text = row.KindLabel + " · " + row.BusinessDate
-                        + (string.IsNullOrWhiteSpace(row.Notes) ? "" : " · " + row.Notes)
-                        + " · " + Money.FormatWithCurrency(row.Amount),
+                    Text = row.BusinessDate + " · " + row.KindLabel + " · "
+                           + (names.TryGetValue(row.UserId, out name) ? name : "موظف محذوف")
+                           + (string.IsNullOrWhiteSpace(row.Notes) ? "" : " · " + row.Notes),
                     FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("TextBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+
+                var amount = new TextBlock
+                {
+                    Text = Money.FormatWithCurrency(row.Amount),
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.SemiBold,
+                    MinWidth = 110,
+                    TextAlignment = TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Foreground = (Brush)FindResource(row.IsAdvance ? "DangerBrush" : "TextBrush")
                 };
+                Grid.SetColumn(amount, 1);
+                grid.Children.Add(amount);
+
+                border.Child = grid;
                 PayrollPanel.Children.Add(border);
             }
 
             ListRows.Shade(PayrollPanel);
+        }
+
+        /// <summary>
+        /// The chosen employee's own month and what is left of their daily consumption limit, shown
+        /// beside the field it belongs to instead of changing the totals above the list.
+        /// </summary>
+        private void BuildEmployeeLine(string from, string to)
+        {
+            if (EmployeeTotalText == null) return;
+            var user = PayUserBox.SelectedItem as User;
+            if (user == null)
+            {
+                EmployeeTotalText.Text = "أضف موظفاً أولاً.";
+                return;
+            }
+
+            var salaries = Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM payroll WHERE user_id = @p0 AND kind = 'salary' AND business_date >= @p1 AND business_date <= @p2", user.Id, from, to);
+            var advances = Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM payroll WHERE user_id = @p0 AND kind = 'advance' AND business_date >= @p1 AND business_date <= @p2", user.Id, from, to);
+            var limit = ConsumptionRepo.LimitFor(user.Id);
+            var left = ConsumptionRepo.RemainingToday(user.Id, BusinessDate.Key());
+            EmployeeTotalText.Text = "هذا الموظف هذا الشهر: رواتب " + Money.FormatWithCurrency(salaries)
+                + " · سلف " + Money.FormatWithCurrency(advances)
+                + (limit > 0m ? " · متبقي من حد اليوم " + Money.FormatWithCurrency(left) : " · لا حد استهلاك يومي");
         }
 
         /// <summary>The whole payroll history, not just the month, so a past payment is findable.</summary>
@@ -367,6 +417,364 @@ namespace CafeCashier.Views
             Refresh();
             if (StaffChanged != null) StaffChanged();
             Messages.Notice("تم تسجيل " + (kind == "advance" ? "السلفة" : "الراتب") + " وخرج المبلغ من الخزنة.");
+        }
+    }
+}
+
+namespace CafeCashier.Views
+{
+    /// <summary>
+    /// What the staff take from the shelf for themselves, on one page with no inner tabs: the daily
+    /// limits they are allowed, the form that records a consumption, and the record of what was
+    /// actually taken. Built in code so the page needs no markup of its own.
+    /// </summary>
+    public class ConsumptionView : UserControl
+    {
+        private readonly ComboBox _limitUser = new ComboBox { Height = 34 };
+        private readonly TextBox _limitBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Text = "0" };
+        private readonly StackPanel _limitList = new StackPanel();
+        private readonly ComboBox _userBox = new ComboBox { Height = 34 };
+        private readonly ComboBox _materialBox = new ComboBox { Height = 34 };
+        private readonly TextBox _qtyBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Text = "1" };
+        private readonly TextBox _noteBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _leftText = new TextBlock { FontSize = 11 };
+        private readonly TextBlock _totalText = new TextBlock();
+        private readonly TextBlock _logTitle = new TextBlock();
+        private readonly StackPanel _log = new StackPanel();
+
+        public ConsumptionView()
+        {
+            FlowDirection = FlowDirection.RightToLeft;
+            SetResourceReference(FontFamilyProperty, "AppFont");
+            Content = Build();
+            Loaded += (s, e) => Refresh();
+        }
+
+        private Style Style(string key)
+        {
+            return (Style)Application.Current.TryFindResource(key);
+        }
+
+        private Brush Brush(string key)
+        {
+            return (Brush)Application.Current.TryFindResource(key);
+        }
+
+        private FrameworkElement Build()
+        {
+            var root = new Grid { Margin = new Thickness(22, 18, 22, 18) };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+            head.Children.Add(new TextBlock { Text = "استهلاك الموظفين", Style = Style("H1") });
+            _totalText.Style = Style("Money");
+            _totalText.FontSize = 15;
+            _totalText.VerticalAlignment = VerticalAlignment.Center;
+            _totalText.Margin = new Thickness(16, 0, 0, 0);
+            head.Children.Add(_totalText);
+            Grid.SetRow(head, 0);
+            root.Children.Add(head);
+
+            var forms = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            forms.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            forms.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            forms.Children.Add(LimitCard());
+            var record = RecordCard();
+            Grid.SetColumn(record, 1);
+            forms.Children.Add(record);
+            Grid.SetRow(forms, 1);
+            root.Children.Add(forms);
+
+            var logCard = new Border { Style = Style("Card"), Padding = new Thickness(16), VerticalAlignment = VerticalAlignment.Top };
+            var logGrid = new Grid();
+            logGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            logGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _logTitle.Style = Style("H2");
+            _logTitle.Text = "سجل الاستهلاك";
+            _logTitle.Margin = new Thickness(0, 0, 0, 10);
+            logGrid.Children.Add(_logTitle);
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 330 };
+            scroll.Content = _log;
+            Grid.SetRow(scroll, 1);
+            logGrid.Children.Add(scroll);
+            logCard.Child = logGrid;
+            Grid.SetRow(logCard, 2);
+            root.Children.Add(logCard);
+
+            return root;
+        }
+
+        private FrameworkElement LimitCard()
+        {
+            var card = new Border { Style = Style("Card"), Padding = new Thickness(18), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top };
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = "الحد اليومي المسموح", Style = Style("H2"), Margin = new Thickness(0, 0, 0, 4) });
+            stack.Children.Add(new TextBlock
+            {
+                Text = "لكل موظف حد بالجنيه ليوم العمل. صفر يعني بلا حد.",
+                Style = Style("Muted"),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+            stack.Children.Add(Label("الموظف"));
+            _limitUser.Margin = new Thickness(0, 0, 0, 8);
+            stack.Children.Add(_limitUser);
+            stack.Children.Add(Label("الحد اليومي"));
+            _limitBox.Margin = new Thickness(0, 0, 0, 10);
+            stack.Children.Add(_limitBox);
+            var save = new Button
+            {
+                Content = "حفظ الحد",
+                Style = Style("PrimaryButton"),
+                Padding = new Thickness(20, 8, 20, 8),
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            save.Click += SaveLimit_Click;
+            stack.Children.Add(save);
+            stack.Children.Add(new Border { Height = 1, Background = Brush("BorderBrush2"), Margin = new Thickness(0, 12, 0, 10) });
+            stack.Children.Add(_limitList);
+            card.Child = stack;
+            return card;
+        }
+
+        private FrameworkElement RecordCard()
+        {
+            var card = new Border { Style = Style("Card"), Padding = new Thickness(18), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = "تسجيل استهلاك", Style = Style("H2"), Margin = new Thickness(0, 0, 0, 4) });
+            stack.Children.Add(new TextBlock
+            {
+                Text = "الكمية تخرج من المخزون مباشرة، وتُحسب على الموظف بقيمتها.",
+                Style = Style("Muted"),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+            stack.Children.Add(Label("الموظف"));
+            _userBox.Margin = new Thickness(0, 0, 0, 4);
+            _userBox.SelectionChanged += delegate { UpdateLeft(); };
+            stack.Children.Add(_userBox);
+            _leftText.Style = Style("Muted");
+            _leftText.Margin = new Thickness(0, 0, 0, 8);
+            _leftText.TextWrapping = TextWrapping.Wrap;
+            stack.Children.Add(_leftText);
+            stack.Children.Add(Label("الصنف"));
+            _materialBox.Margin = new Thickness(0, 0, 0, 8);
+            _materialBox.DisplayMemberPath = "Label";
+            stack.Children.Add(_materialBox);
+            stack.Children.Add(Label("الكمية"));
+            _qtyBox.Margin = new Thickness(0, 0, 0, 8);
+            stack.Children.Add(_qtyBox);
+            stack.Children.Add(Label("ملاحظة"));
+            _noteBox.Margin = new Thickness(0, 0, 0, 10);
+            stack.Children.Add(_noteBox);
+            var record = new Button
+            {
+                Content = "تسجيل الاستهلاك",
+                Style = Style("PrimaryButton"),
+                Padding = new Thickness(20, 8, 20, 8),
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            record.Click += Record_Click;
+            stack.Children.Add(record);
+            card.Child = stack;
+            return card;
+        }
+
+        private TextBlock Label(string text)
+        {
+            return new TextBlock { Text = text, Style = Style("Muted"), Margin = new Thickness(0, 0, 0, 6) };
+        }
+
+        public void Refresh()
+        {
+            var users = UserRepo.All(false);
+            var chosenLimit = _limitUser.SelectedValue as string;
+            var chosenUser = _userBox.SelectedValue as string;
+            _limitUser.ItemsSource = users;
+            _limitUser.SelectedValuePath = "Id";
+            _limitUser.DisplayMemberPath = "Name";
+            _userBox.ItemsSource = users;
+            _userBox.SelectedValuePath = "Id";
+            _userBox.DisplayMemberPath = "Name";
+            if (chosenLimit != null) _limitUser.SelectedValue = chosenLimit;
+            if (_limitUser.SelectedItem == null && users.Count > 0) _limitUser.SelectedIndex = 0;
+            if (chosenUser != null) _userBox.SelectedValue = chosenUser;
+            if (_userBox.SelectedItem == null && users.Count > 0) _userBox.SelectedIndex = 0;
+
+            var materials = MaterialRepo.All(false);
+            var chosenMaterial = _materialBox.SelectedValue as string;
+            _materialBox.ItemsSource = materials;
+            _materialBox.SelectedValuePath = "Id";
+            if (chosenMaterial != null) _materialBox.SelectedValue = chosenMaterial;
+            if (_materialBox.SelectedItem == null && materials.Count > 0) _materialBox.SelectedIndex = 0;
+
+            BuildLimits(users);
+            UpdateLeft();
+            BuildLog();
+        }
+
+        private void BuildLimits(List<User> users)
+        {
+            _limitList.Children.Clear();
+            if (users.Count == 0)
+            {
+                _limitList.Children.Add(new TextBlock { Text = "أضف موظفاً أولاً من صفحة الرواتب.", FontSize = 12, Foreground = Brush("MutedBrush") });
+                return;
+            }
+
+            foreach (var user in users)
+            {
+                var limit = ConsumptionRepo.LimitFor(user.Id);
+                var grid = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.Children.Add(new TextBlock
+                {
+                    Text = user.Name,
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Brush("TextBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                var value = new TextBlock
+                {
+                    Text = limit > 0m ? Money.FormatWithCurrency(limit) : "بلا حد",
+                    FontSize = 12,
+                    MinWidth = 100,
+                    TextAlignment = TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Brush(limit > 0m ? "TextBrush" : "MutedBrush")
+                };
+                Grid.SetColumn(value, 1);
+                grid.Children.Add(value);
+                _limitList.Children.Add(grid);
+            }
+        }
+
+        private void UpdateLeft()
+        {
+            var user = _userBox.SelectedItem as User;
+            if (user == null)
+            {
+                _leftText.Text = "أضف موظفاً أولاً.";
+                return;
+            }
+
+            var limit = ConsumptionRepo.LimitFor(user.Id);
+            _leftText.Text = limit <= 0m
+                ? "لا حد يومي لهذا الموظف."
+                : "متبقي من حد اليوم " + Money.FormatWithCurrency(ConsumptionRepo.RemainingToday(user.Id, BusinessDate.Key()))
+                  + " من " + Money.FormatWithCurrency(limit);
+        }
+
+        private void BuildLog()
+        {
+            _log.Children.Clear();
+            var today = BusinessDate.Today(DateTime.Now);
+            var from = new DateTime(today.Year, today.Month, 1).ToString("yyyy-MM-dd");
+            var to = new DateTime(today.Year, today.Month, 1).AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd");
+            var rows = ConsumptionRepo.Between(from, to);
+            var total = rows.Sum(r => r.Total);
+            _totalText.Text = "استهلاك الشهر " + Money.FormatWithCurrency(total);
+            _logTitle.Text = rows.Count == 0 ? "سجل الاستهلاك" : "سجل الاستهلاك · " + rows.Count.ToString();
+
+            if (rows.Count == 0)
+            {
+                _log.Children.Add(new TextBlock { Text = "لا يوجد استهلاك مسجل هذا الشهر.", FontSize = 12, Foreground = Brush("MutedBrush") });
+                return;
+            }
+
+            foreach (var row in rows)
+            {
+                var border = new Border
+                {
+                    Background = Brush("SurfaceAltBrush"),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Margin = new Thickness(0, 0, 0, 5)
+                };
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.Children.Add(new TextBlock
+                {
+                    Text = row.BusinessDate + " · " + row.UserName + " · " + row.MaterialName
+                           + " · " + Money.Qty(row.Qty) + " " + row.Unit
+                           + (string.IsNullOrWhiteSpace(row.Notes) ? "" : " · " + row.Notes),
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Brush("TextBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                var amount = new TextBlock
+                {
+                    Text = Money.FormatWithCurrency(row.Total),
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.SemiBold,
+                    MinWidth = 110,
+                    TextAlignment = TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Brush("DangerBrush")
+                };
+                Grid.SetColumn(amount, 1);
+                grid.Children.Add(amount);
+                border.Child = grid;
+                _log.Children.Add(border);
+            }
+
+            ListRows.Shade(_log);
+        }
+
+        private void SaveLimit_Click(object sender, RoutedEventArgs e)
+        {
+            var user = _limitUser.SelectedItem as User;
+            if (user == null)
+            {
+                Messages.Warn("الحد اليومي", "اختر موظفاً أولاً.");
+                return;
+            }
+
+            try
+            {
+                ConsumptionRepo.SetLimit(user.Id, Money.Parse(_limitBox.Text), Session.Name);
+                Refresh();
+                Messages.Notice("تم حفظ حد " + user.Name + ".");
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر حفظ الحد", ex.Message);
+            }
+        }
+
+        private void Record_Click(object sender, RoutedEventArgs e)
+        {
+            var user = _userBox.SelectedItem as User;
+            var material = _materialBox.SelectedItem as Material;
+            if (user == null || material == null)
+            {
+                Messages.Warn("الاستهلاك", "اختر الموظف والصنف.");
+                return;
+            }
+
+            try
+            {
+                ConsumptionRepo.Record(user.Id, material.Id, Money.Parse(_qtyBox.Text), _noteBox.Text);
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر تسجيل الاستهلاك", ex.Message);
+                return;
+            }
+
+            _qtyBox.Text = "1";
+            _noteBox.Text = "";
+            Refresh();
+            Messages.Notice("تم تسجيل الاستهلاك وخصم الكمية من المخزون.");
         }
     }
 }
