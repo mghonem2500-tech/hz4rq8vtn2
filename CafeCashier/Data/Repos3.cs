@@ -133,12 +133,21 @@ namespace CafeCashier.Data
 
         public static void SetStock(string id, decimal stock)
         {
+            var before = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", id);
             Db.Exec("UPDATE materials SET stock = @p1 WHERE id = @p0", id, stock);
+            StockMoveRepo.Record(id, NameOf(id), stock - before, "adjust", "تعديل الرصيد يدوياً");
         }
 
         public static void Adjust(string id, decimal delta)
         {
             Db.Exec("UPDATE materials SET stock = stock + @p1 WHERE id = @p0", id, delta);
+            StockMoveRepo.Record(id, NameOf(id), delta, "adjust", "تعديل يدوي");
+        }
+
+        private static string NameOf(string id)
+        {
+            var name = Db.ScalarString("SELECT name FROM materials WHERE id = @p0", id);
+            return name ?? "";
         }
 
         public static void Deactivate(string id)
@@ -313,6 +322,8 @@ namespace CafeCashier.Data
                     using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock + @p1, cost = @p2 WHERE id = @p0",
                         line.MaterialId, line.Qty, line.UnitCost))
                         cmd.ExecuteNonQuery();
+
+                    StockMoveRepo.Record(conn, line.MaterialId, line.MaterialName, line.Qty, "purchase", "توريد " + (invoiceNo ?? ""));
                 }
             });
 
@@ -408,7 +419,132 @@ namespace CafeCashier.Data
             {
                 using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock - @p1 WHERE id = @p0", need.MaterialId, need.Qty))
                     cmd.ExecuteNonQuery();
+
+                StockMoveRepo.Record(conn, need.MaterialId, need.MaterialName, -need.Qty, "sale", "بيع");
             }
+        }
+
+        /// <summary>The shelf takes materials back when an order is refunded.</summary>
+        public static void Restore(SQLiteConnection conn, List<Need> needs, string reason)
+        {
+            foreach (var need in needs)
+            {
+                using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock + @p1 WHERE id = @p0", need.MaterialId, need.Qty))
+                    cmd.ExecuteNonQuery();
+
+                StockMoveRepo.Record(conn, need.MaterialId, need.MaterialName, need.Qty, "return", reason ?? "استرجاع");
+            }
+        }
+    }
+
+    public class StockMove
+    {
+        public string Id { get; set; }
+        public string MaterialId { get; set; }
+        public string MaterialName { get; set; }
+        public decimal Delta { get; set; }
+        public string Kind { get; set; }
+        public string Reason { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public string BusinessDate { get; set; }
+
+        public string KindLabel
+        {
+            get
+            {
+                if (Kind == "sale") return "بيع";
+                if (Kind == "return") return "استرجاع";
+                if (Kind == "purchase") return "توريد";
+                return "تعديل";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every change to a material's stock is written here with what moved it and why, so a shelf
+    /// that does not add up can be traced back to the sale, the delivery or the hand edit.
+    /// </summary>
+    public static class StockMoveRepo
+    {
+        private static StockMove Map(SQLiteDataReader r)
+        {
+            return new StockMove
+            {
+                Id = Db.S(r, "id"),
+                MaterialId = Db.S(r, "material_id"),
+                MaterialName = Db.S(r, "material_name"),
+                Delta = Db.D(r, "delta"),
+                Kind = Db.S(r, "kind"),
+                Reason = Db.S(r, "reason"),
+                CreatedAt = Db.Dt(r, "created_at"),
+                BusinessDate = Db.S(r, "business_date")
+            };
+        }
+
+        public static void Record(string materialId, string materialName, decimal delta, string kind, string reason)
+        {
+            using (var conn = Db.Open())
+            {
+                Record(conn, materialId, materialName, delta, kind, reason);
+            }
+        }
+
+        public static void Record(SQLiteConnection conn, string materialId, string materialName, decimal delta, string kind, string reason)
+        {
+            if (Math.Abs(delta) < 0.0000001m) return;
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO stock_moves(id, material_id, material_name, delta, kind, reason, business_date, created_at)
+                                            VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7)",
+                "sm_" + Guid.NewGuid().ToString("N").Substring(0, 12), materialId, materialName ?? "", delta,
+                kind ?? "adjust", reason ?? "", BusinessDate.Key(), DateTime.Now))
+                cmd.ExecuteNonQuery();
+        }
+
+        public static List<StockMove> Recent(int limit)
+        {
+            return Db.Query("SELECT * FROM stock_moves ORDER BY created_at DESC LIMIT @p0", Map, limit <= 0 ? 200 : limit);
+        }
+
+        public static List<StockMove> ForDay(string businessDate)
+        {
+            return Db.Query("SELECT * FROM stock_moves WHERE business_date = @p0 ORDER BY created_at DESC", Map, businessDate);
+        }
+
+        /// <summary>One row per movement, with a byte-order mark so Excel opens the Arabic properly.</summary>
+        public static string ToCsv(IList<StockMove> rows)
+        {
+            var text = new StringBuilder();
+            text.AppendLine("التاريخ,الوقت,المادة,الحركة,النوع,السبب");
+            foreach (var row in rows)
+            {
+                text.AppendLine(string.Join(",", new[]
+                {
+                    row.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    row.CreatedAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                    Csv(row.MaterialName),
+                    row.Delta.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                    row.KindLabel,
+                    Csv(row.Reason)
+                }));
+            }
+            return text.ToString();
+        }
+
+        private static string Csv(string value)
+        {
+            value = value ?? "";
+            if (value.IndexOf(',') >= 0 || value.IndexOf('"') >= 0 || value.IndexOf('\n') >= 0)
+                return "\"" + value.Replace("\"", "\"\"") + "\"";
+            return value;
+        }
+
+        public static string Export(string businessDate)
+        {
+            var rows = ForDay(businessDate);
+            var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CafeCashier", "exports");
+            System.IO.Directory.CreateDirectory(folder);
+            var file = System.IO.Path.Combine(folder, "stock-moves-" + businessDate + "-" + DateTime.Now.ToString("HHmmss") + ".csv");
+            System.IO.File.WriteAllText(file, ToCsv(rows), new UTF8Encoding(true));
+            return file;
         }
     }
 }
