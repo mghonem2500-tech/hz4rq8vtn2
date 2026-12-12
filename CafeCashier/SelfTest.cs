@@ -268,6 +268,7 @@ namespace CafeCashier
                 CheckReturn(shift);
                 CheckPartialPayment(shift);
                 CheckSectionsAndTables(shift);
+                CheckShiftCloseSlip(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1092,6 +1093,38 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// The shift-close slip has to say the same numbers the screen says, and print: the drawer
+        /// the cashier counted, what was expected, and the difference between them.
+        /// </summary>
+        private static void CheckShiftCloseSlip(Shift shift)
+        {
+            var totals = ShiftRepo.Totals(shift);
+            var counted = totals.ExpectedDrawer + 5m;
+            var slip = ShiftRepo.CloseSlip(shift, counted);
+
+            Check("close slip exists", slip != null && slip.Lines.Count > 0);
+            Check("close slip is titled as a shift close", slip != null && slip.Title == "إغلاق وردية");
+            Check("close slip prints as a summary", slip != null && slip.SummaryOnly);
+
+            decimal expected = -1m, countedLine = -1m, diffLine = -1m, salesLine = -1m, invoicesLine = -1m;
+            foreach (var line in slip.Lines)
+            {
+                if (line.Name == "المتوقع في الدرج") expected = line.Total;
+                else if (line.Name == "المعدود") countedLine = line.Total;
+                else if (line.Name == "الفرق") diffLine = line.Total;
+                else if (line.Name == "المبيعات") salesLine = line.Total;
+                else if (line.Name == "عدد الفواتير") invoicesLine = line.Total;
+            }
+
+            CheckMoney("close slip shows what was expected", expected, totals.ExpectedDrawer);
+            CheckMoney("close slip shows what was counted", countedLine, counted);
+            CheckMoney("close slip shows the difference", diffLine, counted - totals.ExpectedDrawer);
+            Check("close slip shows the invoice count", invoicesLine == totals.InvoiceCount);
+            CheckMoney("close slip shows the sales", salesLine, totals.SalesTotal);
+            Check("close slip renders", CafeCashier.Services.ReceiptRenderer.Render(slip) != null);
+        }
+
+        /// <summary>
         /// Sections and tables are the floor plan: a table belongs to a section, a section rename
         /// carries its tables, and taking a table off the floor never touches a sale it already made.
         /// </summary>
@@ -1322,6 +1355,19 @@ namespace CafeCashier
                 var v = new PosView();
                 v.Load();
                 v.ShowSelectedTableForRender();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "47-1024-shift", delegate
+            {
+                var v = new ShiftView();
+                v.Refresh();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "48-1024-shift-pulse", delegate
+            {
+                var v = new ShiftView();
+                v.Refresh();
+                v.PulseForTest(25m);
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "46-1024-sections", delegate
