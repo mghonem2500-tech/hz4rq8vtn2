@@ -254,59 +254,63 @@
             </TabItem>
 
             <TabItem Header="المظهر والبرنامج">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,0,0">
-                    <WrapPanel HorizontalAlignment="Right">
-                        <StackPanel Width="340" Margin="6,0,6,12">
-                            <Border Style="{StaticResource Card}" Padding="18">
-                                <StackPanel>
-                                    <TextBlock Text="المظهر" Style="{StaticResource H2}" Margin="0,0,0,14" />
-                                    <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                    <ComboBox x:Name="ThemeBox" Height="36" Margin="0,0,0,14">
-                                        <ComboBoxItem Content="فاتح" />
-                                        <ComboBoxItem Content="داكن" />
-                                    </ComboBox>
-                                    <CheckBox x:Name="GlassCheck" Content="تأثيرات زجاجية (لمعة وحركة خفيفة)"
-                                              Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
-                                    <TextBlock Text="اقفلها لو الجهاز ضعيف: كل الأسطح ترجع مسطحة وبدون حركة."
-                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                        <StackPanel Width="340" Margin="6,0,6,12">
-                            <Border Style="{StaticResource Card}" Padding="18">
-                                <StackPanel>
-                                    <TextBlock Text="الإدخال باللمس" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                                    <TextBlock Text="لوحة أرقام ولوحة حروف تظهران فوق الشاشة عند لمس أي حقل، ويمكن سحبهما وتكبير حجمهما."
-                                               Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <Border Grid.Column="0" Style="{StaticResource Card}" Padding="22" MaxWidth="480" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <StackPanel>
+                                <TextBlock Text="المظهر" Style="{StaticResource H2}" Margin="0,0,0,14" />
+                                <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                <ComboBox x:Name="ThemeBox" Height="36" Margin="0,0,0,16">
+                                    <ComboBoxItem Content="فاتح" />
+                                    <ComboBoxItem Content="داكن" />
+                                </ComboBox>
+                                <CheckBox x:Name="GlassCheck" Content="تأثيرات زجاجية (لمعة وحركة خفيفة)"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="اقفلها لو الجهاز ضعيف: كل الأسطح ترجع مسطحة وبدون حركة."
+                                           Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
 
-                                    <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                    <ComboBox x:Name="TouchModeBox" Height="36" Margin="0,0,0,10">
-                                        <ComboBoxItem Content="تلقائي (أجهزة اللمس فقط)" />
-                                        <ComboBoxItem Content="مفعل دائماً" />
-                                        <ComboBoxItem Content="متوقف" />
-                                    </ComboBox>
+                        <Border Grid.Column="2" Style="{StaticResource Card}" Padding="22" MaxWidth="480" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <StackPanel>
+                                <TextBlock Text="الإدخال باللمس" Style="{StaticResource H2}" Margin="0,0,0,8" />
+                                <TextBlock Text="لوحة أرقام ولوحة حروف تظهران فوق الشاشة عند لمس أي حقل، ويمكن سحبهما وتكبير حجمهما."
+                                           Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
-                                    <CheckBox x:Name="TouchLockCheck" Content="قفل الحجم والموضع (لا يغيّرهما الكاشير)"
-                                              Foreground="{DynamicResource TextBrush}" Margin="0,4,0,8" />
+                                <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                <ComboBox x:Name="TouchModeBox" Height="36" Margin="0,0,0,12">
+                                    <ComboBoxItem Content="تلقائي (أجهزة اللمس فقط)" />
+                                    <ComboBoxItem Content="مفعّل دائماً" />
+                                    <ComboBoxItem Content="متوقف" />
+                                </ComboBox>
 
-                                    <TextBlock x:Name="TouchStateText" Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                               FontSize="12" Margin="0,0,0,8" Text="" />
+                                <CheckBox x:Name="TouchLockCheck" Content="قفل الحجم والموضع (لا يغيّرهما الكاشير)"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" />
 
-                                    <WrapPanel>
-                                        <Button Content="حفظ إعدادات اللمس" Style="{StaticResource GhostButton}" Padding="18,8"
-                                                Margin="0,0,8,8" Click="SaveTouch_Click" />
-                                        <Button Content="إظهار لوحة الأرقام" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
-                                                Click="ShowNumpad_Click" />
-                                        <Button Content="إظهار لوحة الحروف" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
-                                                Click="ShowKeyboard_Click" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </WrapPanel>
+                                <TextBlock x:Name="TouchStateText" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                           FontSize="12" Margin="0,0,0,12" Text="" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="إظهار لوحة الأرقام" Style="{StaticResource GhostButton}" Click="ShowNumpad_Click" />
+                                    <Button Grid.Column="2" Content="إظهار لوحة الحروف" Style="{StaticResource GhostButton}" Click="ShowKeyboard_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </ScrollViewer>
             </TabItem>
+
         </TabControl>
 
         <Grid Grid.Row="2">
