@@ -880,6 +880,52 @@ namespace CafeCashier.Data
                 cmd.ExecuteNonQuery();
         }
 
+        /// <summary>The sections that actually have lines, so the log's filter offers real choices.</summary>
+        public static List<string> Sections()
+        {
+            return Db.Query("SELECT DISTINCT section FROM audit_log WHERE section IS NOT NULL AND section <> '' ORDER BY section",
+                r => Db.S(r, "section"));
+        }
+
+        public static string SectionLabel(string key)
+        {
+            switch ((key ?? "").Trim().ToLowerInvariant())
+            {
+                case "items": return "الأصناف";
+                case "inventory": return "المخزون";
+                case "staff": return "الموظفون والرواتب";
+                case "treasury": return "الخزنة";
+                case "expenses": return "المصروفات";
+                case "purchases": return "المشتريات";
+                case "suppliers": return "الموردون";
+                case "customers": return "العملاء";
+                case "sales": return "المبيعات";
+                case "pos": return "نقطة البيع";
+                case "reports": return "التقارير";
+                case "settings": return "الإعدادات";
+                default: return key ?? "";
+            }
+        }
+
+        /// <summary>Reads the log by date range, user, section and text. Empty values mean no filter.</summary>
+        public static List<AuditRow> Query(string from, string to, string user, string section, string search, int limit)
+        {
+            return Db.Query(@"SELECT at, user_name, section, action, details FROM audit_log
+                              WHERE (@p0 = '' OR substr(at, 1, 10) >= @p0)
+                                AND (@p1 = '' OR substr(at, 1, 10) <= @p1)
+                                AND (@p2 = '' OR user_name LIKE '%' || @p2 || '%')
+                                AND (@p3 = '' OR section = @p3)
+                                AND (@p4 = '' OR details LIKE '%' || @p4 || '%' OR action LIKE '%' || @p4 || '%')
+                              ORDER BY at DESC LIMIT @p5", r => new AuditRow
+            {
+                At = Db.Dt(r, "at"),
+                UserName = Db.S(r, "user_name"),
+                Section = Db.S(r, "section"),
+                Action = Db.S(r, "action"),
+                Details = Db.S(r, "details")
+            }, from ?? "", to ?? "", user ?? "", section ?? "", search ?? "", limit);
+        }
+
         public static List<AuditRow> Recent(string section, int limit)
         {
             return Db.Query(@"SELECT at, user_name, section, action, details FROM audit_log
