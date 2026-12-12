@@ -1361,7 +1361,8 @@ namespace CafeCashier
             Check("a day with takings has something due", take > 0m);
             if (take <= 0m) return;
 
-            if (TreasuryRepo.Balance() < take) TreasuryRepo.Add("in", take, "رأس مال اختبار");
+            // a receipt needs the money to be in the treasury: put the shortfall in first
+            if (TreasuryRepo.Balance() < take) TreasuryRepo.Add("in", take - TreasuryRepo.Balance(), "رأس مال اختبار");
             var treasuryBefore = TreasuryRepo.Balance();
 
             var refused = false;
