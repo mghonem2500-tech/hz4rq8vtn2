@@ -29,8 +29,8 @@ namespace CafeCashier.Views
 
             TotalText.Text = "قيمة المخزون " + Money.FormatWithCurrency(MaterialRepo.TotalValue());
             LowText.Text = low.Count == 0
-                ? materials.Count + " مادة"
-                : "تنبيه: " + low.Count + " مادة تحت حد التنبيه";
+                ? ArabicWords.Materials(materials.Count)
+                : "تنبيه: " + ArabicWords.Materials(low.Count) + " تحت حد التنبيه";
             LowText.Foreground = (Brush)FindResource(low.Count == 0 ? "MutedBrush" : "DangerBrush");
 
             BuildMaterialRows(materials);
@@ -44,7 +44,7 @@ namespace CafeCashier.Views
         {
             MovesPanel.Children.Clear();
             var moves = StockMoveRepo.Recent(60);
-            MovesHint.Text = moves.Count == 0 ? "لا توجد حركة بعد" : moves.Count + " حركة أخيرة";
+            MovesHint.Text = moves.Count == 0 ? "لا توجد حركة بعد" : ArabicWords.Moves(moves.Count) + " أخيرة";
             if (moves.Count == 0)
             {
                 MovesPanel.Children.Add(new TextBlock
