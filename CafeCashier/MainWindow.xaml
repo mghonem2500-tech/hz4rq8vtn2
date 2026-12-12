@@ -26,7 +26,7 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="44" Height="44" CornerRadius="14" Background="#0B1332" Margin="0,0,12,0" ClipToBounds="True">
-                        <Image Source="/Assets/mark.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image x:Name="BrandLogo" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="CafeNameText" Style="{StaticResource H2}" Text="كافيه العميد" />
