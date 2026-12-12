@@ -212,11 +212,16 @@ jobs:
         run: |
           $files = Get-ChildItem CafeCashier -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
           $hits = Select-String -Path $files -Pattern 'MessageBox' -SimpleMatch
+          # The startup path is the one exception, and only because the themed dialog is itself
+          # one of the things that can be broken: App.xaml.cs reports a startup failure in a plain
+          # box, and Messages falls back to one when its own dialog cannot be built.
+          $allowed = @('\App.xaml.cs', '\Services\Messages.cs')
+          $hits = $hits | Where-Object { $path = $_.Path; -not ($allowed | Where-Object { $path.EndsWith($_) }) }
           if ($hits) {
             $hits | ForEach-Object { Write-Host ("{0}:{1}: {2}" -f $_.Path, $_.LineNumber, $_.Line.Trim()) }
             throw "the program must speak through its own dialog component, not a Windows MessageBox"
           }
-          Write-Host "no MessageBox calls"
+          Write-Host "no MessageBox calls outside the startup fallback"
 
       - name: Self test (scripted cashier flow on a throwaway database)
         shell: pwsh
