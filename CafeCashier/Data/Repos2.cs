@@ -149,7 +149,7 @@ namespace CafeCashier.Data
         public static List<NameTotal> SalesByCategory(string from, string to)
         {
             return Db.Query(@"SELECT COALESCE(NULLIF(category, ''), 'بدون قسم') AS name,
-                                     SUM(line_total - discount) AS total, SUM(quantity) AS qty
+                                     SUM(line_total - discount + tax_added) AS total, SUM(quantity) AS qty
                               FROM sales WHERE business_date >= @p0 AND business_date <= @p1
                               GROUP BY name ORDER BY total DESC", r => new NameTotal
             {
@@ -161,7 +161,7 @@ namespace CafeCashier.Data
 
         public static List<NameTotal> SalesByItem(string from, string to, int limit)
         {
-            return Db.Query(@"SELECT item_name AS name, SUM(line_total - discount) AS total, SUM(quantity) AS qty
+            return Db.Query(@"SELECT item_name AS name, SUM(line_total - discount + tax_added) AS total, SUM(quantity) AS qty
                               FROM sales WHERE business_date >= @p0 AND business_date <= @p1
                               GROUP BY item_name ORDER BY total DESC LIMIT @p2", r => new NameTotal
             {
@@ -174,7 +174,7 @@ namespace CafeCashier.Data
         public static List<NameTotal> SalesByTable(string from, string to)
         {
             return Db.Query(@"SELECT COALESCE(NULLIF(table_name, ''), '-') AS name,
-                                     SUM(line_total - discount) AS total, COUNT(DISTINCT sale_group_id) AS qty
+                                     SUM(line_total - discount + tax_added) AS total, COUNT(DISTINCT sale_group_id) AS qty
                               FROM sales WHERE business_date >= @p0 AND business_date <= @p1
                               GROUP BY name ORDER BY total DESC", r => new NameTotal
             {
@@ -201,7 +201,7 @@ namespace CafeCashier.Data
 
         public static decimal SalesTotal(string from, string to)
         {
-            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount), 0) FROM sales
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales
                                       WHERE business_date >= @p0 AND business_date <= @p1", from, to);
         }
 
@@ -213,13 +213,13 @@ namespace CafeCashier.Data
 
         public static decimal CashTotal(string from, string to)
         {
-            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount), 0) FROM sales
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales
                                       WHERE payment_method = 'cash' AND business_date >= @p0 AND business_date <= @p1", from, to);
         }
 
         public static decimal TransferTotal(string from, string to)
         {
-            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount), 0) FROM sales
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales
                                       WHERE payment_method = 'transfer' AND business_date >= @p0 AND business_date <= @p1", from, to);
         }
 
