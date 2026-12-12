@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using CafeCashier.Data;
 
 namespace CafeCashier.Services
@@ -36,6 +37,26 @@ namespace CafeCashier.Services
             var elapsed = now - rental.StartTime;
             if (elapsed <= booked) return TimeSpan.Zero;
             return elapsed - booked;
+        }
+
+        /// <summary>
+        /// The machine a rental table is, taken from the table's own name, so a billiards table says
+        /// بلياردو and a PlayStation says بلايستيشن without a word hardcoded per kind. A third kind
+        /// later needs no code: whatever the shop named the table is what the card says.
+        /// </summary>
+        public static string MachineLabel(string tableName)
+        {
+            var name = (tableName ?? "").Trim();
+            if (name.Length == 0) return "إيجار";
+            var kept = new StringBuilder();
+            foreach (var ch in name)
+            {
+                if (char.IsDigit(ch)) break;
+                kept.Append(ch);
+            }
+            var word = kept.ToString().Trim();
+            if (word.Length == 0) word = name;
+            return word.Length > 16 ? word.Substring(0, 16) : word;
         }
 
         /// <summary>Arabic counts its minutes: one, two, three to ten, then the singular again.</summary>
