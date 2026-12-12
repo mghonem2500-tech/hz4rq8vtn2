@@ -108,6 +108,25 @@ namespace CafeCashier.Data
         }
 
         /// <summary>Points a settled sale earns: one for every whole ten of the amount paid.</summary>
+        /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
+        public static string PointsWord(decimal points)
+        {
+            var whole = Math.Abs(points);
+            if (whole == 1m) return "نقطة واحدة";
+            if (whole == 2m) return "نقطتين";
+            if (whole >= 3m && whole <= 10m) return whole.ToString("0.##") + " نقاط";
+            return whole.ToString("0.##") + " نقطة";
+        }
+
+        /// <summary>How many customers there are, in the shop's words.</summary>
+        public static string CustomersWord(int count)
+        {
+            if (count == 1) return "عميل واحد";
+            if (count == 2) return "عميلين";
+            if (count >= 3 && count <= 10) return count + " عملاء";
+            return count + " عميل";
+        }
+
         public static decimal PointsFor(decimal amount)
         {
             if (amount <= 0m) return 0m;
