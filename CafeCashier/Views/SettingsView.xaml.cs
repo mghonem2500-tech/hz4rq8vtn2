@@ -19,6 +19,27 @@ namespace CafeCashier.Views
             Loaded += (s, e) => { LoadValues(); LoadPrinters(); LoadBrand(); };
         }
 
+
+        /// <summary>Shows one tab for the 1024 pictures, so every tab can be seen without clicking.</summary>
+        public void ShowTabForRender(int index)
+        {
+            if (SettingsTabs != null && index >= 0 && index < SettingsTabs.Items.Count)
+                SettingsTabs.SelectedIndex = index;
+        }
+
+        /// <summary>The tab names in order, so a test can hold the screen to its structure.</summary>
+        public string[] TabHeadersForTest()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            if (SettingsTabs == null) return names.ToArray();
+            foreach (var item in SettingsTabs.Items)
+            {
+                var tab = item as TabItem;
+                if (tab != null) names.Add(Convert.ToString(tab.Header));
+            }
+            return names.ToArray();
+        }
+
         private void LoadBrand()
         {
             if (LogoPreview != null) LogoPreview.Source = Brand.Logo();
@@ -60,6 +81,7 @@ namespace CafeCashier.Views
             NegativeStockCheck.IsChecked = StockRules.AllowSellingBeyondStock;
             ServerCheck.IsChecked = NetServer.Enabled;
             PortBox.Text = NetServer.SavedPort.ToString();
+            PaperWidthBox.SelectedIndex = SettingsRepo.Get("receipt_paper_width", "80") == "58" ? 1 : 0;
             RefreshNetwork();
             LoadTouch();
         }
@@ -91,6 +113,35 @@ namespace CafeCashier.Views
             LoadPrinters();
         }
 
+        /// <summary>
+        /// A real receipt on the real printer, at the paper width the shop chose, so the counter can
+        /// see the Arabic and the fit before the first customer of the day.
+        /// </summary>
+        private void TestPrint_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var printer = PrinterCombo.SelectedItem as string;
+                if (string.IsNullOrWhiteSpace(printer)) printer = SettingsRepo.PrinterName;
+                if (string.IsNullOrWhiteSpace(printer)) printer = EscPosPrinter.DefaultPrinter();
+                if (string.IsNullOrWhiteSpace(printer))
+                {
+                    PrintStateText.Text = "مفيش طابعة مختارة. اختار الطابعة الأول.";
+                    return;
+                }
+
+                var width = PaperWidthBox.SelectedIndex == 1 ? ReceiptRenderer.DotWidth58mm : ReceiptRenderer.DotWidth80mm;
+                var image = ReceiptRenderer.RenderProbe(width);
+                EscPosPrinter.PrintBitmap(printer, image);
+                PrintStateText.Text = "تم إرسال فاتورة تجريبية إلى " + printer + " على ورق "
+                    + (PaperWidthBox.SelectedIndex == 1 ? "58 مم" : "80 مم") + ".";
+            }
+            catch (Exception ex)
+            {
+                PrintStateText.Text = "تعذرت الطباعة: " + ex.Message;
+            }
+        }
+
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
@@ -111,6 +162,7 @@ namespace CafeCashier.Views
 
             var printer = PrinterCombo.SelectedItem as string;
             SettingsRepo.Set("printer_name", printer ?? "");
+            SettingsRepo.Set("receipt_paper_width", PaperWidthBox.SelectedIndex == 1 ? "58" : "80");
 
             var theme = ThemeBox.SelectedIndex == 1 ? ThemeManager.Dark : ThemeManager.Light;
             var themeChanged = !string.Equals(theme, ThemeManager.Saved(), StringComparison.OrdinalIgnoreCase);
