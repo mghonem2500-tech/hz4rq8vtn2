@@ -41,6 +41,8 @@ namespace CafeCashier.Views
             var rows = ExpenseRepo.Between(from, to);
             TotalText.Text = Money.FormatWithCurrency(ExpenseRepo.Total(from, to));
             ListPanel.Children.Clear();
+            // a card says what is inside it before he reads it
+            ListTitle.Text = rows.Count == 0 ? "مصروفات الشهر" : "مصروفات الشهر · " + rows.Count.ToString();
 
             if (rows.Count == 0)
             {
