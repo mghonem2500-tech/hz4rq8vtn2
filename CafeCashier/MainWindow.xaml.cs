@@ -20,7 +20,8 @@ namespace CafeCashier
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            CafeNameText.Text = SettingsRepo.CafeName;
+            CafeNameText.Text = Brand.Name;
+            if (BrandLogo != null) BrandLogo.Source = Brand.Logo();
             ApplyPermissions();
             RefreshHeader();
             StartNetwork();
@@ -86,7 +87,7 @@ namespace CafeCashier
             NavSections.Visibility = Visible(Session.Can(Permissions.Tables));
             NavKitchen.Visibility = Visible(Session.Can(Permissions.Tables));
             NavSuppliers.Visibility = Visible(Session.Can(Permissions.Purchases));
-            NavCustomers.Visibility = Visible(Session.Can(Permissions.Customers));
+            NavCustomers.Visibility = Visible(Session.Can(Permissions.Customers) && CustomerRepo.Enabled);
             NavDashboard.Visibility = Visible(Session.Can(Permissions.Tables) || Session.Can(Permissions.Reports));
             NavTables.Visibility = Visible(Session.Can(Permissions.Tables));
             NavShift.Visibility = Visible(Session.Can(Permissions.Shift));
@@ -148,6 +149,16 @@ namespace CafeCashier
             {
                 pair.Value.Style = (Style)FindResource(pair.Key == key ? "PrimaryButton" : "GhostButton");
             }
+        }
+
+        public void ApplyBrand()
+        {
+            try
+            {
+                if (BrandLogo != null) BrandLogo.Source = Brand.Logo();
+                if (CafeNameText != null) CafeNameText.Text = Brand.Name;
+            }
+            catch { }
         }
 
         public void RefreshHeader()
