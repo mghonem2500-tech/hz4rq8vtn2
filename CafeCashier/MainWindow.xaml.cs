@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
 using CafeCashier.Data;
@@ -258,6 +259,15 @@ namespace CafeCashier
         private void NavKitchen_Click(object sender, RoutedEventArgs e) { ShowKitchen(); }
 
         private void NavSuppliers_Click(object sender, RoutedEventArgs e) { ShowSuppliers(); }
+
+        public void ShowPurchaseOrder(List<PurchaseLine> lines, string supplierId)
+        {
+            var view = new PurchasesView();
+            ContentHost.Content = view;
+            SetActive("purchases");
+            RefreshHeader();
+            view.Prefill(lines, supplierId);
+        }
 
         public void ShowSuppliers()
         {
