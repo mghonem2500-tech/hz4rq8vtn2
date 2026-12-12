@@ -276,7 +276,7 @@ namespace CafeCashier.Services
                 var diff = s.Sales - s.TrailingAverage;
                 if (Math.Abs(diff) >= s.TrailingAverage * 0.1m)
                 {
-                    s.Insights.Add((diff > 0m ? "فوق" : "تحت") + " متوسط آخر ٧ أيام بـ "
+                    s.Insights.Add((diff > 0m ? "فوق" : "تحت") + " متوسط آخر 7 أيام بـ "
                         + Money.Format(Math.Abs(diff)) + " جنيه.");
                 }
             }
