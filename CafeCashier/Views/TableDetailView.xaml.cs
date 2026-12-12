@@ -498,11 +498,32 @@ namespace CafeCashier.Views
             }
 
             var discount = SaleTax.DiscountEnabled ? Money.Parse(DiscountBox.Text) : 0m;
-            var method = PaymentBox.SelectedIndex == 1 ? "transfer" : "cash";
+            var methodIndex = PaymentBox.SelectedIndex;
+            var method = methodIndex == 1 ? "transfer" : "cash";
+
+            List<SalePart> parts = null;
+            if (methodIndex == 2)
+            {
+                var openLines = OrderRepo.ForTable(_tableId);
+                var openRental = RentalRepo.Active(_tableId);
+                var openSubtotal = openLines.Sum(l => l.LineTotal)
+                    + (openRental == null ? 0m : RentalMath.Quote(openRental, DateTime.Now).Amount);
+                var due = openSubtotal - discount + SaleTax.Amount(openSubtotal - discount, SaleTax.Rate)
+                    - PaymentRepo.Total(_tableId);
+                if (due <= 0m)
+                {
+                    Messages.Warn("تقسيم الدفع", "لا يوجد مبلغ متبقٍ على هذه الفاتورة.");
+                    return;
+                }
+                parts = SplitPaymentWindow.Ask(Window.GetWindow(this), due);
+                if (parts == null) return;
+            }
 
             try
             {
-                var receipt = SaleRepo.Settle(_tableId, method, discount, shift, shift.CashierName);
+                var receipt = parts != null
+                    ? SaleRepo.SettleSplit(_tableId, parts, discount, shift, shift.CashierName)
+                    : SaleRepo.Settle(_tableId, method, discount, shift, shift.CashierName);
                 SettlePanel.Visibility = Visibility.Collapsed;
 
                 var window = new ReceiptPreviewWindow(receipt);
