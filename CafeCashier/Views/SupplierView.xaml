@@ -33,7 +33,7 @@
                 <StackPanel>
                     <TextBlock Text="دفعة لمورد" Style="{StaticResource H2}" Margin="0,0,0,8" />
                     <TextBlock Text="المبلغ" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
-                    <TextBox x:Name="PayBox" Height="34" VerticalContentAlignment="Center" Tag="num" Margin="0,0,0,8" TextChanged="PayBox_TextChanged" />
+                    <TextBox x:Name="PayBox" Height="34" VerticalContentAlignment="Center" Tag="num" Margin="0,0,0,8" />
                     <TextBlock Text="ملاحظة" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
                     <TextBox x:Name="PayNoteBox" Height="34" VerticalContentAlignment="Center" Tag="text" Margin="0,0,0,8" />
                     <Button x:Name="PayButton" Content="تسجيل الدفعة" Style="{StaticResource PrimaryButton}"
