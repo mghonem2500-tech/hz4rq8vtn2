@@ -1549,6 +1549,13 @@ namespace CafeCashier
                 v.Refresh();
                 return v;
             }, 1024, 768);
+            RenderAtSize(dir, suffix, "52-1024-suppliers", delegate
+            {
+                var v = new SupplierView();
+                v.Load();
+                v.SelectFirstForRender();
+                return v;
+            }, 1024, 768);
             RenderAtSize(dir, suffix, "51-1024-kitchen", delegate
             {
                 var v = new KitchenView();
