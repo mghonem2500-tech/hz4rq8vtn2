@@ -17,8 +17,8 @@
             <Button Content="تحديث" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Refresh_Click" />
         </Grid>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <WrapPanel x:Name="TablesPanel" Orientation="Horizontal" />
+        <ScrollViewer x:Name="TablesScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid x:Name="TablesGrid" HorizontalAlignment="Right" VerticalAlignment="Top" />
         </ScrollViewer>
     </Grid>
 </UserControl>
