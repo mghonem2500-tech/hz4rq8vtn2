@@ -351,7 +351,7 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             }
         }
 
-        private static void SeedTables(SQLiteConnection conn)        private static void SeedTables(SQLiteConnection conn)
+        private static void SeedTables(SQLiteConnection conn)
         {
             var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             for (int i = 1; i <= 20; i++)
