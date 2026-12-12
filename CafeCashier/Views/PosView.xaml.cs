@@ -192,10 +192,7 @@ namespace CafeCashier.Views
         /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
         private static string OrderWord(int count)
         {
-            if (count == 1) return "طلب واحد";
-            if (count == 2) return "طلبين";
-            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " طلبات";
-            return count.ToString(CultureInfo.InvariantCulture) + " طلب";
+            return ArabicWords.Orders(count);
         }
 
         private void TablePicker_Changed(object sender, SelectionChangedEventArgs e)
@@ -248,9 +245,9 @@ namespace CafeCashier.Views
             if (status.ActiveRental != null)
             {
                 var minutes = (int)Math.Max(0, (DateTime.Now - status.ActiveRental.StartTime).TotalMinutes);
-                return "إيجار · " + minutes.ToString(CultureInfo.InvariantCulture) + " دقيقة";
+                return "إيجار · " + ArabicWords.Minutes(minutes);
             }
-            if (status.OrderCount > 0) return status.OrderCount.ToString(CultureInfo.InvariantCulture) + " طلب";
+            if (status.OrderCount > 0) return ArabicWords.Orders(status.OrderCount);
             return "";
         }
 
