@@ -1154,18 +1154,24 @@ namespace CafeCashier
         /// </summary>
         private static void CheckCashTransfer(Shift shift)
         {
-            var drawerBefore = ShiftRepo.Totals(shift).ExpectedDrawer;
+            // The close-slip check may have closed the drawer; a transfer needs one open, so open a
+            // fresh shift and put cash in it rather than borrowing the earlier shift's numbers.
+            var active = ShiftRepo.Active();
+            if (active == null) active = ShiftRepo.Open("تحويل اختبار", 0m);
+            ShiftRepo.AddMove(active.ShiftId, "in", 500m, "رصيد اختبار");
+
+            var drawerBefore = ShiftRepo.Totals(active).ExpectedDrawer;
             var treasuryBefore = TreasuryRepo.Balance();
 
             CashTransferRepo.Transfer(CashTransferRepo.ToTreasury, 100m, "إيداع اختبار");
             CheckMoney("a transfer to the treasury takes cash out of the drawer",
-                drawerBefore - ShiftRepo.Totals(shift).ExpectedDrawer, 100m);
+                drawerBefore - ShiftRepo.Totals(active).ExpectedDrawer, 100m);
             CheckMoney("a transfer to the treasury puts cash in the treasury",
                 TreasuryRepo.Balance() - treasuryBefore, 100m);
 
             CashTransferRepo.Transfer(CashTransferRepo.ToDrawer, 40m, "سحب اختبار");
             CheckMoney("a transfer back leaves the drawer down by the difference",
-                drawerBefore - ShiftRepo.Totals(shift).ExpectedDrawer, 60m);
+                drawerBefore - ShiftRepo.Totals(active).ExpectedDrawer, 60m);
             CheckMoney("a transfer back leaves the treasury up by the difference",
                 TreasuryRepo.Balance() - treasuryBefore, 60m);
 
