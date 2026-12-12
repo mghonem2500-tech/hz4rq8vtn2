@@ -277,6 +277,14 @@ CREATE TABLE IF NOT EXISTS customer_points (
 );
 CREATE INDEX IF NOT EXISTS ix_customer_points_customer ON customer_points(customer_id);
 CREATE INDEX IF NOT EXISTS ix_customers_phone ON customers(phone);
+CREATE TABLE IF NOT EXISTS manager_receipts (
+    id TEXT PRIMARY KEY,
+    business_date TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    note TEXT,
+    user_name TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id TEXT PRIMARY KEY,
     at TEXT NOT NULL,
@@ -327,6 +335,7 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             EnsureColumn(conn, "purchase_lines", "unit", "TEXT DEFAULT ''");
             EnsureColumn(conn, "treasury_moves", "reversal_of", "TEXT");
             EnsureColumn(conn, "supplier_payments", "purchase_id", "TEXT");
+            EnsureColumn(conn, "treasury_moves", "receipt_id", "TEXT");
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM sections") == 0) SeedSections(conn);
