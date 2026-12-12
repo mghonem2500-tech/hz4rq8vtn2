@@ -63,6 +63,8 @@ namespace CafeCashier.Views
         private void BuildUserRows(List<User> users)
         {
             UserPanel.Children.Clear();
+            if (UserTitle != null)
+                UserTitle.Text = users.Count == 0 ? "الموظفون المسجلون" : "الموظفون المسجلون · " + users.Count.ToString();
             if (users.Count == 0)
             {
                 UserPanel.Children.Add(new TextBlock
