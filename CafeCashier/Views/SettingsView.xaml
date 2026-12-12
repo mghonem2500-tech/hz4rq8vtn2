@@ -50,11 +50,11 @@
                                         HorizontalAlignment="Left">
                                     <Image x:Name="LogoPreview" Stretch="Uniform" Margin="8" />
                                 </Border>
-                                <svc:ResponsivePanel MinItemWidth="150" Gap="8" Margin="0,12,0,0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,12,0,0">
                                     <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6" Click="PickLogo_Click" />
-                                    <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6"
+                                    <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="8,0,0,0"
                                             Foreground="{DynamicResource DangerBrush}" Click="ClearLogo_Click" />
-                                </svc:ResponsivePanel>
+                                </StackPanel>
                                 <TextBlock Text="PNG أو JPG، ومقاس مربع زي 512×512 لأفضل طباعة."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
                             </StackPanel>
@@ -78,11 +78,25 @@
                                     <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
                                     <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
                                 </Grid>
-                                <TextBlock Text="عرض الورق" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                <ComboBox x:Name="PaperWidthBox" Height="36">
-                                    <ComboBoxItem Content="80 مم" />
-                                    <ComboBoxItem Content="58 مم" />
-                                </ComboBox>
+                                <svc:ResponsivePanel MinItemWidth="170" Gap="16">
+                                    <StackPanel>
+                                        <TextBlock Text="عرض الورق" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                        <ComboBox x:Name="PaperWidthBox" Height="36">
+                                            <ComboBoxItem Content="80 مم" />
+                                            <ComboBoxItem Content="58 مم" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="حجم خط الفاتورة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                        <ComboBox x:Name="ReceiptFontBox" Height="36">
+                                            <ComboBoxItem Content="عادي" />
+                                            <ComboBoxItem Content="أكبر" />
+                                            <ComboBoxItem Content="أصغر" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </svc:ResponsivePanel>
+                                <CheckBox x:Name="ReceiptLogoCheck" Content="طباعة اللوجو أعلى الفاتورة"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,12,0,0" />
                             </StackPanel>
                         </Border>
 
