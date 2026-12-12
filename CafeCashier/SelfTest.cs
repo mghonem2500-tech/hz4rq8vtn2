@@ -60,6 +60,7 @@ namespace CafeCashier
                 Check("seed items", items.Count >= 30, "count=" + items.Count);
                 Check("categories", ItemRepo.Categories().Count >= 4, string.Join(",", ItemRepo.Categories()));
                 CheckPadLayouts();
+                ResponsiveChecks();
 
                 var shift = ShiftRepo.Open("تست", 100m);
                 Check("open shift", shift != null && shift.Status == "open");
@@ -311,6 +312,7 @@ namespace CafeCashier
                         return view;
                     });
                     RenderShellTables(dir, suffix);
+                    ResponsiveRenders(dir, suffix);
                     RenderShell(dir, suffix, Permissions.Expenses, "00c-shell-expenses", delegate
                     {
                         var view = new ExpensesView();
@@ -888,6 +890,103 @@ namespace CafeCashier
         /// Every letter of both layouts must be on the pad and must actually type. A missing key is
         /// invisible in a screenshot until someone cannot write a word, so it is checked here.
         /// </summary>
+        /// <summary>
+        /// The screens that carry the most content, built once per size so the fit check runs on
+        /// the real views with the real data rather than on a mock.
+        /// </summary>
+        private static System.Collections.Generic.Dictionary<string, Func<FrameworkElement>> ScreensForFit()
+        {
+            var screens = new System.Collections.Generic.Dictionary<string, Func<FrameworkElement>>();
+            screens["dashboard"] = delegate { var v = new DashboardView(); v.Load(); return v; };
+            screens["tables"] = delegate { var v = new TablesView(); v.Build(); return v; };
+            screens["order"] = delegate { var v = new TableDetailView("table1"); v.Load(); return v; };
+            screens["shift"] = delegate { var v = new ShiftView(); v.Refresh(); return v; };
+            screens["items"] = delegate { var v = new ItemsView(); v.Refresh(); return v; };
+            screens["inventory"] = delegate { var v = new InventoryView(); v.Refresh(); return v; };
+            screens["purchases"] = delegate { var v = new PurchasesView(); v.Refresh(); return v; };
+            screens["staff"] = delegate { var v = new StaffView(); v.Refresh(); return v; };
+            screens["reports"] = delegate { var v = new ReportsView(); v.Load(); return v; };
+            screens["expenses"] = delegate { var v = new ExpensesView(); v.Refresh(); return v; };
+            screens["treasury"] = delegate { var v = new TreasuryView(); v.Refresh(); return v; };
+            screens["settings"] = delegate { var v = new SettingsView(); v.LoadValues(); return v; };
+            return screens;
+        }
+
+        /// <summary>
+        /// Lays every screen out at every supported size and at every Windows scaling step. A DPI
+        /// of 150% is the same screen with a smaller device-independent budget, which is exactly
+        /// what the layout sees, so the size is divided by the scaling.
+        /// </summary>
+        private static void ResponsiveChecks()
+        {
+            ThemeManager.Apply(ThemeManager.Light);
+            var sizes = new[] { new[] { 1024, 768 }, new[] { 1280, 800 }, new[] { 1366, 768 }, new[] { 1920, 1080 }, new[] { 2560, 1440 } };
+            var scales = new[] { 1.0, 1.25, 1.5, 1.75, 2.0 };
+            var screens = ScreensForFit();
+
+            foreach (var size in sizes)
+            {
+                foreach (var scale in scales)
+                {
+                    var width = (int)Math.Floor(size[0] / scale);
+                    var height = (int)Math.Floor(size[1] / scale);
+                    foreach (var screen in screens)
+                    {
+                        string problem;
+                        try { problem = FitProblem(screen.Value(), width, height); }
+                        catch (Exception ex) { problem = "threw " + ex.GetType().Name + ": " + ex.Message; }
+                        Check("fits " + screen.Key + " at " + width + "x" + height + " (" + size[0] + "x" + size[1] + " at " + (int)(scale * 100) + "%)",
+                            string.IsNullOrEmpty(problem), problem ?? "");
+                    }
+                }
+            }
+
+            // the pads are windows of their own: the ceiling has to be inside the screen
+            var padMax = TouchSettings.MaxNumpadScale;
+            var keysMax = TouchSettings.MaxKeyboardScale;
+            Check("numpad ceiling fits the screen", padMax * 324 <= SystemParameters.WorkArea.Width + 1 && padMax * 300 <= SystemParameters.WorkArea.Height + 1,
+                "max=" + padMax.ToString("0.00"));
+            Check("keyboard ceiling fits the screen", keysMax * 745 <= SystemParameters.WorkArea.Width + 1 && keysMax * 420 <= SystemParameters.WorkArea.Height + 1,
+                "max=" + keysMax.ToString("0.00"));
+        }
+
+        /// <summary>
+        /// Empty when the view fits the space it was given; otherwise what overflows. Content that
+        /// is too tall scrolls, so only width is a failure, and only a horizontal scrollbar counts.
+        /// </summary>
+        private static string FitProblem(FrameworkElement view, int width, int height)
+        {
+            var host = new Grid { Width = width, Height = height };
+            host.Children.Add(view);
+            host.Measure(new Size(width, height));
+            host.Arrange(new Rect(0, 0, width, height));
+            host.UpdateLayout();
+
+            var bad = new System.Collections.Generic.List<string>();
+            if (view.DesiredSize.Width > width + 1)
+                bad.Add("wants " + (int)view.DesiredSize.Width + " wide");
+            foreach (var scroller in Descendants<ScrollViewer>(host))
+            {
+                if (scroller.ScrollableWidth > 0.5)
+                    bad.Add("horizontal scroll of " + (int)scroller.ScrollableWidth);
+            }
+            return bad.Count == 0 ? "" : string.Join(", ", bad.ToArray());
+        }
+
+        private static System.Collections.Generic.List<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+        {
+            var found = new System.Collections.Generic.List<T>();
+            var count = VisualTreeHelper.GetChildrenCount(root);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                var hit = child as T;
+                if (hit != null) found.Add(hit);
+                found.AddRange(Descendants<T>(child));
+            }
+            return found;
+        }
+
         private static void CheckPadLayouts()
         {
             var arabic = new System.Collections.Generic.List<string>();
@@ -931,6 +1030,44 @@ namespace CafeCashier
                 numpad.TypeForTest(c.ToString());
             }
             Check("numpad types digits", digits.Text == "1250", "got=" + digits.Text);
+        }
+
+        /// <summary>
+        /// The 1024x768 pictures: the smallest supported screen, which is where a layout breaks
+        /// first. The numpad is shown at its maximum scale, because that is the widest it can get.
+        /// </summary>
+        private static void ResponsiveRenders(string dir, string suffix)
+        {
+            RenderAtSize(dir, suffix, "40-1024-dashboard", delegate { var v = new DashboardView(); v.Load(); return v; }, 1024, 768);
+            RenderAtSize(dir, suffix, "40-1024-tables", delegate { var v = new TablesView(); v.Build(); return v; }, 1024, 768);
+
+            var previous = TouchSettings.NumpadScale;
+            try
+            {
+                TouchSettings.NumpadScale = TouchSettings.MaxNumpadScale;
+                var pad = new OnScreenInput(OnScreenInput.PadKind.Number, null);
+                var root = pad.Content as FrameworkElement;
+                if (root != null)
+                {
+                    pad.Content = null;
+                    RenderNatural(root, Path.Combine(dir, "40-1024-numpad-max" + suffix + ".png"));
+                }
+            }
+            finally { TouchSettings.NumpadScale = previous; }
+        }
+
+        private static void RenderAtSize(string dir, string suffix, string name, Func<FrameworkElement> build, int width, int height)
+        {
+            var shell = new MainWindow();
+            shell.ContentHost.Content = build();
+            shell.RenderShellChrome("dashboard");
+            var root = (FrameworkElement)shell.Content;
+            root.Width = width;
+            root.Height = height;
+            root.Measure(new Size(width, height));
+            root.Arrange(new Rect(0, 0, width, height));
+            root.UpdateLayout();
+            RenderElement(root, Path.Combine(dir, name + suffix + ".png"), width, height);
         }
 
         private static void RenderNatural(FrameworkElement element, string path)
