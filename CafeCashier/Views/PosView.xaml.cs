@@ -459,7 +459,9 @@ namespace CafeCashier.Views
                 });
             }
             RefreshCart();
-            SettleTotalText.Text = Money.Format(_counterCart.Sum(l => l.LineTotal));
+            var renderTotal = _counterCart.Sum(l => l.LineTotal);
+            SettleTotalText.Text = Money.Format(renderTotal);
+            ApplyMoneyRules(renderTotal);
             SettlePanel.Visibility = Visibility.Visible;
         }
 
@@ -523,7 +525,21 @@ namespace CafeCashier.Views
                 SettleTitleText.Text = "تأكيد التحصيل";
                 SettleTargetText.Text = "بيع مباشر بدون ترابيزة";
             }
+            ApplyMoneyRules(linesTotal - paidNow);
             SettlePanel.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>The discount box only exists when the shop takes discounts, and starts at the
+        /// default percentage so a cashier does not type it every sale.</summary>
+        private void ApplyMoneyRules(decimal subtotal)
+        {
+            var on = SaleTax.DiscountEnabled;
+            if (DiscountLabel != null) DiscountLabel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (DiscountBox != null)
+            {
+                DiscountBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                DiscountBox.Text = on ? Money.Format(SaleTax.DefaultDiscount(subtotal)) : "0";
+            }
         }
 
         private void Prepay_Click(object sender, RoutedEventArgs e)
@@ -588,7 +604,7 @@ namespace CafeCashier.Views
             }
 
             var payment = PaymentBox.SelectedIndex == 1 ? "transfer" : "cash";
-            var discount = Money.Parse(DiscountBox.Text);
+            var discount = SaleTax.DiscountEnabled ? Money.Parse(DiscountBox.Text) : 0m;
             if (discount < 0m) discount = 0m;
 
             var lines = CurrentLines();
