@@ -1327,8 +1327,10 @@ namespace CafeCashier
             Check("the outflow line stays and a reversing inflow line is added",
                 Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0", paymentId) == 2
                 && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0 AND kind = 'in' AND reversal_of IS NOT NULL", paymentId) == 1);
-            Check("history stays append-only: one extra treasury line, not one fewer",
-                Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves") == moveRowsBefore + 1
+            // the payment wrote one outflow line and the reversal wrote one inflow line: two more
+            // lines than before, none missing
+            Check("history stays append-only: two extra treasury lines, not one fewer",
+                Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves") == moveRowsBefore + 2
                 && Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments") == paymentRowsBefore
                 && Db.ScalarInt("SELECT COUNT(*) FROM expenses") == expenseRowsBefore);
             Check("the reversal is written in the log", AuditRepo.Recent("expenses", 5).Any(a => a.Details.Contains("عُكست")));
