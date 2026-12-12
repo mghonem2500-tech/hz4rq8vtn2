@@ -155,7 +155,7 @@ namespace CafeCashier.Views
             var shift = ShiftRepo.Active();
             if (shift == null)
             {
-                MessageBox.Show("افتح الوردية أولاً من صفحة الوردية.", "الوردية مغلقة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً من صفحة الوردية.");
                 return;
             }
 
@@ -166,7 +166,7 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "تعذر إضافة الصنف", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("تعذر إضافة الصنف", ex.Message);
             }
         }
 
@@ -352,7 +352,7 @@ namespace CafeCashier.Views
             var shift = ShiftRepo.Active();
             if (shift == null)
             {
-                MessageBox.Show("افتح الوردية أولاً من صفحة الوردية.", "الوردية مغلقة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً من صفحة الوردية.");
                 return;
             }
             try
@@ -364,7 +364,7 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "تعذر بدء الإيجار", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("تعذر بدء الإيجار", ex.Message);
             }
         }
 
@@ -385,14 +385,13 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "تعذر إضافة الوقت", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("تعذر إضافة الوقت", ex.Message);
             }
         }
 
         private void CancelRental_Click(object sender, RoutedEventArgs e)
         {
-            var result = MessageBox.Show("هل تريد إلغاء الإيجار؟", "تأكيد", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (result != MessageBoxResult.Yes) return;
+            if (!Messages.Confirm("تأكيد", "هل تريد إلغاء الإيجار؟")) return;
             RentalRepo.Cancel(_tableId);
             UpdateRentalPanel();
             UpdateRentalTimer();
@@ -404,7 +403,7 @@ namespace CafeCashier.Views
         private void SaveCustomer_Click(object sender, RoutedEventArgs e)
         {
             TableRepo.SetCustomer(_tableId, CustomerBox.Text);
-            MessageBox.Show("تم حفظ اسم العميل.", "تم", MessageBoxButton.OK, MessageBoxImage.Information);
+            Messages.Notice("تم حفظ اسم العميل.");
         }
 
         private void Move_Click(object sender, RoutedEventArgs e) { ShowMovePanel("move"); }
@@ -442,7 +441,7 @@ namespace CafeCashier.Views
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show(ex.Message, "تعذر تنفيذ العملية", MessageBoxButton.OK, MessageBoxImage.Error);
+                        Messages.Error("تعذر تنفيذ العملية", ex.Message);
                     }
                 };
                 MoveTargetsPanel.Children.Add(button);
@@ -462,7 +461,7 @@ namespace CafeCashier.Views
         {
             if (ShiftRepo.Active() == null)
             {
-                MessageBox.Show("افتح الوردية أولاً من صفحة الوردية.", "الوردية مغلقة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً من صفحة الوردية.");
                 return;
             }
 
@@ -470,7 +469,7 @@ namespace CafeCashier.Views
             var rental = RentalRepo.Active(_tableId);
             if (lines.Count == 0 && rental == null)
             {
-                MessageBox.Show("لا يوجد حساب على هذه الترابيزة.", "الحساب", MessageBoxButton.OK, MessageBoxImage.Information);
+                Messages.Info("الحساب", "لا يوجد حساب على هذه الترابيزة.");
                 return;
             }
 
@@ -492,7 +491,7 @@ namespace CafeCashier.Views
             var shift = ShiftRepo.Active();
             if (shift == null)
             {
-                MessageBox.Show("افتح الوردية أولاً.", "الوردية مغلقة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوردية مغلقة", "افتح الوردية أولاً.");
                 return;
             }
 
@@ -512,7 +511,7 @@ namespace CafeCashier.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "تعذر إتمام الحساب", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("تعذر إتمام الحساب", ex.Message);
             }
         }
 
