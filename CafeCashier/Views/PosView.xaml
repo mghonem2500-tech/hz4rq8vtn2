@@ -80,6 +80,16 @@
                             <TextBlock x:Name="TotalText" Grid.Column="1" Text="0.00" FontSize="24" FontWeight="Bold" />
                         </Grid>
 
+                        <Grid x:Name="PrepayRow" Margin="0,0,0,6" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PrepayBox" Grid.Column="0" Height="36" VerticalContentAlignment="Center" Tag="num" />
+                            <Button Grid.Column="1" Content="دفعة مقدمة" Style="{StaticResource GhostButton}"
+                                    Margin="8,0,0,0" Padding="14,8" Click="Prepay_Click" />
+                        </Grid>
+
                         <Button x:Name="SettleButton" Content="تحصيل" Style="{StaticResource PrimaryButton}"
                                 Height="50" FontSize="16" Click="Settle_Click" />
                         <Button x:Name="ClearButton" Content="إلغاء الفاتورة" Style="{StaticResource GhostButton}"
@@ -91,7 +101,8 @@
                             <StackPanel>
                                 <TextBlock x:Name="SettleTitleText" Text="تأكيد التحصيل" Style="{StaticResource H2}" FontSize="14" Margin="0,0,0,4" />
                                 <TextBlock x:Name="SettleTargetText" Text="" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8" />
-                                <TextBlock x:Name="SettleTotalText" Text="0.00" FontSize="26" FontWeight="Bold" Margin="0,0,0,8" />
+                                <TextBlock x:Name="SettleTotalText" Text="0.00" FontSize="26" FontWeight="Bold" Margin="0,0,0,2" />
+                                <TextBlock x:Name="SettlePaidText" Text="" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8" />
                                 <TextBlock Text="طريقة الدفع" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
                                 <ComboBox x:Name="PaymentBox" Height="38" Margin="0,0,0,8" SelectedIndex="0">
                                     <ComboBoxItem Content="كاش" />
