@@ -40,7 +40,7 @@
                             Padding="18,9" IsEnabled="False" Click="Pay_Click" />
                     <Border Height="1" Background="{DynamicResource BorderBrush2}" Margin="0,14,0,12" />
                     <TextBlock Text="مرتجع من آخر فاتورة" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                    <TextBlock x:Name="ReturnHint" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8" />
+                    <TextBlock x:Name="ReturnHint" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap" />
                     <Button x:Name="ReturnButton" Content="تسجيل مرتجع" Style="{StaticResource GhostButton}"
                             Padding="18,9" IsEnabled="False" Click="Return_Click" />
                 </StackPanel>
