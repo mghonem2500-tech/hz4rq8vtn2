@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" WindowStyle="ToolWindow"
         Background="{DynamicResource SurfaceBrush}" FlowDirection="RightToLeft"
         FontFamily="{StaticResource AppFont}">
-    <Grid Margin="20" FlowDirection="RightToLeft">
+    <Grid Margin="20" Width="520" Height="500" FlowDirection="RightToLeft">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
