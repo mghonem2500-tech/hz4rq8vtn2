@@ -158,9 +158,15 @@ namespace CafeCashier.Views
                 var grid = new Grid();
                 AddColumns(grid);
 
+                // month and day only: the month and year are in the filter above, and the full date
+                // stays in the tooltip so the row never has to squeeze it
+                var when = Cell(day.BusinessDate.Length > 5 ? day.BusinessDate.Substring(5) : day.BusinessDate,
+                    "TextBrush", ColumnWidth(0), false, true);
+                when.ToolTip = day.BusinessDate;
+
                 var cells = new[]
                 {
-                    Cell(day.BusinessDate, "TextBrush", ColumnWidth(0), false, true),
+                    when,
                     Cell(Ltr(Money.Format(day.Cash)), "TextBrush", ColumnWidth(1), false, false),
                     Cell(Ltr(Money.Format(day.Transfer)), "TextBrush", ColumnWidth(2), false, false),
                     Cell(Ltr(Money.Format(day.Expenses)), "DangerBrush", ColumnWidth(3), false, false),
