@@ -430,11 +430,11 @@ namespace CafeCashier.Views
     /// </summary>
     public class ConsumptionView : UserControl
     {
-        private readonly ComboBox _limitUser = new ComboBox { Height = 34 };
+        private readonly ComboBox _limitUser = new ComboBox { Height = 34, DisplayMemberPath = "Name", SelectedValuePath = "Id" };
         private readonly TextBox _limitBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Text = "0" };
         private readonly StackPanel _limitList = new StackPanel();
-        private readonly ComboBox _userBox = new ComboBox { Height = 34 };
-        private readonly ComboBox _materialBox = new ComboBox { Height = 34 };
+        private readonly ComboBox _userBox = new ComboBox { Height = 34, DisplayMemberPath = "Name", SelectedValuePath = "Id" };
+        private readonly ComboBox _materialBox = new ComboBox { Height = 34, DisplayMemberPath = "Label", SelectedValuePath = "Id" };
         private readonly TextBox _qtyBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Text = "1" };
         private readonly TextBox _noteBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center };
         private readonly TextBlock _leftText = new TextBlock { FontSize = 11 };
@@ -564,7 +564,6 @@ namespace CafeCashier.Views
             stack.Children.Add(_leftText);
             stack.Children.Add(Label("الصنف"));
             _materialBox.Margin = new Thickness(0, 0, 0, 8);
-            _materialBox.DisplayMemberPath = "Label";
             stack.Children.Add(_materialBox);
             stack.Children.Add(Label("الكمية"));
             _qtyBox.Margin = new Thickness(0, 0, 0, 8);
@@ -596,11 +595,7 @@ namespace CafeCashier.Views
             var chosenLimit = _limitUser.SelectedValue as string;
             var chosenUser = _userBox.SelectedValue as string;
             _limitUser.ItemsSource = users;
-            _limitUser.SelectedValuePath = "Id";
-            _limitUser.DisplayMemberPath = "Name";
             _userBox.ItemsSource = users;
-            _userBox.SelectedValuePath = "Id";
-            _userBox.DisplayMemberPath = "Name";
             if (chosenLimit != null) _limitUser.SelectedValue = chosenLimit;
             if (_limitUser.SelectedItem == null && users.Count > 0) _limitUser.SelectedIndex = 0;
             if (chosenUser != null) _userBox.SelectedValue = chosenUser;
@@ -609,7 +604,6 @@ namespace CafeCashier.Views
             var materials = MaterialRepo.All(false);
             var chosenMaterial = _materialBox.SelectedValue as string;
             _materialBox.ItemsSource = materials;
-            _materialBox.SelectedValuePath = "Id";
             if (chosenMaterial != null) _materialBox.SelectedValue = chosenMaterial;
             if (_materialBox.SelectedItem == null && materials.Count > 0) _materialBox.SelectedIndex = 0;
 
