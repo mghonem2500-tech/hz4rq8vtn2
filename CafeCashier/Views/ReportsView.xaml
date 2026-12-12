@@ -46,21 +46,23 @@
                         <Grid x:Name="MonthTable">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="110" />
                                 <ColumnDefinition Width="110" />
                                 <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="80" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Text="الشهر" Style="{StaticResource Muted}" />
                             <TextBlock Grid.Column="1" Text="المبيعات" Style="{StaticResource Muted}" TextAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text="المشتريات" Style="{StaticResource Muted}" TextAlignment="Center" />
-                            <TextBlock Grid.Column="3" Text="المصروفات" Style="{StaticResource Muted}" TextAlignment="Center" />
-                            <TextBlock Grid.Column="4" Text="الصافي" Style="{StaticResource Muted}" TextAlignment="Center" />
-                            <TextBlock Grid.Column="5" Text="فواتير" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="الضريبة" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="المشتريات" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="4" Text="المصروفات" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="5" Text="الصافي" Style="{StaticResource Muted}" TextAlignment="Center" />
+                            <TextBlock Grid.Column="6" Text="فواتير" Style="{StaticResource Muted}" TextAlignment="Center" />
                         </Grid>
 
                         <StackPanel x:Name="MonthRowsPanel" Margin="0,6,0,0" />
