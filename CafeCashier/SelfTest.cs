@@ -266,6 +266,7 @@ namespace CafeCashier
 
                 CheckCounterSale(shift);
                 CheckReturn(shift);
+                CheckPartialPayment(shift);
 
                 Line("");
                 Line(_failures == 0 ? "RESULT: PASS" : "RESULT: FAIL (" + _failures + " failures)");
@@ -1049,6 +1050,43 @@ namespace CafeCashier
             Check("counter sale writes no table", Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id IS NULL AND table_name = 'بيع كاشير'") > 0);
             Check("counter sale leaves no hidden table", Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE id LIKE 'counter%'") == beforeTables);
             Check("counter sale keeps the order lines untouched", Db.ScalarInt("SELECT COUNT(*) FROM order_lines") >= 0);
+        }
+
+        /// <summary>
+        /// A part payment has to sit on the table as a visible balance: the customer pays some, the
+        /// table still shows what is left, and settling takes only the rest without counting the
+        /// sale twice.
+        /// </summary>
+        private static void CheckPartialPayment(Shift shift)
+        {
+            var today = BusinessDate.Key();
+            var table = TableRepo.All()[0];
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            OrderRepo.Clear(table.Id);
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 2m, "", shift.ShiftId);
+
+            var due = PaymentRepo.Due(table.Id);
+            Check("part payment starts with the whole bill due", due == tea.Price * 2m, "due=" + due);
+
+            var drawerBefore = ShiftRepo.Totals(shift).ExpectedDrawer;
+            PaymentRepo.Take(table.Id, tea.Price, "cash", shift);
+            Check("part payment lowers what is due", PaymentRepo.Due(table.Id) == tea.Price, "due=" + PaymentRepo.Due(table.Id));
+            Check("part payment is cash in the drawer now",
+                ShiftRepo.Totals(shift).ExpectedDrawer - drawerBefore == tea.Price);
+
+            var salesBefore = ReportRepo.SalesTotal(today, today);
+            var receipt = SaleRepo.Settle(table.Id, "cash", 0m, shift, "تست");
+            Check("settle remembers what was already paid", receipt != null && receipt.PaidEarlier == tea.Price);
+            Check("settle clears the prepayment", PaymentRepo.Total(table.Id) == 0m);
+            CheckMoney("settle counts the sale once", ReportRepo.SalesTotal(today, today) - salesBefore, tea.Price * 2m);
+            Check("drawer still matches the sale, not double it",
+                ShiftRepo.Totals(shift).ExpectedDrawer - drawerBefore == tea.Price * 2m,
+                "drawer=" + (ShiftRepo.Totals(shift).ExpectedDrawer - drawerBefore));
+
+            var refused = false;
+            try { PaymentRepo.Take(table.Id, 5m, "cash", shift); }
+            catch (InvalidOperationException) { refused = true; }
+            Check("part payment refuses a table with no bill", refused);
         }
 
         /// <summary>
