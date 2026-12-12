@@ -76,9 +76,9 @@ namespace CafeCashier.Services
             var columns = ColumnsFor(width);
             var itemWidth = Math.Max(0, (width - gap * (columns - 1)) / columns);
 
-            // Right to left is the program's direction: the first child sits at the right edge.
-            var rightToLeft = FlowDirection == FlowDirection.RightToLeft;
-
+            // WPF already mirrors a panel's arrange coordinates when its FlowDirection is right to
+            // left, so x counts from the start edge: the first child lands at the right edge in this
+            // program. Flipping it again here put the first card at the left.
             // every card in a row takes the row's height, so a row never ends on a ragged edge;
             // each card's own content still starts at its top
             var children = new List<UIElement>();
@@ -99,9 +99,7 @@ namespace CafeCashier.Services
             foreach (var child in children)
             {
                 var rowHeight = rowHeights[row];
-                var x = rightToLeft
-                    ? width - (column + 1) * itemWidth - column * gap
-                    : column * itemWidth + column * gap;
+                var x = column * itemWidth + column * gap;
                 child.Arrange(new Rect(x, y, itemWidth, rowHeight));
                 column++;
                 if (column == columns)
