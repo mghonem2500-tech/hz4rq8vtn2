@@ -366,6 +366,10 @@ jobs:
         if: ${{ steps.guard.outputs.publish == 'yes' }}
         uses: softprops/action-gh-release@v2
         with:
+          # Every build publishes as a pre-release, so a build nobody has looked at can never
+          # become the answer to the app's update check. Once its renders are verified the
+          # release is promoted to a normal (latest) release by hand.
+          prerelease: true
           tag_name: v${{ steps.ver.outputs.version }}
           name: CafeCashier v${{ steps.ver.outputs.version }}
           body: |
