@@ -430,11 +430,11 @@ namespace CafeCashier.Views
     /// </summary>
     public class ConsumptionView : UserControl
     {
-        private readonly ComboBox _limitUser = new ComboBox { Height = 34, DisplayMemberPath = "Name", SelectedValuePath = "Id" };
+        private readonly ComboBox _limitUser = new ComboBox { Height = 34, ItemTemplate = TextTemplate("Name"), SelectedValuePath = "Id" };
         private readonly TextBox _limitBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Text = "0" };
         private readonly StackPanel _limitList = new StackPanel();
-        private readonly ComboBox _userBox = new ComboBox { Height = 34, DisplayMemberPath = "Name", SelectedValuePath = "Id" };
-        private readonly ComboBox _materialBox = new ComboBox { Height = 34, DisplayMemberPath = "Label", SelectedValuePath = "Id" };
+        private readonly ComboBox _userBox = new ComboBox { Height = 34, ItemTemplate = TextTemplate("Name"), SelectedValuePath = "Id" };
+        private readonly ComboBox _materialBox = new ComboBox { Height = 34, ItemTemplate = TextTemplate("Label"), SelectedValuePath = "Id" };
         private readonly TextBox _qtyBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Text = "1" };
         private readonly TextBox _noteBox = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center };
         private readonly TextBlock _leftText = new TextBlock { FontSize = 11 };
@@ -448,6 +448,16 @@ namespace CafeCashier.Views
             SetResourceReference(FontFamilyProperty, "AppFont");
             Content = Build();
             Loaded += (s, e) => Refresh();
+        }
+
+        /// <summary>
+        /// A plain text template for a list of records, so a dropdown reads the name and not the type.
+        /// </summary>
+        private static DataTemplate TextTemplate(string path)
+        {
+            var factory = new FrameworkElementFactory(typeof(TextBlock));
+            factory.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(path));
+            return new DataTemplate { VisualTree = factory };
         }
 
         private Style Style(string key)
