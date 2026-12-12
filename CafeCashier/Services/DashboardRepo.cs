@@ -164,7 +164,7 @@ namespace CafeCashier.Services
 
                 // the whole day, hour by hour, so the chart and the "strongest hour" line come from
                 // one series and cannot disagree
-                var hours = Db.Query(@"SELECT substr(closed_at, 12, 2) AS hr, SUM(line_total - discount) AS total
+                var hours = Db.Query(@"SELECT substr(closed_at, 12, 2) AS hr, SUM(line_total - discount + tax_added) AS total
                                        FROM sales WHERE business_date = @p0
                                        GROUP BY hr ORDER BY hr",
                     r => new NameQty { Name = Db.S(r, "hr"), Value = Db.D(r, "total") }, today);
