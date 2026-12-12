@@ -178,14 +178,20 @@ namespace CafeCashier.Views
                 });
                 left.Children.Add(new TextBlock
                 {
-                    Text = TimeOpen(status),
+                    Text = prepaidOnTable > 0m ? "مدفوع " + Money.Format(prepaidOnTable) + " · " + TimeOpen(status) : TimeOpen(status),
                     FontSize = 11,
                     Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "MutedBrush") as Brush
                 });
 
+                // What is still due, not the original bill: a table that has been part paid must
+                // read as the number the cashier is about to ask for.
+                var prepaidOnTable = PaymentRepo.Total(status.Table.Id);
+                var dueOnTable = status.OrdersTotal - prepaidOnTable;
+                if (dueOnTable < 0m) dueOnTable = 0m;
+
                 var total = new TextBlock
                 {
-                    Text = Money.Format(status.OrdersTotal),
+                    Text = Money.Format(dueOnTable),
                     FontSize = 14,
                     FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -476,6 +482,12 @@ namespace CafeCashier.Views
             if (amount <= 0m)
             {
                 Messages.Warn("المبلغ", "اكتب المبلغ المدفوع مقدماً.");
+                return;
+            }
+            var due = PaymentRepo.Due(_tableId);
+            if (amount > due)
+            {
+                Messages.Warn("المبلغ أكبر من المتبقي", "المتبقي على الترابيزة " + Money.Format(due) + " فقط. اكتب مبلغاً في حدود المتبقي.");
                 return;
             }
             try
