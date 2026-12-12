@@ -17,6 +17,13 @@ namespace CafeCashier.Services
     public static class ReceiptRenderer
     {
         public const double DotWidth80mm = 576;
+        public const double DotWidth58mm = 384;
+
+        /// <summary>The paper the shop prints on, in printer dots. 80mm is the default.</summary>
+        public static double ConfiguredDotWidth
+        {
+            get { return SettingsRepo.Get("receipt_paper_width", "80") == "58" ? DotWidth58mm : DotWidth80mm; }
+        }
         private const double SideMargin = 26;
 
         private static FontFamily AppFont
