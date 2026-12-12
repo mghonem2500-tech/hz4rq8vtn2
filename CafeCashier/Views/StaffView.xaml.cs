@@ -233,7 +233,7 @@ namespace CafeCashier.Views
             var name = (NameBox.Text ?? "").Trim();
             if (name.Length == 0)
             {
-                MessageBox.Show("أدخل اسم الموظف.", "الموظف", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الموظف", "أدخل اسم الموظف.");
                 return;
             }
 
@@ -268,14 +268,14 @@ namespace CafeCashier.Views
             var user = PayUserBox.SelectedItem as User;
             if (user == null)
             {
-                MessageBox.Show("أضف موظفاً أولاً.", "الرواتب", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الرواتب", "أضف موظفاً أولاً.");
                 return;
             }
 
             var amount = Money.Parse(PayAmountBox.Text);
             if (amount <= 0)
             {
-                MessageBox.Show("أدخل مبلغاً صحيحاً.", "المبلغ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("المبلغ", "أدخل مبلغاً صحيحاً.");
                 return;
             }
 
