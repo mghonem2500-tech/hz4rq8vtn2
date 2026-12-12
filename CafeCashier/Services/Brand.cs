@@ -57,6 +57,24 @@ namespace CafeCashier.Services
             catch { return null; }
         }
 
+        /// <summary>The shop's own logo file, or null. Customer-facing print uses this so a shop
+        /// that never uploaded a logo prints nothing instead of the program's own mark.</summary>
+        public static ImageSource ShopLogo()
+        {
+            try
+            {
+                if (!HasLogo) return null;
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(LogoPath, UriKind.Absolute);
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch { return null; }
+        }
+
         public static void SetLogo(string path)
         {
             Data.SettingsRepo.Set(LogoKey, path ?? "");
