@@ -70,7 +70,7 @@ namespace CafeCashier.Services
             };
 
             root.Children.Add(Text(model.BusinessName, 40, FontWeights.Bold, TextAlignment.Center, 0));
-            root.Children.Add(Text("فاتورة بيع", 24, FontWeights.Normal, TextAlignment.Center, 2));
+            root.Children.Add(Text(string.IsNullOrWhiteSpace(model.Title) ? "فاتورة بيع" : model.Title, 24, FontWeights.Normal, TextAlignment.Center, 2));
             root.Children.Add(Rule(contentWidth, false, 10));
 
             // header: one label per line, so nothing can collide
