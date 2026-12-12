@@ -29,17 +29,16 @@ namespace CafeCashier.Views
                 if (string.IsNullOrWhiteSpace(printer)) printer = EscPosPrinter.DefaultPrinter();
                 if (string.IsNullOrWhiteSpace(printer))
                 {
-                    MessageBox.Show("اختر طابعة الفواتير من صفحة الإعدادات أولاً.", "لا توجد طابعة",
-                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Messages.Warn("لا توجد طابعة", "اختر طابعة الفواتير من صفحة الإعدادات أولاً.");
                     return;
                 }
 
                 EscPosPrinter.PrintBitmap(printer, _bitmap);
-                MessageBox.Show("تم إرسال الفاتورة إلى الطابعة: " + printer, "تم", MessageBoxButton.OK, MessageBoxImage.Information);
+                Messages.Info("تم", "تم إرسال الفاتورة إلى الطابعة: " + printer);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("تعذرت الطباعة: " + ex.Message, "خطأ في الطباعة", MessageBoxButton.OK, MessageBoxImage.Error);
+                Messages.Error("خطأ في الطباعة", "تعذرت الطباعة: " + ex.Message);
             }
         }
 
