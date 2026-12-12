@@ -808,11 +808,7 @@ namespace CafeCashier
                 view.LoadValues();
                 view.LoadPrinters();
                 view.SettingsTabs.SelectedIndex = i;
-                var root = (FrameworkElement)view.Content;
-                root.Measure(new Size(1024, 768));
-                root.Arrange(new Rect(0, 0, 1024, 768));
-                root.UpdateLayout();
-                RenderElement(root, Path.Combine(dir, "61-1024-settings-" + (i + 1) + suffix + ".png"), 1024, 768);
+                RenderElement(view, Path.Combine(dir, "61-1024-settings-" + (i + 1) + suffix + ".png"), 1024, 768);
             }
         }
 
