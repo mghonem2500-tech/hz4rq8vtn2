@@ -41,8 +41,9 @@ namespace CafeCashier.Views
                 var expected = ShiftRepo.Totals(shift).ExpectedDrawer;
                 if (_lastExpected.HasValue && expected != _lastExpected.Value)
                 {
-                    Pulse(expected - _lastExpected.Value);
+                    // Refresh first: the flash must never announce money the summary has not shown yet.
                     Refresh();
+                    Pulse(expected - _lastExpected.Value);
                 }
                 _lastExpected = expected;
             }
@@ -90,7 +91,6 @@ namespace CafeCashier.Views
             var totals = ShiftRepo.Totals(shift);
             BuildSummary(shift, totals);
             BuildMoves(shift);
-            CountedBox.Text = Money.Format(totals.ExpectedDrawer);
             UpdateDifference();
         }
 
@@ -187,12 +187,23 @@ namespace CafeCashier.Views
             }
         }
 
+        /// <summary>
+        /// The counted cash is the cashier's own figure: the box starts empty and nothing is said
+        /// about the drawer until a number is actually typed.
+        /// </summary>
         private void UpdateDifference()
         {
             var shift = ShiftRepo.Active();
             if (shift == null) return;
             var totals = ShiftRepo.Totals(shift);
-            var counted = Money.Parse(CountedBox.Text);
+            var typed = (CountedBox.Text ?? "").Trim();
+            if (typed.Length == 0)
+            {
+                DifferenceText.Text = "اكتب النقدية المعدودة في الدرج.";
+                DifferenceText.Foreground = (Brush)FindResource("MutedBrush");
+                return;
+            }
+            var counted = Money.Parse(typed);
             var difference = counted - totals.ExpectedDrawer;
             if (Math.Abs(difference) < 0.005m)
             {
@@ -210,6 +221,15 @@ namespace CafeCashier.Views
         {
             if (!IsLoaded) return;
             UpdateDifference();
+        }
+
+        /// <summary>The deposit and withdraw buttons stay dead until there is a real amount to move.</summary>
+        private void MoveAmountBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            var amount = Money.Parse(MoveAmountBox.Text);
+            var live = amount > 0m;
+            CashInButton.IsEnabled = live;
+            CashOutButton.IsEnabled = live;
         }
 
         private void OpenShift_Click(object sender, RoutedEventArgs e)
