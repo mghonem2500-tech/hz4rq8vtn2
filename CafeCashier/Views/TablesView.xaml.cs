@@ -50,7 +50,15 @@ namespace CafeCashier.Views
             }
 
             int occupied = statuses.Count(s => s.IsOccupied);
-            SummaryText.Text = statuses.Count + " ترابيزة · مشغولة " + occupied + " · فاضية " + (statuses.Count - occupied);
+            var late = 0;
+            var now = DateTime.Now;
+            foreach (var status in statuses)
+                if (status.ActiveRental != null && RentalMath.Overtime(status.ActiveRental, now) > TimeSpan.Zero) late++;
+
+            SummaryText.Text = statuses.Count + " ترابيزة · مشغولة " + occupied + " · فاضية " + (statuses.Count - occupied)
+                               + (late > 0 ? " · متأخر " + late : "");
+            if (late > 0) SummaryText.Foreground = (Brush)FindResource("DangerBrush");
+            else SummaryText.Foreground = (Brush)FindResource("MutedBrush");
 
             foreach (var status in statuses)
                 TablesPanel.Children.Add(BuildCard(status));
@@ -204,8 +212,11 @@ namespace CafeCashier.Views
                     timerText.Text = quote.CountUp ? Money.Time(quote.Display) : Money.Time(quote.Display);
                     if (!quote.CountUp && quote.Expired)
                     {
-                        timerText.Text = "انتهى الوقت";
+                        var late = RentalMath.Overtime(pair.Value, now);
+                        var minutes = (int)Math.Floor(late.TotalMinutes);
+                        timerText.Text = minutes <= 0 ? "انتهى الوقت" : "متأخر " + RentalMath.MinutesWord(minutes);
                         timerText.Foreground = (Brush)FindResource("DangerBrush");
+                        if (minutes > 0) Announce(pair.Key, pair.Value);
                     }
                 }
                 TextBlock amountText;
@@ -217,6 +228,19 @@ namespace CafeCashier.Views
                     amountText.Text = Money.FormatWithCurrency(quote.Amount + OrdersTotalOf(pair.Key));
                 }
             }
+        }
+
+        private readonly HashSet<string> _announcedLate = new HashSet<string>();
+
+        /// <summary>
+        /// One sound per rental the first time it goes past its time, never again for the same one,
+        /// so the counter hears it once and the board does not beep every tick.
+        /// </summary>
+        private void Announce(string tableId, Rental rental)
+        {
+            if (_announcedLate.Contains(rental.Id)) return;
+            _announcedLate.Add(rental.Id);
+            try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
         }
 
         private decimal OrdersTotalOf(string tableId)
