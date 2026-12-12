@@ -20,7 +20,8 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="22">
+            <StackPanel Grid.Column="0" VerticalAlignment="Top">
+            <Border Style="{StaticResource Card}" Margin="0,0,12,12" Padding="22">
                 <StackPanel>
                     <TextBlock Text="حركة خزنة" Style="{StaticResource H2}" Margin="0,0,0,6" />
                     <TextBlock Text="إيداع أو سحب نقدي من خزنة الكافيه، منفصل عن درج الوردية."
@@ -41,6 +42,29 @@
                     <Button Content="تسجيل الحركة" Style="{StaticResource PrimaryButton}" Padding="24,10" HorizontalAlignment="Left" Click="Add_Click" />
                 </StackPanel>
             </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,12,0" Padding="22">
+                <StackPanel>
+                    <TextBlock Text="تحويل بين الدرج والخزنة" Style="{StaticResource H2}" Margin="0,0,0,6" />
+                    <TextBlock x:Name="TransferHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,14" Text="" />
+
+                    <TextBlock Text="الاتجاه" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <ComboBox x:Name="TransferDirBox" Height="36" Margin="0,0,0,12" SelectedIndex="0">
+                        <ComboBoxItem Content="من الدرج إلى الخزنة" />
+                        <ComboBoxItem Content="من الخزنة إلى الدرج" />
+                    </ComboBox>
+
+                    <TextBlock Text="المبلغ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <TextBox x:Name="TransferAmountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,12" TextChanged="TransferAmount_Changed" />
+
+                    <TextBlock Text="البيان" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <TextBox x:Name="TransferNoteBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,16" />
+
+                    <Button x:Name="TransferButton" Content="تحويل" Style="{StaticResource PrimaryButton}" Padding="24,10"
+                            HorizontalAlignment="Left" IsEnabled="False" Click="Transfer_Click" />
+                </StackPanel>
+            </Border>
+            </StackPanel>
 
             <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18">
                 <StackPanel>
