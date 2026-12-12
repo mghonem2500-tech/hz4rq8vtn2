@@ -158,7 +158,7 @@ namespace CafeCashier.Data
         public static List<PointMove> History(string customerId, int limit)
         {
             return Db.Query(@"SELECT delta, balance, reason, business_date, created_at FROM customer_points
-                              WHERE customer_id = @p0 ORDER BY created_at DESC LIMIT @p1", r => new PointMove
+                              WHERE customer_id = @p0 ORDER BY rowid DESC LIMIT @p1", r => new PointMove
             {
                 At = Db.Dt(r, "created_at"),
                 Delta = Db.D(r, "delta"),
