@@ -50,8 +50,9 @@
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
                                 <TextBlock x:Name="SupplierTitle" Text="الموردون" Style="{StaticResource H2}" VerticalAlignment="Center" />
-                                <TextBox x:Name="SearchBox" Width="220" Height="34" VerticalContentAlignment="Center"
-                                         Margin="16,0,0,0" TextChanged="Search_Changed" />
+                                <TextBlock Text="بحث" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,6,0" />
+                                <TextBox x:Name="SearchBox" Width="200" Height="34" VerticalContentAlignment="Center"
+                                         Tag="text" ToolTip="اكتب اسماً أو رقم هاتف" TextChanged="Search_Changed" />
                             </StackPanel>
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                                 <StackPanel x:Name="SupplierPanel" />
