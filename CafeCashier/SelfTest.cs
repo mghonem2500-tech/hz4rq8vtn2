@@ -1374,7 +1374,7 @@ namespace CafeCashier
             CheckMoney("spending points lowers the balance", CustomerRepo.Get(id).Points, 7m);
 
             var refused = false;
-            try { CustomerRepo.Burn(id, 50m, "أكتر من رصيده", ""); }
+            try { CustomerRepo.Burn(id, 50m, "أكثر من رصيده", ""); }
             catch (InvalidOperationException) { refused = true; }
             Check("spending more than the balance is refused", refused);
             CheckMoney("a refused spend changes nothing", CustomerRepo.Get(id).Points, 7m);
