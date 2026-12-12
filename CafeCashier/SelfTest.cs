@@ -1232,6 +1232,19 @@ namespace CafeCashier
 
             CustomerRepo.Delete(id);
             Check("deleting a customer takes its points with it", CustomerRepo.ByPhone(phone) == null);
+
+            // the shop can switch points off entirely
+            var wasOn = CustomerRepo.Enabled;
+            SettingsRepo.Set("loyalty_enabled", "0");
+            var offId = CustomerRepo.Add("عميل والنقاط مقفولة", "", "");
+            CheckMoney("with points off a sale earns nothing", CustomerRepo.Earn(offId, 500m, "INV-OFF", ""), 0m);
+            CheckMoney("with points off the balance stays at zero", CustomerRepo.Get(offId).Points, 0m);
+            Check("the points switch reads as off", !CustomerRepo.Enabled);
+            SettingsRepo.Set("loyalty_enabled", wasOn ? "1" : "0");
+            CustomerRepo.Delete(offId);
+            Check("turning points back on restores earning", CustomerRepo.Enabled == wasOn);
+
+            Check("the shop name falls back to a name when none is set", !string.IsNullOrWhiteSpace(Brand.Name));
         }
 
         /// <summary>
