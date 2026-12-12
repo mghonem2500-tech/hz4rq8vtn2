@@ -111,7 +111,7 @@
                                     <ComboBoxItem Content="كاش" />
                                     <ComboBoxItem Content="تحويل" />
                                 </ComboBox>
-                                <TextBlock Text="خصم" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
+                                <TextBlock x:Name="DiscountLabel" Text="خصم" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
                                 <TextBox x:Name="DiscountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,8" />
                                 <StackPanel x:Name="CustomerBlock">
                                     <TextBlock Text="تليفون العميل (اختياري)" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
