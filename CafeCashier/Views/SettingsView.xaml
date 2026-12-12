@@ -44,26 +44,23 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" MaxWidth="980" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+                        <Border Style="{StaticResource Card}" Padding="22" MaxWidth="560" HorizontalAlignment="Right" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Text="لوجو النشاط" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                                <TextBlock Text="الصورة تظهر في أعلى البرنامج وعلى الفاتورة."
+                                <TextBlock Text="بيظهر أعلى البرنامج وعلى الفاتورة."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="84" Height="84" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}"
-                                            BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" Margin="0,0,14,0" ClipToBounds="True">
-                                        <Image x:Name="LogoPreview" Stretch="Uniform" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                                        <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="14,7" Click="PickLogo_Click" />
-                                        <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="14,7" Margin="8,0,0,0"
-                                                Foreground="{DynamicResource DangerBrush}" Click="ClearLogo_Click" />
-                                    </StackPanel>
-                                </Grid>
+                                <Border Width="132" Height="132" CornerRadius="14" Background="{DynamicResource SurfaceAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" ClipToBounds="True"
+                                        HorizontalAlignment="Right">
+                                    <Image x:Name="LogoPreview" Stretch="Uniform" Margin="8" />
+                                </Border>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                                    <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="14,7" Click="PickLogo_Click" />
+                                    <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="14,7" Margin="8,0,0,0"
+                                            Foreground="{DynamicResource DangerBrush}" Click="ClearLogo_Click" />
+                                </StackPanel>
+                                <TextBlock Text="PNG أو JPG، ومقاس مربع زي 512×512 بيدي أوضح طباعة."
+                                           Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -76,38 +73,27 @@
                         <Border Style="{StaticResource Card}" Padding="22" MaxWidth="980" HorizontalAlignment="Stretch">
                             <StackPanel>
                                 <TextBlock Text="طابعة الفواتير" Style="{StaticResource H2}" Margin="0,0,0,16" />
-                                <Grid>
+                                <TextBlock Text="الطابعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,14">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="16" />
-                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="الطابعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
-                                            <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
-                                        </Grid>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="عرض الورق" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                        <ComboBox x:Name="PaperWidthBox" Height="36">
-                                            <ComboBoxItem Content="80 مم" />
-                                            <ComboBoxItem Content="58 مم" />
-                                        </ComboBox>
-                                    </StackPanel>
+                                    <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
+                                    <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
                                 </Grid>
+                                <TextBlock Text="عرض الورق" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                <ComboBox x:Name="PaperWidthBox" Height="36" MaxWidth="240" HorizontalAlignment="Right">
+                                    <ComboBoxItem Content="80 مم" />
+                                    <ComboBoxItem Content="58 مم" />
+                                </ComboBox>
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Padding="22" MaxWidth="980" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+                        <Border Style="{StaticResource Card}" Padding="22" MaxWidth="560" HorizontalAlignment="Right" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Text="تجربة الطباعة" Style="{StaticResource H2}" Margin="0,0,0,6" />
-                                <TextBlock Text="اطبع فاتورة تجريبية على الطابعة المختارة قبل ما تبدأ الشغل، واتأكد إن العربي طالع صح."
+                                <TextBlock Text="اطبع فاتورة تجريبية على الطابعة المختارة واتأكد إن العربي طالع صح."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
                                 <Button Content="طباعة فاتورة تجريبية" Style="{StaticResource GhostButton}" Padding="16,8"
                                         HorizontalAlignment="Right" Click="TestPrint_Click" />
@@ -275,10 +261,14 @@
                                 <StackPanel>
                                     <TextBlock Text="المظهر" Style="{StaticResource H2}" Margin="0,0,0,14" />
                                     <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                    <ComboBox x:Name="ThemeBox" Height="36">
+                                    <ComboBox x:Name="ThemeBox" Height="36" Margin="0,0,0,14">
                                         <ComboBoxItem Content="فاتح" />
                                         <ComboBoxItem Content="داكن" />
                                     </ComboBox>
+                                    <CheckBox x:Name="GlassCheck" Content="تأثيرات زجاجية (لمعة وحركة خفيفة)"
+                                              Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Text="اقفلها لو الجهاز ضعيف: كل الأسطح ترجع مسطحة وبدون حركة."
+                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
