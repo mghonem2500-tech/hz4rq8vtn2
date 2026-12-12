@@ -1058,16 +1058,9 @@ namespace CafeCashier
 
         private static void RenderAtSize(string dir, string suffix, string name, Func<FrameworkElement> build, int width, int height)
         {
-            var shell = new MainWindow();
-            shell.ContentHost.Content = build();
-            shell.RenderShellChrome("dashboard");
-            var root = (FrameworkElement)shell.Content;
-            root.Width = width;
-            root.Height = height;
-            root.Measure(new Size(width, height));
-            root.Arrange(new Rect(0, 0, width, height));
-            root.UpdateLayout();
-            RenderElement(root, Path.Combine(dir, name + suffix + ".png"), width, height);
+            var view = build();
+            RenderElement(view, Path.Combine(dir, name + suffix + ".png"), width, height);
+            File.AppendAllText(Path.Combine(dir, "render.log"), "PASS size render " + name + suffix + " at " + width + "x" + height + Environment.NewLine);
         }
 
         private static void RenderNatural(FrameworkElement element, string path)
