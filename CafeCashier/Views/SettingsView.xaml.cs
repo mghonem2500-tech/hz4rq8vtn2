@@ -49,6 +49,8 @@ namespace CafeCashier.Views
                 LogoPreview.Source = shopLogo;
                 if (LogoEmptyText != null)
                     LogoEmptyText.Visibility = shopLogo == null ? Visibility.Visible : Visibility.Collapsed;
+                // nothing to clear until a logo is set
+                if (ClearLogoButton != null) ClearLogoButton.IsEnabled = shopLogo != null;
             }
             if (LoyaltyCheck != null) LoyaltyCheck.IsChecked = CustomerRepo.Enabled;
         }
