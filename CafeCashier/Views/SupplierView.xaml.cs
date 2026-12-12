@@ -33,9 +33,7 @@ namespace CafeCashier.Views
             BuildSuppliers();
             BuildPayments();
             Build();
-            HeaderHint.Text = suppliers.Count == 0
-                ? "لا يوجد موردون بعد"
-                : ArabicWords.Items(suppliers.Count) + (suppliers.Count == 1 ? " مورد" : " موردين");
+            HeaderHint.Text = suppliers.Count == 0 ? "لا يوجد موردون بعد" : ArabicWords.Suppliers(suppliers.Count);
         }
 
         private void FillSupplierBoxes(List<Supplier> suppliers)
