@@ -42,7 +42,7 @@
                 <ColumnDefinition Width="330" />
             </Grid.ColumnDefinitions>
 
-            <Border x:Name="TablesPanel" Grid.Column="0" Style="{StaticResource Card}" Padding="12,10" Margin="0,0,10,0">
+            <Border x:Name="TablesPanel" Grid.Column="0" Style="{StaticResource Card}" Padding="10,10" Margin="0,0,10,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="الترابيزات المفتوحة" Style="{StaticResource H2}"
                                FontSize="14" Margin="0,0,0,8" />
@@ -53,9 +53,14 @@
             </Border>
 
             <Border Grid.Column="1" Style="{StaticResource Card}" Padding="10">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <WrapPanel x:Name="ItemsPanel" Orientation="Horizontal" />
-                </ScrollViewer>
+                <DockPanel>
+                    <ScrollViewer DockPanel.Dock="Top" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,8">
+                        <StackPanel x:Name="CategoryStrip" Orientation="Horizontal" />
+                    </ScrollViewer>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <WrapPanel x:Name="ItemsPanel" Orientation="Horizontal" />
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
 
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14,12" Margin="10,0,0,0">
