@@ -200,7 +200,7 @@ namespace CafeCashier.Services
                     var days = Math.Floor(row.Stock / row.Used);
                     if (days <= 3m)
                     {
-                        snapshot.RunningOut.Add(row.Name + " (" + ((int)days).ToString(CultureInfo.InvariantCulture) + " يوم)");
+                        snapshot.RunningOut.Add(row.Name + " (" + ArabicWords.Days((int)days) + ")");
                     }
                 }
             }
@@ -293,8 +293,9 @@ namespace CafeCashier.Services
 
             if (s.LongestTableMinutes >= 60 && !string.IsNullOrEmpty(s.LongestTableName))
             {
+                var rest = s.LongestTableMinutes % 60;
                 s.Insights.Add(s.LongestTableName + " مفتوحة من " + (s.LongestTableMinutes / 60).ToString(money)
-                    + " ساعة و" + (s.LongestTableMinutes % 60).ToString(money) + " دقيقة، أطول ترابيزة اليوم.");
+                    + " ساعة" + (rest > 0 ? " و" + ArabicWords.Minutes(rest) : "") + "، أطول ترابيزة اليوم.");
             }
 
             if (s.TopByQuantity.Count > 0 && s.TopByQuantity[0].Value > 0m)
@@ -327,13 +328,13 @@ namespace CafeCashier.Services
                 var average = s.RentalAccrued / Math.Max(1, s.RentalsRunning);
                 if (average < 1)
                 {
-                    s.Insights.Add("فيه " + s.RentalsRunning.ToString(money) + " إيجار شغال الآن، أقدمهم ابتدى من "
-                        + Math.Max(1, s.OldestRentalMinutes).ToString(money) + " دقيقة.");
+                    s.Insights.Add("فيه " + ArabicWords.RunningRentals(s.RentalsRunning) + " الآن، أقدمهم ابتدى من "
+                        + ArabicWords.Minutes(Math.Max(1, s.OldestRentalMinutes)) + ".");
                 }
                 else
                 {
-                    s.Insights.Add("فيه " + s.RentalsRunning.ToString(money) + " إيجار شغال الآن بمتوسط "
-                        + average.ToString(money) + " دقيقة.");
+                    s.Insights.Add("فيه " + ArabicWords.RunningRentals(s.RentalsRunning) + " الآن بمتوسط "
+                        + ArabicWords.Minutes((int)Math.Round(average)) + ".");
                 }
             }
 
