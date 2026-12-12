@@ -1780,7 +1780,7 @@ namespace CafeCashier
                 if (rentalTable != null)
                 {
                     var shift = ShiftRepo.Active();
-                    RentalRepo.CloseIfOpen(rentalTable.Id);
+                    RentalRepo.Cancel(rentalTable.Id);
                     var demo = RentalRepo.Start(rentalTable.Id, "30min", shift != null ? shift.ShiftId : "");
                     Db.Exec("UPDATE rentals SET start_time = @p1 WHERE id = @p0", demo.Id, DateTime.Now.AddMinutes(-47));
                 }
