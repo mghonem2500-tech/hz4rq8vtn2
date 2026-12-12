@@ -83,7 +83,7 @@ namespace CafeCashier.Views
                     row.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                     row.UserName ?? "",
                     AuditRepo.SectionLabel(row.Section),
-                    row.Action ?? "",
+                    AuditRepo.ActionLabel(row.Action),
                     row.Details ?? ""
                 }, false));
             ListRows.Shade(RowsPanel);
