@@ -327,3 +327,193 @@ namespace CafeCashier.Data
         }
     }
 }
+
+namespace CafeCashier.Data
+{
+    public class ShiftReportRow
+    {
+        public string ShiftId { get; set; }
+        public string CashierName { get; set; }
+        public string BusinessDate { get; set; }
+        public string StartTime { get; set; }
+        public string EndTime { get; set; }
+        public decimal StartCash { get; set; }
+        public decimal Sales { get; set; }
+        public decimal Returns { get; set; }
+        public decimal Cash { get; set; }
+        public decimal Transfer { get; set; }
+        public decimal Expenses { get; set; }
+        public decimal CountedCash { get; set; }
+        public decimal ExpectedCash { get; set; }
+        public string Status { get; set; }
+
+        public decimal Difference { get { return CountedCash - ExpectedCash; } }
+        public bool Closed { get { return !string.Equals(Status, "open", StringComparison.OrdinalIgnoreCase); } }
+    }
+
+    public class FinanceSummary
+    {
+        public decimal TreasuryIn { get; set; }
+        public decimal TreasuryOut { get; set; }
+        public decimal Expenses { get; set; }
+        public decimal Payroll { get; set; }
+        public decimal SupplierPayments { get; set; }
+        public decimal ManagerReceipts { get; set; }
+        public decimal Sales { get; set; }
+        public decimal Returns { get; set; }
+        public decimal TreasuryBalance { get; set; }
+    }
+
+    /// <summary>
+    /// The figures behind the reports page. Every number here is one query over the same tables the
+    /// screens write, so anything the report shows can be opened and checked against its own page:
+    /// returns are the sale rows with kind 'return', the payroll comes from the payroll rows, and the
+    /// treasury figures from the treasury moves.
+    /// </summary>
+    public static class ReportRepo2
+    {
+        public static List<NameTotal> ReturnsByItem(string from, string to)
+        {
+            return Db.Query(@"SELECT item_name AS name, SUM(-line_total) AS total, SUM(-quantity) AS qty
+                              FROM sales WHERE kind = 'return' AND business_date >= @p0 AND business_date <= @p1
+                              GROUP BY item_name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static decimal ReturnsTotal(string from, string to)
+        {
+            return Db.ScalarDecimal(@"SELECT COALESCE(SUM(-line_total), 0) FROM sales
+                                      WHERE kind = 'return' AND business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static int ReturnsCount(string from, string to)
+        {
+            return Db.ScalarInt(@"SELECT COUNT(DISTINCT invoice_no) FROM sales
+                                 WHERE kind = 'return' AND business_date >= @p0 AND business_date <= @p1", from, to);
+        }
+
+        public static List<NameTotal> CustomersIn(string from, string to)
+        {
+            return Db.Query(@"SELECT customer_name AS name, SUM(line_total - discount + tax_added) AS total,
+                                     COUNT(DISTINCT sale_group_id) AS qty
+                              FROM sales WHERE kind <> 'return' AND customer_name IS NOT NULL AND customer_name <> ''
+                                AND business_date >= @p0 AND business_date <= @p1
+                              GROUP BY customer_name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static List<NameTotal> PayrollByUser(string from, string to)
+        {
+            return Db.Query(@"SELECT COALESCE(u.name, 'موظف محذوف') AS name,
+                                     SUM(CASE WHEN p.kind = 'salary' THEN p.amount ELSE 0 END) AS total,
+                                     SUM(CASE WHEN p.kind = 'advance' THEN p.amount ELSE 0 END) AS qty
+                              FROM payroll p LEFT JOIN users u ON u.id = p.user_id
+                              WHERE p.business_date >= @p0 AND p.business_date <= @p1
+                              GROUP BY u.name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static List<NameTotal> ConsumptionByUser(string from, string to)
+        {
+            return Db.Query(@"SELECT COALESCE(u.name, 'موظف محذوف') AS name, SUM(c.total) AS total, SUM(c.qty) AS qty
+                              FROM consumption c LEFT JOIN users u ON u.id = c.user_id
+                              WHERE c.business_date >= @p0 AND c.business_date <= @p1
+                              GROUP BY u.name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static List<NameTotal> ConsumptionByMaterial(string from, string to)
+        {
+            return Db.Query(@"SELECT material_name AS name, SUM(total) AS total, SUM(qty) AS qty
+                              FROM consumption WHERE business_date >= @p0 AND business_date <= @p1
+                              GROUP BY material_name ORDER BY total DESC", r => new NameTotal
+            {
+                Name = Db.S(r, "name"),
+                Total = Db.D(r, "total"),
+                Quantity = Db.D(r, "qty")
+            }, from, to);
+        }
+
+        public static FinanceSummary Finance(string from, string to)
+        {
+            var summary = new FinanceSummary();
+            summary.TreasuryIn = TreasuryRepo.InTotal(from, to);
+            summary.TreasuryOut = TreasuryRepo.OutTotal(from, to);
+            summary.Expenses = ExpenseRepo.Total(from, to);
+            summary.Payroll = Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM payroll
+                                                 WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+            summary.SupplierPayments = Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM supplier_payments
+                                                          WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+            summary.ManagerReceipts = Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM manager_receipts
+                                                         WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+            summary.Sales = ReportRepo.SalesTotal(from, to);
+            summary.Returns = ReturnsTotal(from, to);
+            summary.TreasuryBalance = TreasuryRepo.Balance();
+            return summary;
+        }
+
+        public static List<ShiftReportRow> ShiftsIn(string from, string to, string cashier, string status)
+        {
+            var sql = @"SELECT sh.shift_id, sh.cashier_name, sh.business_date, sh.start_time, sh.end_time, sh.start_cash,
+                               COALESCE(sh.counted_cash, 0) AS counted_cash, COALESCE(sh.expected_cash, 0) AS expected_cash, sh.status,
+                               COALESCE((SELECT SUM(line_total - discount + tax_added) FROM sales s
+                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return'), 0) AS sales,
+                               COALESCE((SELECT SUM(-line_total) FROM sales s
+                                          WHERE s.shift_id = sh.shift_id AND s.kind = 'return'), 0) AS returns,
+                               COALESCE((SELECT SUM(line_total - discount + tax_added) FROM sales s
+                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return' AND s.payment_method = 'cash'), 0) AS cash,
+                               COALESCE((SELECT SUM(line_total - discount + tax_added) FROM sales s
+                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return' AND s.payment_method = 'transfer'), 0) AS transfer,
+                               COALESCE((SELECT SUM(amount) FROM expenses e
+                                          WHERE e.shift_id = sh.shift_id), 0) AS expenses
+                        FROM shifts sh
+                        WHERE sh.business_date >= @p0 AND sh.business_date <= @p1";
+            var args = new List<object> { from, to };
+            if (!string.IsNullOrWhiteSpace(cashier))
+            {
+                sql += " AND sh.cashier_name LIKE @p" + args.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                args.Add("%" + cashier.Trim() + "%");
+            }
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                sql += " AND sh.status = @p" + args.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                args.Add(status);
+            }
+            sql += " ORDER BY sh.start_time DESC LIMIT 200";
+
+            return Db.Query(sql, r => new ShiftReportRow
+            {
+                ShiftId = Db.S(r, "shift_id"),
+                CashierName = Db.S(r, "cashier_name"),
+                BusinessDate = Db.S(r, "business_date"),
+                StartTime = Db.S(r, "start_time"),
+                EndTime = Db.S(r, "end_time"),
+                StartCash = Db.D(r, "start_cash"),
+                CountedCash = Db.D(r, "counted_cash"),
+                ExpectedCash = Db.D(r, "expected_cash"),
+                Status = Db.S(r, "status"),
+                Sales = Db.D(r, "sales"),
+                Returns = Db.D(r, "returns"),
+                Cash = Db.D(r, "cash"),
+                Transfer = Db.D(r, "transfer"),
+                Expenses = Db.D(r, "expenses")
+            }, args.ToArray());
+        }
+    }
+}
