@@ -291,6 +291,7 @@ namespace CafeCashier
             NavShift.Visibility = Visible(Session.Can(Permissions.Shift));
             NavItems.Visibility = Visible(Session.Can(Permissions.Items));
             NavInventory.Visibility = Visible(Session.Can(Permissions.Inventory));
+            NavQuickCount.Visibility = Visible(Session.Can(Permissions.Inventory));
             NavPurchases.Visibility = Visible(Session.Can(Permissions.Purchases));
             NavReports.Visibility = Visible(Session.Can(Permissions.Reports));
             NavShiftReport.Visibility = Visible(Session.Can(Permissions.Reports));
@@ -338,6 +339,7 @@ namespace CafeCashier
                 { Permissions.Shift, NavShift },
                 { Permissions.Items, NavItems },
                 { Permissions.Inventory, NavInventory },
+                { "quickcount", NavQuickCount },
                 { Permissions.Purchases, NavPurchases },
                 { Permissions.Reports, NavReports },
                 { "shiftreport", NavShiftReport },
@@ -607,6 +609,15 @@ namespace CafeCashier
             RefreshHeader();
         }
 
+        public void ShowQuickCount()
+        {
+            SetActive("quickcount");
+            var view = new QuickCountView();
+            ContentHost.Content = view;
+            view.Refresh();
+            RefreshHeader();
+        }
+
         public void ShowInventory()
         {
             SetActive(Permissions.Inventory);
@@ -622,6 +633,7 @@ namespace CafeCashier
         }
 
         private void NavInventory_Click(object sender, RoutedEventArgs e) { ShowInventory(); }
+        private void NavQuickCount_Click(object sender, RoutedEventArgs e) { ShowQuickCount(); }
         private void NavPurchases_Click(object sender, RoutedEventArgs e) { ShowPurchases(); }
         private void NavReports_Click(object sender, RoutedEventArgs e) { ShowReports(); }
         private void NavShiftReport_Click(object sender, RoutedEventArgs e) { ShowShiftReport(); }
