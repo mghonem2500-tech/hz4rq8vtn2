@@ -14,7 +14,7 @@
             <TextBlock x:Name="DayText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="14,0,0,5" />
         </StackPanel>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" VerticalAlignment="Top">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="520" />
                 <ColumnDefinition Width="*" />
