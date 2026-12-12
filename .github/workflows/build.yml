@@ -178,6 +178,17 @@ jobs:
           if (!(Test-Path "$out/x64/SQLite.Interop.dll")) { throw "x64 SQLite.Interop.dll missing" }
           if (!(Test-Path "$out/x86/SQLite.Interop.dll")) { throw "x86 SQLite.Interop.dll missing" }
 
+      - name: No default Windows dialogs
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem CafeCashier -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
+          $hits = Select-String -Path $files -Pattern 'MessageBox' -SimpleMatch
+          if ($hits) {
+            $hits | ForEach-Object { Write-Host ("{0}:{1}: {2}" -f $_.Path, $_.LineNumber, $_.Line.Trim()) }
+            throw "the program must speak through its own dialog component, not a Windows MessageBox"
+          }
+          Write-Host "no MessageBox calls"
+
       - name: Self test (scripted cashier flow on a throwaway database)
         shell: pwsh
         run: |
