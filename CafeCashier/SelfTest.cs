@@ -278,6 +278,7 @@ namespace CafeCashier
                 CheckLoyalty(shift);
                 CheckRentalOvertime(shift);
                 CheckArabicCounts();
+                CheckGlass();
                 CheckSettingsTabs();
                 CheckPrepayAcrossShifts(shift);
 
@@ -1196,6 +1197,35 @@ namespace CafeCashier
         /// Every count the program shows is worded once, in ArabicWords. This holds the shapes that
         /// go wrong: three is the plural, eleven is back to the singular, and two has its own word.
         /// </summary>
+        /// <summary>
+        /// The glass look is brushes only, never a blur, and one switch returns the flat surfaces.
+        /// The quiet animation never runs on the till and never when the switch is off.
+        /// </summary>
+        private static void CheckGlass()
+        {
+            var was = Glass.Enabled;
+            try
+            {
+                Check("glass is on by default", was, was.ToString());
+                Glass.Enabled = false;
+                var flat = Application.Current.TryFindResource("CardBrush") as SolidColorBrush;
+                Check("switching glass off gives an opaque card", flat != null && flat.Color.A == 255,
+                      flat == null ? "no brush" : flat.Color.ToString());
+                Check("no animation while glass is off", !Motion.ShouldAnimate(new SettingsView()));
+
+                Glass.Enabled = true;
+                var glass = Application.Current.TryFindResource("CardBrush") as SolidColorBrush;
+                Check("switching glass on gives a translucent card", glass != null && glass.Color.A < 255,
+                      glass == null ? "no brush" : glass.Color.ToString());
+                Check("a screen animates in when glass is on", Motion.ShouldAnimate(new SettingsView()));
+                Check("the till never animates", !Motion.ShouldAnimate(new PosView()));
+            }
+            finally
+            {
+                Glass.Enabled = was;
+            }
+        }
+
         private static void CheckSettingsTabs()
         {
             var view = new SettingsView();
