@@ -40,6 +40,18 @@ namespace CafeCashier.Views
             return names.ToArray();
         }
 
+        /// <summary>A percentage typed into a settings box, clamped to 0-100 and stored plainly.</summary>
+        internal static string Percent(string text)
+        {
+            decimal value;
+            if (!decimal.TryParse((text ?? "").Trim(), System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out value))
+                return "0";
+            if (value < 0m) value = 0m;
+            if (value > 100m) value = 100m;
+            return value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         private void LoadBrand()
         {
             if (LogoPreview != null)
@@ -78,6 +90,10 @@ namespace CafeCashier.Views
         public void LoadValues()
         {
             VersionText.Text = "الإصدار " + UpdateChecker.CurrentVersion;
+            DiscountEnabledCheck.IsChecked = SettingsRepo.Get("discount_enabled", "1") == "1";
+            DiscountDefaultBox.Text = SettingsRepo.Get("discount_default_percent", "0");
+            TaxEnabledCheck.IsChecked = SettingsRepo.Get("tax_enabled", "0") == "1";
+            TaxPercentBox.Text = SettingsRepo.Get("tax_percent", "0");
             CafeNameBox.Text = SettingsRepo.CafeName;
             CurrencyBox.Text = SettingsRepo.Get("currency", "ج.م");
             FooterBox.Text = SettingsRepo.Footer;
@@ -159,6 +175,10 @@ namespace CafeCashier.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
+            SettingsRepo.Set("discount_enabled", DiscountEnabledCheck.IsChecked == true ? "1" : "0");
+            SettingsRepo.Set("discount_default_percent", Percent(DiscountDefaultBox.Text));
+            SettingsRepo.Set("tax_enabled", TaxEnabledCheck.IsChecked == true ? "1" : "0");
+            SettingsRepo.Set("tax_percent", Percent(TaxPercentBox.Text));
             SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
             SettingsRepo.Set("currency", CurrencyBox.Text.Trim());
             SettingsRepo.Set("receipt_footer", FooterBox.Text.Trim());
