@@ -294,7 +294,9 @@ namespace CafeCashier.Data
                 Price = Db.D(r, "price"),
                 Category = Db.S(r, "category"),
                 SortOrder = Db.I(r, "sort_order"),
-                IsActive = Db.B(r, "is_active")
+                IsActive = Db.B(r, "is_active"),
+                Cost = Db.D(r, "cost"),
+                Quick = Db.B(r, "quick")
             };
         }
 
@@ -313,14 +315,27 @@ namespace CafeCashier.Data
             return list.Where(c => !string.IsNullOrWhiteSpace(c)).ToList();
         }
 
+        /// <summary>
+        /// Saves the product and writes its line in the products log in the same transaction, so the
+        /// log can never claim a change that did not happen.
+        /// </summary>
         public static void Save(MenuItem item)
         {
             if (string.IsNullOrWhiteSpace(item.Id)) item.Id = "itm_" + Guid.NewGuid().ToString("N").Substring(0, 10);
-            Db.Exec(@"INSERT INTO items(id, name, price, category, sort_order, is_active, created_at, updated_at)
-                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p6)
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO items(id, name, price, category, sort_order, is_active, cost, quick, created_at, updated_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p8)
                       ON CONFLICT(id) DO UPDATE SET name = @p1, price = @p2, category = @p3,
-                        sort_order = @p4, is_active = @p5, updated_at = @p6",
-                item.Id, item.Name, item.Price, item.Category ?? "", item.SortOrder, item.IsActive ? 1 : 0, DateTime.Now);
+                        sort_order = @p4, is_active = @p5, cost = @p6, quick = @p7, updated_at = @p8",
+                    item.Id, item.Name, item.Price, item.Category ?? "", item.SortOrder,
+                    item.IsActive ? 1 : 0, item.Cost, item.Quick ? 1 : 0, DateTime.Now))
+                    cmd.ExecuteNonQuery();
+
+                AuditRepo.Write(conn, Session.Name, "items", item.IsActive ? "save" : "deactivate",
+                    item.Name + " — السعر " + Money.Format(item.Price) + " والتكلفة " + Money.Format(item.Cost) +
+                    (item.Quick ? " — صنف سريع" : "") + (item.IsActive ? "" : " — غير متاح للبيع"));
+            });
         }
 
         public static void Delete(string id)
