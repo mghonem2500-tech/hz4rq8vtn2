@@ -172,12 +172,20 @@ namespace CafeCashier
 
             NavMenuLayer.Visibility = Visibility.Visible;
             NavMenuPanel.UpdateLayout();
-            var target = FindName(key) as FrameworkElement;
+            // the section's own button is the anchor, not its panel; the panel's right edge lines up
+            // with the button's right edge, which is the start edge in this right-to-left window
+            string buttonName = null;
+            foreach (var pair in NavGroups) if (pair[0] == key) buttonName = pair[1];
+            var target = buttonName == null ? null : FindName(buttonName) as FrameworkElement;
             if (target != null)
             {
-                var point = target.TranslatePoint(new Point(0, target.ActualHeight + 4), NavMenuLayer);
-                Canvas.SetLeft(NavMenuPanel, point.X);
-                Canvas.SetTop(NavMenuPanel, point.Y);
+                NavMenuPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var width = NavMenuPanel.DesiredSize.Width;
+                var origin = target.TranslatePoint(new Point(0, target.ActualHeight + 4), NavMenuLayer);
+                var left = origin.X + target.ActualWidth - width;
+                if (left < 4) left = 4;
+                Canvas.SetLeft(NavMenuPanel, left);
+                Canvas.SetTop(NavMenuPanel, origin.Y);
             }
         }
 
