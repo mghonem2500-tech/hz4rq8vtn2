@@ -42,6 +42,17 @@ namespace CafeCashier.Views
                     ItemsPanel.Children.Add(BuildRow(item));
             }
 
+            if (items.Count == 0)
+            {
+                ItemsPanel.Children.Add(new TextBlock
+                {
+                    Text = "لا توجد أصناف بعد. أضف أول صنف من النموذج.",
+                    FontSize = 13,
+                    Foreground = (Brush)FindResource("MutedBrush"),
+                    Margin = new Thickness(4, 8, 0, 0)
+                });
+            }
+
             var categories = ItemRepo.Categories();
             CategoryChips.Children.Clear();
             foreach (var category in categories)
