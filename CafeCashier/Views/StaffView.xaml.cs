@@ -491,10 +491,12 @@ namespace CafeCashier.Views
             forms.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             forms.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            forms.Children.Add(LimitCard());
-            var record = RecordCard();
-            Grid.SetColumn(record, 1);
-            forms.Children.Add(record);
+            // the recording form is what he came to do, so it sits in the right-hand card
+            forms.Children.Add(RecordCard());
+            var limits = LimitCard();
+            Grid.SetColumn(limits, 1);
+            limits.Margin = new Thickness(6, 0, 0, 0);
+            forms.Children.Add(limits);
             Grid.SetRow(forms, 1);
             root.Children.Add(forms);
 
@@ -519,7 +521,7 @@ namespace CafeCashier.Views
 
         private FrameworkElement LimitCard()
         {
-            var card = new Border { Style = Style("Card"), Padding = new Thickness(18), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top };
+            var card = new Border { Style = Style("Card"), Padding = new Thickness(18), VerticalAlignment = VerticalAlignment.Top };
             var stack = new StackPanel();
             stack.Children.Add(new TextBlock { Text = "الحد اليومي المسموح", Style = Style("H2"), Margin = new Thickness(0, 0, 0, 4) });
             stack.Children.Add(new TextBlock
@@ -553,7 +555,7 @@ namespace CafeCashier.Views
 
         private FrameworkElement RecordCard()
         {
-            var card = new Border { Style = Style("Card"), Padding = new Thickness(18), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            var card = new Border { Style = Style("Card"), Padding = new Thickness(18), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Top };
             var stack = new StackPanel();
             stack.Children.Add(new TextBlock { Text = "تسجيل استهلاك", Style = Style("H2"), Margin = new Thickness(0, 0, 0, 4) });
             stack.Children.Add(new TextBlock
