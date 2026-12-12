@@ -162,6 +162,33 @@ CREATE TABLE IF NOT EXISTS purchase_lines (
     unit_cost REAL NOT NULL DEFAULT 0,
     line_total REAL NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS supplier_payments (
+    id TEXT PRIMARY KEY,
+    supplier_id TEXT,
+    amount REAL NOT NULL DEFAULT 0,
+    method TEXT NOT NULL DEFAULT 'cash',
+    business_date TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchase_returns (
+    id TEXT PRIMARY KEY,
+    purchase_id TEXT,
+    supplier_id TEXT,
+    business_date TEXT NOT NULL,
+    total REAL NOT NULL DEFAULT 0,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchase_return_lines (
+    id TEXT PRIMARY KEY,
+    return_id TEXT NOT NULL,
+    material_id TEXT,
+    material_name TEXT,
+    qty REAL NOT NULL DEFAULT 0,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    line_total REAL NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     category TEXT,
@@ -241,6 +268,8 @@ CREATE INDEX IF NOT EXISTS ix_stock_moves_material ON stock_moves(material_id);
 CREATE INDEX IF NOT EXISTS ix_payroll_user ON payroll(user_id);
 CREATE INDEX IF NOT EXISTS ix_payroll_date ON payroll(business_date);
 CREATE INDEX IF NOT EXISTS ix_purchases_date ON purchases(business_date);
+CREATE INDEX IF NOT EXISTS ix_supplier_payments_date ON supplier_payments(business_date);
+CREATE INDEX IF NOT EXISTS ix_purchase_returns_date ON purchase_returns(business_date);
 CREATE INDEX IF NOT EXISTS ix_purchases_supplier ON purchases(supplier_id);
 CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
 ";
