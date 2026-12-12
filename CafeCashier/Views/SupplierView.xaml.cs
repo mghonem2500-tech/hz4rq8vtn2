@@ -214,7 +214,9 @@ namespace CafeCashier.Views
         {
             SuggestPanel.Children.Clear();
             var rows = SupplierAccountRepo.Suggested();
-            SuggestHint.Text = rows.Count == 0 ? "لا يوجد صنف تحت حد التنبيه" : rows.Count + " صنف يحتاج طلب";
+            SuggestHint.Text = rows.Count == 0
+                ? "لا يوجد صنف تحت حد التنبيه"
+                : ArabicWords.Items(rows.Count) + (rows.Count == 1 ? " يحتاج طلب" : " تحتاج طلب");
             if (rows.Count == 0)
             {
                 SuggestPanel.Children.Add(new TextBlock
