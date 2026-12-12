@@ -225,7 +225,7 @@ namespace CafeCashier.Views
             var name = (NameBox.Text ?? "").Trim();
             if (name.Length == 0)
             {
-                MessageBox.Show("أدخل اسم المادة.", "المادة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("المادة", "أدخل اسم المادة.");
                 return;
             }
 
@@ -260,14 +260,14 @@ namespace CafeCashier.Views
             var material = RecipeMaterialBox.SelectedItem as Material;
             if (item == null || material == null)
             {
-                MessageBox.Show("اختر الصنف والمادة أولاً.", "الوصفة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوصفة", "اختر الصنف والمادة أولاً.");
                 return;
             }
 
             var qty = Money.Parse(RecipeQtyBox.Text);
             if (qty <= 0)
             {
-                MessageBox.Show("أدخل كمية أكبر من صفر.", "الوصفة", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Messages.Warn("الوصفة", "أدخل كمية أكبر من صفر.");
                 return;
             }
 
