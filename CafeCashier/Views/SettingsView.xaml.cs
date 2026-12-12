@@ -42,7 +42,14 @@ namespace CafeCashier.Views
 
         private void LoadBrand()
         {
-            if (LogoPreview != null) LogoPreview.Source = Brand.Logo();
+            if (LogoPreview != null)
+            {
+                // the preview shows exactly what will print: the shop's own file, or nothing
+                var shopLogo = Brand.ShopLogo();
+                LogoPreview.Source = shopLogo;
+                if (LogoEmptyText != null)
+                    LogoEmptyText.Visibility = shopLogo == null ? Visibility.Visible : Visibility.Collapsed;
+            }
             if (LoyaltyCheck != null) LoyaltyCheck.IsChecked = CustomerRepo.Enabled;
         }
 
