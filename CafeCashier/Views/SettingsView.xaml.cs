@@ -82,6 +82,7 @@ namespace CafeCashier.Views
             ServerCheck.IsChecked = NetServer.Enabled;
             PortBox.Text = NetServer.SavedPort.ToString();
             PaperWidthBox.SelectedIndex = SettingsRepo.Get("receipt_paper_width", "80") == "58" ? 1 : 0;
+            GlassCheck.IsChecked = Glass.Enabled;
             RefreshNetwork();
             LoadTouch();
         }
@@ -163,6 +164,8 @@ namespace CafeCashier.Views
             var printer = PrinterCombo.SelectedItem as string;
             SettingsRepo.Set("printer_name", printer ?? "");
             SettingsRepo.Set("receipt_paper_width", PaperWidthBox.SelectedIndex == 1 ? "58" : "80");
+            var glassNow = GlassCheck.IsChecked == true;
+            if (glassNow != Glass.Enabled) Glass.Enabled = glassNow;
 
             var theme = ThemeBox.SelectedIndex == 1 ? ThemeManager.Dark : ThemeManager.Light;
             var themeChanged = !string.Equals(theme, ThemeManager.Saved(), StringComparison.OrdinalIgnoreCase);
