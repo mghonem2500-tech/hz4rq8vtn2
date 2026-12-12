@@ -192,7 +192,7 @@ namespace CafeCashier.Views
                 if (table.IsActive)
                 {
                     if (!Messages.Ask("إيقاف الترابيزة",
-                            "هتختفي " + table.Name + " من قائمة الترابيزات. الفواتير القديمة بتاعتها تفضل زي ما هي.",
+                            "ستختفي " + table.Name + " من قائمة الترابيزات، وتبقى فواتيرها القديمة كما هي.",
                             "إيقاف", "رجوع")) return;
                     TableRepo.DeactivateTable(table.Id);
                 }
