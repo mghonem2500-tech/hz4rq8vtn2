@@ -12,6 +12,7 @@ namespace CafeCashier.Data
         public int Capacity { get; set; }
         public string CustomerName { get; set; }
         public int SortOrder { get; set; }
+        public bool IsActive { get; set; }
         public bool IsRental { get { return string.Equals(Type, "rental", StringComparison.OrdinalIgnoreCase); } }
     }
 
