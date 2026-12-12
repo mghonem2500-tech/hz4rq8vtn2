@@ -136,10 +136,21 @@ namespace CafeCashier.Data
             });
         }
 
+        /// <summary>
+        /// A section goes only when no table points at it, stopped ones included: a stopped table
+        /// left behind in a deleted section would have nowhere to come back to.
+        /// </summary>
         public static void DeleteSection(string name)
         {
-            var used = Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE section = @p0 AND is_active = 1", name);
-            if (used > 0) throw new InvalidOperationException("القسم فيه " + used + " ترابيزة. انقلها أو احذفها أولاً.");
+            var active = Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE section = @p0 AND is_active = 1", name);
+            var stopped = Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE section = @p0 AND is_active = 0", name);
+            if (active > 0 || stopped > 0)
+            {
+                var detail = stopped > 0
+                    ? active + " شغالة و" + stopped + " موقوفة"
+                    : active + " ترابيزة";
+                throw new InvalidOperationException("القسم فيه " + detail + ". انقلها لقسم آخر من زرار تعديل الترابيزة الأول.");
+            }
             Db.Exec("DELETE FROM sections WHERE name = @p0", name);
         }
 
