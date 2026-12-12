@@ -1321,13 +1321,15 @@ namespace CafeCashier
             CheckMoney("deleting the expense puts the debt back", SupplierAccountRepo.Balance(supplier), debtBefore);
             CheckMoney("deleting the expense puts the money back in the treasury", TreasuryRepo.Balance(), treasuryBefore);
             CheckMoney("deleting the expense takes the expense out", Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM expenses"), expensesBefore);
-            Check("deleting the expense removes the payment and its treasury move",
+            Check("deleting the expense removes the payment row only",
                 Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments WHERE id = @p0", paymentId) == 0
-                && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0", paymentId) == 0
                 && Db.ScalarInt("SELECT COUNT(*) FROM expenses WHERE id = @p0", expenseId) == 0);
-            Check("nothing is left half-way: every row count is back to the start",
-                Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments") == paymentRowsBefore
-                && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves") == moveRowsBefore
+            Check("the outflow line stays and a reversing inflow line is added",
+                Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0", paymentId) == 2
+                && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0 AND kind = 'in' AND reversal_of IS NOT NULL", paymentId) == 1);
+            Check("history stays append-only: one extra treasury line, not one fewer",
+                Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves") == moveRowsBefore + 1
+                && Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments") == paymentRowsBefore
                 && Db.ScalarInt("SELECT COUNT(*) FROM expenses") == expenseRowsBefore);
             Check("the reversal is written in the log", AuditRepo.Recent("expenses", 5).Any(a => a.Details.Contains("عُكست")));
 
@@ -1336,6 +1338,22 @@ namespace CafeCashier
             Check("a plain expense deletes on its own", Db.ScalarInt("SELECT COUNT(*) FROM expenses WHERE id = @p0", plain) == 0);
             Check("a plain expense delete does not claim a reversal", !plainSaid.Contains("عُكست"));
             CheckMoney("a plain expense delete leaves the treasury alone", TreasuryRepo.Balance(), treasuryBefore);
+
+            // a paid amount typed on a supplier invoice is a real payment, through the same chain
+            var invSupplier = SupplierRepo.Add("مورد فاتورة مدفوعة", "0100 111 0000", "");
+            var mat = MaterialRepo.All(false).First();
+            var invDebtBefore = SupplierAccountRepo.Balance(invSupplier);
+            var invTreasuryBefore = TreasuryRepo.Balance();
+            var invId = PurchaseRepo.Add(invSupplier, "INV-PAID-1", 30m, "", new System.Collections.Generic.List<PurchaseLine>
+            {
+                new PurchaseLine { MaterialId = mat.Id, MaterialName = mat.Name, Qty = 1m, UnitCost = 100m }
+            });
+            CheckMoney("a paid invoice leaves only the unpaid part owed", SupplierAccountRepo.Balance(invSupplier) - invDebtBefore, 70m);
+            CheckMoney("a paid invoice takes its paid amount out of the treasury", invTreasuryBefore - TreasuryRepo.Balance(), 30m);
+            Check("a paid invoice writes a payment linked to the invoice",
+                Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments WHERE purchase_id = @p0", invId) == 1);
+            Check("a paid invoice writes its admin expense",
+                Db.ScalarInt("SELECT COUNT(*) FROM expenses WHERE supplier_payment_id = (SELECT id FROM supplier_payments WHERE purchase_id = @p0)", invId) == 1);
         }
 
         /// <summary>
