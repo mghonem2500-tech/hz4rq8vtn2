@@ -16,7 +16,7 @@ namespace CafeCashier.Views
             InitializeComponent();
             _receipt = receipt;
             InvoiceText.Text = receipt.InvoiceNo;
-            _bitmap = ReceiptRenderer.Render(receipt);
+            _bitmap = ReceiptRenderer.Render(receipt, ReceiptRenderer.ConfiguredDotWidth);
             ReceiptImage.Source = _bitmap;
             ReceiptImage.Width = 360;
         }
