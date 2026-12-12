@@ -178,7 +178,7 @@ namespace CafeCashier.Views
             var taxRateText = Percent(TaxPercentBox.Text);
             if (TaxEnabledCheck.IsChecked == true && (taxRateText == "0" || taxRateText == "0.00"))
             {
-                Messages.Warn("نسبة الضريبة", "حط نسبة ضريبة أكبر من صفر قبل ما تشغّل الضريبة، أو اقفل التشغيل.");
+                Messages.Warn("نسبة الضريبة", "أدخل نسبة ضريبة أكبر من صفر قبل تشغيل الضريبة، أو أوقف التشغيل.");
                 TaxPercentBox.Focus();
                 return;
             }
