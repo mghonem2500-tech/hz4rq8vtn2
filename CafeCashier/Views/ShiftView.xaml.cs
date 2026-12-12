@@ -89,6 +89,8 @@ namespace CafeCashier.Views
             ActiveShiftText.Text = "الكاشير: " + shift.CashierName + " · بدأت " + shift.StartTime.ToString("hh:mm tt");
 
             var totals = ShiftRepo.Totals(shift);
+            if (UnitLine != null)
+                UnitLine.Text = "المبالغ بـ " + SettingsRepo.Get("currency", "ج.م");
             BuildSummary(shift, totals);
             BuildMoves(shift);
             UpdateDifference();
@@ -97,14 +99,14 @@ namespace CafeCashier.Views
         private void BuildSummary(Shift shift, ShiftTotals totals)
         {
             SummaryGrid.Children.Clear();
-            AddRow(0, "رصيد البداية", Money.FormatWithCurrency(shift.StartCash), false);
-            AddRow(1, "المبيعات", Money.FormatWithCurrency(totals.SalesTotal), true);
-            AddRow(2, "كاش", Money.FormatWithCurrency(totals.CashSales), false);
-            AddRow(3, "تحويل", Money.FormatWithCurrency(totals.TransferSales), false);
-            AddRow(4, "الخصومات", Money.FormatWithCurrency(totals.DiscountTotal), false);
-            AddRow(5, "إيداع نقدي", Money.FormatWithCurrency(totals.CashIn), false);
-            AddRow(6, "سحب نقدي", Money.FormatWithCurrency(totals.CashOut), false);
-            AddRow(7, "المتوقع في الدرج", Money.FormatWithCurrency(totals.ExpectedDrawer), true);
+            AddRow(0, "رصيد البداية", Money.Format(shift.StartCash), false);
+            AddRow(1, "المبيعات", Money.Format(totals.SalesTotal), true);
+            AddRow(2, "كاش", Money.Format(totals.CashSales), false);
+            AddRow(3, "تحويل", Money.Format(totals.TransferSales), false);
+            AddRow(4, "الخصومات", Money.Format(totals.DiscountTotal), false);
+            AddRow(5, "إيداع نقدي", Money.Format(totals.CashIn), false);
+            AddRow(6, "سحب نقدي", Money.Format(totals.CashOut), false);
+            AddRow(7, "المتوقع في الدرج", Money.Format(totals.ExpectedDrawer), true);
         }
 
         private void AddRow(int row, string label, string value, bool emphasize)
@@ -138,6 +140,8 @@ namespace CafeCashier.Views
         {
             MovesPanel.Children.Clear();
             var moves = ShiftRepo.Moves(shift.ShiftId);
+            if (MovesTitle != null)
+                MovesTitle.Text = moves.Count == 0 ? "حركة الخزنة" : "حركة الخزنة · " + moves.Count.ToString();
             if (moves.Count == 0)
             {
                 MovesPanel.Children.Add(new TextBlock
