@@ -593,6 +593,15 @@ namespace CafeCashier.Data
         /// </summary>
         public static ReceiptModel CloseSlip(Shift shift, decimal countedCash)
         {
+            return CloseSlip(shift, (decimal?)countedCash);
+        }
+
+        /// <summary>
+        /// With no count at all the slip says so in words and prints no difference, rather than a
+        /// zero that reads like a drawer that matched.
+        /// </summary>
+        public static ReceiptModel CloseSlip(Shift shift, decimal? countedCash)
+        {
             if (shift == null) return null;
             var totals = Totals(shift);
             var slip = new ReceiptModel
@@ -607,8 +616,8 @@ namespace CafeCashier.Data
                 PaymentMethod = "cash",
                 FooterMessage = "",
                 SummaryOnly = true,
-                Subtotal = countedCash,
-                Total = countedCash
+                Subtotal = countedCash ?? 0m,
+                Total = countedCash ?? 0m
             };
 
             slip.Lines.Add(new ReceiptLine { Name = "رصيد البداية", Quantity = 1m, Price = shift.StartCash, Total = shift.StartCash, Notes = "" });
@@ -620,8 +629,16 @@ namespace CafeCashier.Data
             slip.Lines.Add(new ReceiptLine { Name = "إيداع نقدي", Quantity = 1m, Price = totals.CashIn, Total = totals.CashIn, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "سحب نقدي", Quantity = 1m, Price = totals.CashOut, Total = totals.CashOut, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "المتوقع في الدرج", Quantity = 1m, Price = totals.ExpectedDrawer, Total = totals.ExpectedDrawer, Notes = "" });
-            slip.Lines.Add(new ReceiptLine { Name = "المعدود", Quantity = 1m, Price = countedCash, Total = countedCash, Notes = "" });
-            slip.Lines.Add(new ReceiptLine { Name = "الفرق", Quantity = 1m, Price = countedCash - totals.ExpectedDrawer, Total = countedCash - totals.ExpectedDrawer, Notes = "" });
+            if (countedCash.HasValue)
+            {
+                var counted = countedCash.Value;
+                slip.Lines.Add(new ReceiptLine { Name = "المعدود", Quantity = 1m, Price = counted, Total = counted, Notes = "" });
+                slip.Lines.Add(new ReceiptLine { Name = "الفرق", Quantity = 1m, Price = counted - totals.ExpectedDrawer, Total = counted - totals.ExpectedDrawer, Notes = "" });
+            }
+            else
+            {
+                slip.Lines.Add(new ReceiptLine { Name = "المعدود", Quantity = 1m, Price = 0m, Total = 0m, Notes = "لم تُعد" });
+            }
             return slip;
         }
 
