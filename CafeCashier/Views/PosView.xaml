@@ -110,6 +110,7 @@
                                 <ComboBox x:Name="PaymentBox" Height="38" Margin="0,0,0,8" SelectedIndex="0">
                                     <ComboBoxItem Content="كاش" />
                                     <ComboBoxItem Content="تحويل" />
+                                    <ComboBoxItem Content="تقسيم" />
                                 </ComboBox>
                                 <TextBlock x:Name="DiscountLabel" Text="خصم" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
                                 <TextBox x:Name="DiscountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,8" />
