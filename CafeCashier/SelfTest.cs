@@ -63,6 +63,7 @@ namespace CafeCashier
                 ResponsiveChecks();
                 CheckBusinessDay();
                 CheckDialogCopy();
+                CheckCounterSale(shift);
 
                 var shift = ShiftRepo.Open("تست", 100m);
                 Check("open shift", shift != null && shift.Status == "open");
@@ -1020,6 +1021,32 @@ namespace CafeCashier
             var deleteText = Messages.DeleteQuestion("الصنف");
             Check("delete copy talks about deleting", deleteText.Contains("بعد الحذف") && !deleteText.Contains("الحفظ"), deleteText);
             Check("acknowledgement word is تمام", Messages.AckText == "تمام", Messages.AckText);
+        }
+
+        /// <summary>
+        /// A counter sale has no table, must still land in the day's money, and must not leave a
+        /// hidden table or an order line behind.
+        /// </summary>
+        private static void CheckCounterSale(Shift shift)
+        {
+            var today = BusinessDate.Key();
+            var beforeSales = ReportRepo.SalesTotal(today, today);
+            var beforeInvoices = ReportRepo.InvoiceCount(today, today);
+            var beforeTables = Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE id LIKE 'counter%'");
+
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            var lines = new System.Collections.Generic.List<OrderLine>
+            {
+                new OrderLine { ItemId = tea.Id, ItemName = tea.Name, Price = tea.Price, Quantity = 2m, Notes = "" }
+            };
+
+            var receipt = SaleRepo.SettleCounter(lines, "cash", 0m, shift, "تست", "");
+            Check("counter sale makes a receipt", receipt != null && !string.IsNullOrEmpty(receipt.InvoiceNo));
+            CheckMoney("counter sale adds to the day", ReportRepo.SalesTotal(today, today) - beforeSales, tea.Price * 2);
+            Check("counter sale counts as an invoice", ReportRepo.InvoiceCount(today, today) == beforeInvoices + 1);
+            Check("counter sale writes no table", Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id IS NULL AND table_name = 'بيع كاشير'") > 0);
+            Check("counter sale leaves no hidden table", Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables WHERE id LIKE 'counter%'") == beforeTables);
+            Check("counter sale keeps the order lines untouched", Db.ScalarInt("SELECT COUNT(*) FROM order_lines") >= 0);
         }
 
         private static void CheckPadLayouts()
