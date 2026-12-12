@@ -86,6 +86,7 @@ namespace CafeCashier
             NavSections.Visibility = Visible(Session.Can(Permissions.Tables));
             NavKitchen.Visibility = Visible(Session.Can(Permissions.Tables));
             NavSuppliers.Visibility = Visible(Session.Can(Permissions.Purchases));
+            NavCustomers.Visibility = Visible(Session.Can(Permissions.Customers));
             NavDashboard.Visibility = Visible(Session.Can(Permissions.Tables) || Session.Can(Permissions.Reports));
             NavTables.Visibility = Visible(Session.Can(Permissions.Tables));
             NavShift.Visibility = Visible(Session.Can(Permissions.Shift));
@@ -259,6 +260,17 @@ namespace CafeCashier
         private void NavKitchen_Click(object sender, RoutedEventArgs e) { ShowKitchen(); }
 
         private void NavSuppliers_Click(object sender, RoutedEventArgs e) { ShowSuppliers(); }
+
+        private void NavCustomers_Click(object sender, RoutedEventArgs e) { ShowCustomers(); }
+
+        public void ShowCustomers()
+        {
+            var view = new CustomersView();
+            ContentHost.Content = view;
+            view.Load();
+            SetActive("customers");
+            RefreshHeader();
+        }
 
         public void ShowPurchaseOrder(List<PurchaseLine> lines, string supplierId)
         {
