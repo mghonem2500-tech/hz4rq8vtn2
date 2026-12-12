@@ -14,6 +14,8 @@ namespace CafeCashier.Views
         public TreasuryView()
         {
             InitializeComponent();
+            MoneyButton.Bind(AmountBox, AddButton);
+            MoneyButton.Bind(TransferAmountBox, TransferButton);
             Loaded += (s, e) => Refresh();
         }
 
@@ -82,12 +84,6 @@ namespace CafeCashier.Views
                 ? "افتح وردية أولاً. التحويل يكون بين درج الوردية والخزنة."
                 : "في الدرج " + Money.FormatWithCurrency(ShiftRepo.Totals(shift).ExpectedDrawer)
                   + " · في الخزنة " + Money.FormatWithCurrency(TreasuryRepo.Balance());
-        }
-
-        private void TransferAmount_Changed(object sender, TextChangedEventArgs e)
-        {
-            if (TransferButton == null) return;
-            TransferButton.IsEnabled = Money.Parse(TransferAmountBox.Text) > 0m;
         }
 
         private void Transfer_Click(object sender, RoutedEventArgs e)
