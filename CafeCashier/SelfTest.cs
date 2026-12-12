@@ -267,6 +267,7 @@ namespace CafeCashier
                 CheckCounterSale(shift);
                 CheckReturn(shift);
                 CheckPartialPayment(shift);
+                CheckSectionsAndTables(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1091,6 +1092,57 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// Sections and tables are the floor plan: a table belongs to a section, a section rename
+        /// carries its tables, and taking a table off the floor never touches a sale it already made.
+        /// </summary>
+        private static void CheckSectionsAndTables(Shift shift)
+        {
+            var before = TableRepo.Sections().Count;
+            TableRepo.AddSection("قسم تست");
+            Check("a new section is listed", TableRepo.Sections().Contains("قسم تست"), string.Join(",", TableRepo.Sections()));
+
+            var id = TableRepo.AddTable("ترابيزة تست", "قسم تست", 6, "regular");
+            var added = TableRepo.Get(id);
+            Check("a new table lands in its section", added != null && added.Section == "قسم تست" && added.Capacity == 6);
+            Check("a new table shows on the floor", TableRepo.All().Exists(t => t.Id == id));
+
+            TableRepo.RenameSection("قسم تست", "قسم تست 2");
+            Check("renaming a section carries its tables",
+                TableRepo.Get(id).Section == "قسم تست 2" && TableRepo.Sections().Contains("قسم تست 2"));
+
+            var refusedDelete = false;
+            try { TableRepo.DeleteSection("قسم تست 2"); }
+            catch (InvalidOperationException) { refusedDelete = true; }
+            Check("a section with tables refuses deletion", refusedDelete);
+
+            // A sale on the table must survive the table leaving the floor.
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            OrderRepo.Clear(id);
+            OrderRepo.Add(id, tea.Id, tea.Name, tea.Price, 1m, "", shift.ShiftId);
+            var refusedDeactivate = false;
+            try { TableRepo.DeactivateTable(id); }
+            catch (InvalidOperationException) { refusedDeactivate = true; }
+            Check("a table with an open order refuses to leave the floor", refusedDeactivate);
+
+            var sale = SaleRepo.Settle(id, "cash", 0m, shift, "تست");
+            var sold = ReportRepo.SalesTotal(BusinessDate.Key(), BusinessDate.Key());
+            TableRepo.DeactivateTable(id);
+            Check("a deactivated table leaves the floor", !TableRepo.All().Exists(t => t.Id == id));
+            Check("a deactivated table keeps its history",
+                TableRepo.AllWithInactive().Exists(t => t.Id == id) &&
+                Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", id) > 0);
+            Check("its sale still counts in the day", ReportRepo.SalesTotal(BusinessDate.Key(), BusinessDate.Key()) == sold);
+            TableRepo.ActivateTable(id);
+            Check("a table can come back to the floor", TableRepo.All().Exists(t => t.Id == id));
+
+            TableRepo.DeactivateTable(id);
+            TableRepo.DeleteSection("قسم تست 2");
+            Check("an empty section can be deleted", !TableRepo.Sections().Contains("قسم تست 2"));
+            Check("sections changed as expected", TableRepo.Sections().Count == before);
+            if (sale == null) Check("sale for the floor test", false);
+        }
+
+        /// <summary>
         /// A prepayment has to outlive the shift it was taken in: the table keeps its balance after
         /// the shift closes, and the next shift takes only the rest, so the day counts the sale once.
         /// </summary>
@@ -1253,6 +1305,12 @@ namespace CafeCashier
                 var v = new PosView();
                 v.Load();
                 v.ShowSelectedTableForRender();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "46-1024-sections", delegate
+            {
+                var v = new SectionsView();
+                v.Load();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "45-1024-returns", delegate
