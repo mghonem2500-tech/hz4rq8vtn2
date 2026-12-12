@@ -65,6 +65,23 @@ namespace CafeCashier.Services
 
         // ---------------------------------------------------------------- receipt
 
+        /// <summary>The receipt font size the shop chose, as a factor. 1.0 is the designed size.</summary>
+        public static double FontScale
+        {
+            get
+            {
+                var percent = SettingsRepo.GetInt("receipt_font_scale", 100);
+                if (percent < 60) percent = 60;
+                if (percent > 160) percent = 160;
+                return percent / 100.0;
+            }
+        }
+
+        private static bool ShowLogo
+        {
+            get { return SettingsRepo.Get("receipt_show_logo", "1") == "1"; }
+        }
+
         public static FrameworkElement Build(ReceiptModel model, double dotWidth)
         {
             var contentWidth = dotWidth - (SideMargin * 2);
@@ -75,6 +92,23 @@ namespace CafeCashier.Services
                 FlowDirection = FlowDirection.RightToLeft,
                 Margin = new Thickness(SideMargin, 20, SideMargin, 26)
             };
+
+            if (ShowLogo)
+            {
+                var logo = Brand.Logo();
+                if (logo != null)
+                {
+                    var image = new Image
+                    {
+                        Source = logo,
+                        Width = Math.Min(contentWidth * 0.42, 220),
+                        Stretch = Stretch.Uniform,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 0, 0, 8)
+                    };
+                    root.Children.Add(image);
+                }
+            }
 
             root.Children.Add(Text(model.BusinessName, 40, FontWeights.Bold, TextAlignment.Center, 0));
             root.Children.Add(Text(string.IsNullOrWhiteSpace(model.Title) ? "فاتورة بيع" : model.Title, 24, FontWeights.Normal, TextAlignment.Center, 2));
@@ -163,7 +197,7 @@ namespace CafeCashier.Services
             {
                 Text = "الإجمالي",
                 FontFamily = AppFont,
-                FontSize = 24,
+                FontSize = 24 * FontScale,
                 Foreground = Brushes.White,
                 TextAlignment = TextAlignment.Center,
                 FlowDirection = FlowDirection.RightToLeft
@@ -172,7 +206,7 @@ namespace CafeCashier.Services
             {
                 Text = Money.Format(model.Total) + " " + Money.Currency,
                 FontFamily = AppFont,
-                FontSize = 34,
+                FontSize = 34 * FontScale,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,
                 TextAlignment = TextAlignment.Center,
@@ -295,7 +329,7 @@ namespace CafeCashier.Services
 
         private static FrameworkElement InfoLine(string text)
         {
-            var block = MakeText(text, 22, FontWeights.Normal, TextAlignment.Right);
+            var block = MakeText(text, 22 * FontScale, FontWeights.Normal, TextAlignment.Right);
             block.Margin = new Thickness(0, 2, 0, 2);
             return block;
         }
@@ -337,14 +371,14 @@ namespace CafeCashier.Services
 
         private static TextBlock Text(string value, double size, FontWeight weight, TextAlignment align, double topMargin)
         {
-            var block = MakeText(value, size, weight, align);
+            var block = MakeText(value, size * FontScale, weight, align);
             block.Margin = new Thickness(0, topMargin, 0, 0);
             return block;
         }
 
         private static UIElement Cell(string value, int column, double size, FontWeight weight, TextAlignment align)
         {
-            var tb = MakeText(value, size, weight, align);
+            var tb = MakeText(value, size * FontScale, weight, align);
             Grid.SetColumn(tb, column);
             return tb;
         }
