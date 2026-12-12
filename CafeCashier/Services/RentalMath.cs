@@ -42,10 +42,7 @@ namespace CafeCashier.Services
         public static string MinutesWord(int minutes)
         {
             if (minutes <= 0) return "";
-            if (minutes == 1) return "دقيقة واحدة";
-            if (minutes == 2) return "دقيقتين";
-            if (minutes >= 3 && minutes <= 10) return minutes + " دقايق";
-            return minutes + " دقيقة";
+            return ArabicWords.Minutes(minutes);
         }
 
         public static RentalQuote Quote(Rental rental, DateTime now)
