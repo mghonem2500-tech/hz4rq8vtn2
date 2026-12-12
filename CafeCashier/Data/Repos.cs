@@ -1019,11 +1019,7 @@ namespace CafeCashier.Data
                     });
                 }
 
-                foreach (var need in restore)
-                {
-                    using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock + @p1 WHERE id = @p0", need.MaterialId, need.Qty))
-                        cmd.ExecuteNonQuery();
-                }
+                if (restore.Count > 0) StockService.Restore(conn, restore, "استرجاع " + invoiceNo);
             });
 
             return result;
