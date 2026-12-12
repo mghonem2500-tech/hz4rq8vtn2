@@ -40,14 +40,26 @@ namespace CafeCashier
             catch { }
         }
 
+        internal static string LastStep = "(nothing yet)";
+
         internal static void LogStep(string step)
         {
+            LastStep = step;
             Log("step: " + step);
         }
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            // WPF's default is OnLastWindowClose, and the splash is the only window at the moment it
+            // is closed. That let the application shut itself down one line before the main window
+            // was shown, with no exception and nothing left in the task bar. Startup owns the lifetime
+            // explicitly now, and hands it back to the main window once that window is really up.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Log("shutdown mode: explicit during startup");
+            Exit += (s2, a) => Log("application exit, exit code " + a.ApplicationExitCode + ", last step: " + LastStep);
+            Dispatcher.ShutdownStarted += (s2, a) => Log("dispatcher shutdown started, last step: " + LastStep);
 
             var ar = new CultureInfo("ar-EG");
             var numbers = (NumberFormatInfo)ar.NumberFormat.Clone();
@@ -187,7 +199,8 @@ namespace CafeCashier
                 FitToVisibleScreen(window);
                 MainWindow = window;
                 window.Show();
-                LogStep("main window shown");
+                ShutdownMode = ShutdownMode.OnMainWindowClose;
+                LogStep("main window shown, shutdown mode handed to the main window");
                 LogWindowPlacement("main window shown", window);
                 KeepOnScreen(window);
                 LogAgainInAMoment(window);
