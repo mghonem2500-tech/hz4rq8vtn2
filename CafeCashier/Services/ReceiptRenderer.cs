@@ -90,7 +90,7 @@ namespace CafeCashier.Services
                 foreach (var line in model.Lines)
                 {
                     var row = new Grid { Margin = new Thickness(0, 3, 0, 3), Width = contentWidth };
-                    AddColumns(row, 2.0, 1.0);
+                    AddColumns(row, 2.0, 1.0, 0.0001, 0.0001);
                     row.Children.Add(Cell(line.Name ?? "", 0, 23, FontWeights.Normal, TextAlignment.Right));
                     row.Children.Add(Cell(Money.Format(line.Total), 1, 23, FontWeights.SemiBold, TextAlignment.Left));
                     root.Children.Add(row);
