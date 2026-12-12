@@ -870,6 +870,97 @@ namespace CafeCashier.Data
     /// One line for every money-moving change that is reversed or recorded on purpose, written in the
     /// same transaction as the change so the log can never claim something that did not happen.
     /// </summary>
+    /// <summary>One part of a payment: how much came in, and by which way.</summary>
+    public class SalePart
+    {
+        public string Method { get; set; }
+        public decimal Amount { get; set; }
+
+        public SalePart() { Method = "cash"; }
+        public SalePart(string method, decimal amount) { Method = method; Amount = amount; }
+    }
+
+    /// <summary>
+    /// The parts of a split payment, kept beside the sale rows so the invoice still reads as one
+    /// sale while each way of paying is counted on its own in the shift and in the reports.
+    /// </summary>
+    public static class SalePaymentsRepo
+    {
+        public static void Validate(IList<SalePart> parts, decimal expected)
+        {
+            if (parts == null || parts.Count < 2)
+                throw new InvalidOperationException("الدفع المقسّم يحتاج جزئين على الأقل");
+            var sum = 0m;
+            foreach (var part in parts)
+            {
+                if (part == null) continue;
+                if (part.Amount <= 0m) throw new InvalidOperationException("كل جزء في الدفع المقسّم لازم يكون أكبر من صفر");
+                if (part.Method != "cash" && part.Method != "transfer" && part.Method != "other")
+                    throw new InvalidOperationException("طريقة دفع غير معروفة في التقسيم: " + part.Method);
+                sum += part.Amount;
+            }
+            if (sum != expected)
+                throw new InvalidOperationException("أجزاء الدفع " + sum.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    + " لا تساوي المطلوب " + expected.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        public static void Write(SQLiteConnection conn, string groupId, string invoiceNo, IList<SalePart> parts,
+            string businessDate, string shiftId)
+        {
+            if (parts == null || parts.Count == 0) return;
+            foreach (var part in parts)
+            {
+                if (part == null || part.Amount == 0m) continue;
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO sale_payments(id, sale_group_id, invoice_no, method, amount, business_date, shift_id, created_at)
+                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7)",
+                    "sp_" + Guid.NewGuid().ToString("N").Substring(0, 12), groupId, invoiceNo, part.Method, part.Amount,
+                    businessDate, shiftId, DateTime.Now))
+                    cmd.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>What is still standing of a split sale: the parts it was taken in, minus what was refunded.</summary>
+        public static List<SalePart> ForGroup(string groupId)
+        {
+            var parts = new List<SalePart>();
+            if (string.IsNullOrEmpty(groupId)) return parts;
+            foreach (var part in Db.Query("SELECT method, SUM(amount) AS amt FROM sale_payments WHERE sale_group_id = @p0 GROUP BY method",
+                r => new SalePart { Method = Db.S(r, "method"), Amount = Db.D(r, "amt") }, groupId))
+            {
+                if (part.Amount != 0m) parts.Add(part);
+            }
+            return parts;
+        }
+
+        /// <summary>
+        /// A refund split the way the invoice was taken: each part gets its share of the amount and
+        /// the last one carries the rounding, so the refund adds back to the invoice exactly.
+        /// </summary>
+        public static List<SalePart> Refund(IList<SalePart> original, decimal amount)
+        {
+            var result = new List<SalePart>();
+            if (original == null || original.Count == 0 || amount <= 0m) return result;
+            var whole = 0m;
+            foreach (var part in original) whole += part.Amount;
+            if (whole <= 0m) return result;
+
+            var left = amount;
+            for (var i = 0; i < original.Count; i++)
+            {
+                decimal share;
+                if (i == original.Count - 1) share = left;
+                else
+                {
+                    share = Math.Round(amount * original[i].Amount / whole, 2);
+                    if (share > left) share = left;
+                }
+                left -= share;
+                if (share > 0m) result.Add(new SalePart(original[i].Method, -share));
+            }
+            return result;
+        }
+    }
+
     /// <summary>One invoice on the sales page: the whole sale grouped, not its separate lines.</summary>
     public class SaleInvoice
     {
@@ -894,6 +985,7 @@ namespace CafeCashier.Data
             {
                 case "cash": return "نقدي";
                 case "transfer": return "تحويل";
+                case "mixed": return "تقسيم";
                 case "": return "";
                 default: return method;
             }
