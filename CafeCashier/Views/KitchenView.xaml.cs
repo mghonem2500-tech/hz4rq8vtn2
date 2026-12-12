@@ -3,27 +3,42 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using CafeCashier.Data;
 using CafeCashier.Services;
 
 namespace CafeCashier.Views
 {
     /// <summary>
-    /// What the kitchen sees: every line that has not been carried out yet, with how long it has
-    /// been waiting. Tapping a line moves it along; nothing here touches money or stock.
+    /// The kitchen board. One card per ticket (a table's order), newest first, refreshed on its own
+    /// every few seconds, with a chime the first time a line appears so a cook across the room hears
+    /// a new order land without watching the screen.
     /// </summary>
     public partial class KitchenView : UserControl
     {
         private string _filter = "all";
+        private readonly DispatcherTimer _poll;
+        private readonly HashSet<string> _seen = new HashSet<string>();
+        private bool _loadedOnce;
 
         public KitchenView()
         {
             InitializeComponent();
+            Loaded += (s, e) => StartPoll();
+            Unloaded += (s, e) => { if (_poll != null) _poll.Stop(); };
+            _poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            _poll.Tick += (s, e) => Build(true);
         }
 
         public void Load()
         {
-            Build();
+            Build(false);
+            StartPoll();
+        }
+
+        private void StartPoll()
+        {
+            if (_poll != null && !_poll.IsEnabled) _poll.Start();
         }
 
         private Brush Brush(string key)
@@ -35,15 +50,19 @@ namespace CafeCashier.Views
         {
             var button = sender as Button;
             if (button != null && button.Tag is string) _filter = (string)button.Tag;
-            Build();
+            Build(false);
         }
 
         private void Refresh_Click(object sender, RoutedEventArgs e)
         {
-            Build();
+            Build(false);
         }
 
-        private void Build()
+        /// <summary>
+        /// Rebuilds the board. A polled rebuild chimes once when a line it has never shown appears,
+        /// so the sound marks a new order rather than every refresh.
+        /// </summary>
+        private void Build(bool polled)
         {
             FilterAll.Style = (Style)Application.Current.TryFindResource(_filter == "all" ? "PrimaryButton" : "GhostButton");
             FilterNew.Style = (Style)Application.Current.TryFindResource(_filter == "new" ? "PrimaryButton" : "GhostButton");
@@ -51,106 +70,127 @@ namespace CafeCashier.Views
             FilterReady.Style = (Style)Application.Current.TryFindResource(_filter == "ready" ? "PrimaryButton" : "GhostButton");
 
             LinePanel.Children.Clear();
+            var tickets = KitchenRepo.Tickets();
             var lines = KitchenRepo.Open();
-            var shown = new List<KitchenLine>();
+
+            var arrived = 0;
             foreach (var line in lines)
             {
-                var state = string.IsNullOrEmpty(line.State) ? "new" : line.State;
-                if (_filter != "all" && state != _filter) continue;
-                shown.Add(line);
+                if (_seen.Add(line.Id)) arrived++;
+            }
+            if (polled && _loadedOnce && arrived > 0)
+            {
+                Chime();
+                PulseCount(arrived);
+            }
+            _loadedOnce = true;
+
+            var shown = new List<KitchenTicket>();
+            foreach (var ticket in tickets)
+            {
+                if (_filter != "all" && ticket.State != _filter) continue;
+                shown.Add(ticket);
             }
 
-            Hint.Text = lines.Count == 0
+            Hint.Text = tickets.Count == 0
                 ? "لا يوجد شيء في المطبخ الآن"
-                : lines.Count + " سطر مفتوح · " + KitchenRepo.NewCount() + " جديد";
+                : tickets.Count + " طلب مفتوح · " + KitchenRepo.NewCount() + " جديد";
 
             if (shown.Count == 0)
             {
                 LinePanel.Children.Add(new TextBlock
                 {
-                    Text = lines.Count == 0 ? "أي طلب جديد يظهر هنا لحظة تسجيله." : "لا يوجد سطر بهذه الحالة.",
+                    Text = tickets.Count == 0 ? "أي طلب جديد يظهر هنا لحظة تسجيله." : "لا يوجد طلب بهذه الحالة.",
                     FontSize = 13,
                     Foreground = Brush("MutedBrush")
                 });
                 return;
             }
 
-            foreach (var line in shown)
-            {
-                var card = new Border
-                {
-                    Background = Brush("SurfaceAltBrush"),
-                    BorderBrush = Brush("BorderBrush2"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(14, 10, 14, 10),
-                    Margin = new Thickness(0, 0, 0, 8)
-                };
-
-                var row = new Grid();
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                text.Children.Add(new TextBlock
-                {
-                    Text = Money.Qty(line.Quantity) + " × " + line.ItemName,
-                    FontSize = 15,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Brush("TextBrush")
-                });
-                var sub = line.TableName + " · " + line.AgeMinutes + " دقيقة";
-                if (!string.IsNullOrWhiteSpace(line.Notes)) sub += " · " + line.Notes;
-                text.Children.Add(new TextBlock
-                {
-                    Text = sub,
-                    FontSize = 12,
-                    Foreground = Brush(line.AgeMinutes >= 15 ? "DangerBrush" : "MutedBrush")
-                });
-
-                var stateChip = new Border
-                {
-                    Background = Brush(StateBackground(line.State)),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(10, 4, 10, 4),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(10, 0, 0, 0)
-                };
-                stateChip.Child = new TextBlock
-                {
-                    Text = line.StateLabel,
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Brush("TextBrush")
-                };
-
-                var advance = new Button
-                {
-                    Content = NextLabel(line.State),
-                    Style = Application.Current.TryFindResource("PrimaryButton") as Style,
-                    Padding = new Thickness(16, 8, 16, 8),
-                    Margin = new Thickness(10, 0, 0, 0),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                var target = line;
-                advance.Click += delegate { Advance(target); };
-
-                Grid.SetColumn(stateChip, 1);
-                Grid.SetColumn(advance, 2);
-                row.Children.Add(text);
-                row.Children.Add(stateChip);
-                row.Children.Add(advance);
-                card.Child = row;
-                LinePanel.Children.Add(card);
-            }
+            foreach (var ticket in shown) LinePanel.Children.Add(TicketCard(ticket));
         }
 
-        private static string StateBackground(string state)
+        private FrameworkElement TicketCard(KitchenTicket ticket)
         {
-            if (state == "preparing") return "OccupiedBgBrush";
-            if (state == "ready") return "SurfaceAltBrush";
-            return "SurfaceBrush";
+            var card = new Border
+            {
+                Background = Brush("SurfaceAltBrush"),
+                BorderBrush = Brush(ticket.AgeMinutes >= 15 ? "DangerBrush" : "BorderBrush2"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(16, 12, 16, 12),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+
+            var root = new Grid();
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var body = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(new TextBlock
+            {
+                Text = ticket.TableName,
+                FontSize = 17,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brush("TextBrush")
+            });
+            head.Children.Add(new TextBlock
+            {
+                Text = " · " + ticket.Lines.Count + " صنف · " + ticket.AgeMinutes + " دقيقة",
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Brush(ticket.AgeMinutes >= 15 ? "DangerBrush" : "MutedBrush")
+            });
+            body.Children.Add(head);
+
+            foreach (var line in ticket.Lines)
+            {
+                var text = "• " + Money.Qty(line.Quantity) + " × " + line.ItemName;
+                if (!string.IsNullOrWhiteSpace(line.Notes)) text += " (" + line.Notes + ")";
+                body.Children.Add(new TextBlock
+                {
+                    Text = text,
+                    FontSize = 14,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    Foreground = Brush("TextBrush"),
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+
+            var actions = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var stateChip = new Border
+            {
+                Background = Brush(ticket.State == "preparing" ? "OccupiedBgBrush" : "SurfaceBrush"),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 4, 10, 4),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            stateChip.Child = new TextBlock
+            {
+                Text = ticket.StateLabel,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brush("TextBrush")
+            };
+            actions.Children.Add(stateChip);
+
+            var advance = new Button
+            {
+                Content = NextLabel(ticket.State),
+                Style = Application.Current.TryFindResource("PrimaryButton") as Style,
+                Padding = new Thickness(18, 9, 18, 9),
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            var target = ticket;
+            advance.Click += delegate { Advance(target); };
+            actions.Children.Add(advance);
+
+            Grid.SetColumn(actions, 1);
+            root.Children.Add(body);
+            root.Children.Add(actions);
+            card.Child = root;
+            return card;
         }
 
         private static string NextLabel(string state)
@@ -161,12 +201,12 @@ namespace CafeCashier.Views
             return "تم";
         }
 
-        private void Advance(KitchenLine line)
+        private void Advance(KitchenTicket ticket)
         {
             try
             {
-                KitchenRepo.SetState(line.Id, KitchenRepo.Next(line.State));
-                Build();
+                KitchenRepo.AdvanceTicket(ticket.TableId, KitchenRepo.Next(ticket.State));
+                Build(false);
             }
             catch (Exception ex)
             {
@@ -174,10 +214,29 @@ namespace CafeCashier.Views
             }
         }
 
+        private void Chime()
+        {
+            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
+        }
+
+        private void PulseCount(int arrived)
+        {
+            try
+            {
+                var accent = (SolidColorBrush)FindResource("BrassBrush");
+                var flash = new SolidColorBrush(Color.FromArgb(90, accent.Color.R, accent.Color.G, accent.Color.B));
+                Hint.Background = flash;
+                var fade = new System.Windows.Media.Animation.DoubleAnimation(1.0, 0.0, TimeSpan.FromSeconds(1.4));
+                fade.Completed += delegate { Hint.Background = Brushes.Transparent; };
+                flash.BeginAnimation(SolidColorBrush.OpacityProperty, fade);
+            }
+            catch { }
+        }
+
         internal void SetFilterForRender(string filter)
         {
             _filter = filter;
-            Build();
+            Build(false);
         }
     }
 }
