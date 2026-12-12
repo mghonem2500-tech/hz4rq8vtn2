@@ -552,6 +552,13 @@ namespace CafeCashier.Data
             var groupId = "sg_" + Guid.NewGuid().ToString("N").Substring(0, 12);
             var shiftId = shift != null ? shift.ShiftId : null;
 
+            // What the customer already paid on this table, so the settle takes only the rest.
+            var prepaid = PaymentRepo.Total(tableId);
+            var prepaidCash = PaymentRepo.CashTotal(tableId);
+            if (prepaid > total) prepaid = total;
+            if (prepaidCash > prepaid) prepaidCash = prepaid;
+            receipt.PaidEarlier = prepaid;
+
             var needs = StockService.Requirements(
                 lines.Where(l => l.ItemId != null && l.Quantity > 0)
                      .Select(l => Tuple.Create(l.ItemId, l.Quantity)).ToList());
@@ -590,6 +597,22 @@ namespace CafeCashier.Data
                 if (rental != null) RentalRepo.Close(conn, rental.Id);
                 using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = '', updated_at = @p0 WHERE id = @p1", DateTime.Now, tableId))
                     cmd.ExecuteNonQuery();
+
+                if (prepaid > 0m)
+                {
+                    using (var cmd = Db.Cmd(conn, "DELETE FROM table_payments WHERE table_id = @p0", tableId))
+                        cmd.ExecuteNonQuery();
+                    // The cash came in earlier as a prepayment; take it back out of the drawer now so
+                    // the sale is counted once and the drawer still balances.
+                    if (prepaidCash > 0m && shiftId != null)
+                    {
+                        using (var cmd = Db.Cmd(conn, @"INSERT INTO drawer_moves(id, shift_id, kind, amount, reason, created_at, business_date)
+                                                         VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                            "mv_" + Guid.NewGuid().ToString("N").Substring(0, 10), shiftId, "out", prepaidCash,
+                            "دفعة مقدمة استُخدمت في تحصيل " + table.Name, DateTime.Now, businessDate))
+                            cmd.ExecuteNonQuery();
+                    }
+                }
             });
 
             return receipt;
@@ -884,6 +907,90 @@ namespace CafeCashier.Data
                                          FROM sales WHERE business_date >= @p0 AND business_date <= @p1
                                          GROUP BY invoice_no ORDER BY MAX(closed_at) DESC LIMIT 200",
                 r => new NameTotal { Name = r.GetString(0), Total = Convert.ToDecimal(r.GetDouble(1)) }, from, to);
+        }
+    }
+
+    public class TablePayment
+    {
+        public string Id { get; set; }
+        public string TableId { get; set; }
+        public decimal Amount { get; set; }
+        public string Method { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    /// <summary>
+    /// Money a customer pays before the table is closed. It is cash in the drawer the moment it is
+    /// taken, and it comes back out when the table settles, so the sale is counted once and the
+    /// balance on the table is what everyone sees.
+    /// </summary>
+    public static class PaymentRepo
+    {
+        private static TablePayment Map(SQLiteDataReader r)
+        {
+            return new TablePayment
+            {
+                Id = Db.S(r, "id"),
+                TableId = Db.S(r, "table_id"),
+                Amount = Db.DNull(r, "amount") ?? 0m,
+                Method = Db.S(r, "method"),
+                CreatedAt = Db.D(r, "created_at")
+            };
+        }
+
+        public static List<TablePayment> ForTable(string tableId)
+        {
+            return Db.Query("SELECT * FROM table_payments WHERE table_id = @p0 ORDER BY created_at", Map, tableId);
+        }
+
+        public static decimal Total(string tableId)
+        {
+            return Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM table_payments WHERE table_id = @p0", tableId);
+        }
+
+        public static decimal CashTotal(string tableId)
+        {
+            return Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM table_payments WHERE table_id = @p0 AND method = 'cash'", tableId);
+        }
+
+        public static decimal Due(string tableId)
+        {
+            var lines = OrderRepo.ForTable(tableId);
+            var due = 0m;
+            foreach (var line in lines) due += line.LineTotal;
+            return due - Total(tableId);
+        }
+
+        public static void Take(string tableId, decimal amount, string method, Shift shift)
+        {
+            if (string.IsNullOrEmpty(tableId)) throw new InvalidOperationException("اختر ترابيزة أولاً");
+            if (amount <= 0m) throw new InvalidOperationException("أدخل مبلغاً أكبر من صفر");
+            var due = Due(tableId);
+            if (due <= 0m) throw new InvalidOperationException("لا يوجد حساب على هذه الترابيزة");
+            if (amount > due) throw new InvalidOperationException("المبلغ أكبر من المتبقي على الترابيزة: " + due.ToString("0.00"));
+
+            var table = TableRepo.Get(tableId);
+            var name = table != null ? table.Name : "";
+            var shiftId = shift != null ? shift.ShiftId : null;
+            var businessDate = BusinessDate.Key();
+            if (string.IsNullOrEmpty(method)) method = "cash";
+
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO table_payments(id, table_id, amount, method, shift_id, business_date, created_at)
+                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                    "tp_" + Guid.NewGuid().ToString("N").Substring(0, 12), tableId, amount, method, shiftId, businessDate, DateTime.Now))
+                    cmd.ExecuteNonQuery();
+
+                if (shiftId != null && string.Equals(method, "cash", StringComparison.OrdinalIgnoreCase))
+                {
+                    using (var cmd = Db.Cmd(conn, @"INSERT INTO drawer_moves(id, shift_id, kind, amount, reason, created_at, business_date)
+                                                     VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                        "mv_" + Guid.NewGuid().ToString("N").Substring(0, 10), shiftId, "in", amount,
+                        "دفعة مقدمة " + name, DateTime.Now, businessDate))
+                        cmd.ExecuteNonQuery();
+                }
+            });
         }
     }
 }
