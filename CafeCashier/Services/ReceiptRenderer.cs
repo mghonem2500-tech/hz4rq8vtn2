@@ -171,13 +171,13 @@ namespace CafeCashier.Services
 
                 if (!string.IsNullOrWhiteSpace(line.Notes))
                 {
-                    // the note belongs to the item, so it rides in the item-name column
-                    var noteRow = new Grid { Width = contentWidth, Margin = new Thickness(0, 0, 0, 4) };
-                    AddColumns(noteRow, 3.0, 1.0, 1.4, 1.6);
-                    var noteCell = Cell("• " + line.Notes, 0, 20, FontWeights.Normal, TextAlignment.Right);
-                    Grid.SetColumnSpan(noteCell, 4);
-                    noteRow.Children.Add(noteCell);
-                    root.Children.Add(noteRow);
+                    // a stretched block right-aligns to the far edge of the RTL row, so hug the
+                    // start edge instead: HorizontalAlignment.Left is the start (physical right) side
+                    var notes = Text("• " + line.Notes, 20, FontWeights.Normal, TextAlignment.Right, 0);
+                    notes.HorizontalAlignment = HorizontalAlignment.Left;
+                    notes.MaxWidth = contentWidth;
+                    notes.Margin = new Thickness(0, 0, 6, 4);
+                    root.Children.Add(notes);
                 }
             }
 
