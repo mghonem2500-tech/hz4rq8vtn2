@@ -77,6 +77,20 @@ namespace CafeCashier.Services
             }
         }
 
+        private static bool VendorLineOn
+        {
+            get { return SettingsRepo.Get("receipt_vendor_line_show", "0") == "1"; }
+        }
+
+        private static string VendorLineText
+        {
+            get
+            {
+                var text = SettingsRepo.Get("receipt_vendor_line_text", "CafeCashier");
+                return text == null ? "" : text.Trim();
+            }
+        }
+
         private static bool ShowLogo
         {
             get { return SettingsRepo.Get("receipt_show_logo", "1") == "1"; }
@@ -95,7 +109,7 @@ namespace CafeCashier.Services
 
             if (ShowLogo)
             {
-                var logo = Brand.Logo();
+                var logo = Brand.ShopLogo();
                 if (logo != null)
                 {
                     var image = new Image
@@ -140,7 +154,8 @@ namespace CafeCashier.Services
                 root.Children.Add(Rule(contentWidth, false, 8));
                 root.Children.Add(Text(string.IsNullOrWhiteSpace(model.FooterMessage) ? "وردية مغلقة" : model.FooterMessage,
                     22, FontWeights.Normal, TextAlignment.Center, 4));
-                root.Children.Add(Text("CafeCashier", 18, FontWeights.Normal, TextAlignment.Center, 2));
+                if (VendorLineOn && VendorLineText.Length > 0)
+                    root.Children.Add(Text(VendorLineText, 18, FontWeights.Normal, TextAlignment.Center, 2));
                 return root;
             }
 
@@ -160,6 +175,8 @@ namespace CafeCashier.Services
 
                 var row = new Grid { Margin = new Thickness(0, 3, 0, 3), Width = contentWidth };
                 AddColumns(row, 3.0, 1.0, 1.4, 1.6);
+                row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
                 var nameCell = Cell(name, 0, nameSize, FontWeights.Normal, TextAlignment.Right);
                 ((TextBlock)nameCell).TextWrapping = TextWrapping.Wrap;
@@ -171,12 +188,13 @@ namespace CafeCashier.Services
 
                 if (!string.IsNullOrWhiteSpace(line.Notes))
                 {
-                    // TODO(note placement): this block sits at the far edge of the RTL row, not under
-                    // the item name. Reverting to the 1.19.1 form until the placement is proven in a
-                    // render: hugging the start edge wrapped and clipped the text in 1.19.3.
-                    var notes = Text("• " + line.Notes, 20, FontWeights.Normal, TextAlignment.Right, 0);
-                    notes.Margin = new Thickness(0, 0, 6, 4);
-                    root.Children.Add(notes);
+                    // the note rides in the item-name column of the same row grid, so it can only
+                    // land under the item it belongs to and cannot shift the price columns
+                    var noteCell = Cell("• " + line.Notes, 0, 20, FontWeights.Normal, TextAlignment.Right);
+                    Grid.SetRow(noteCell, 1);
+                    ((TextBlock)noteCell).TextWrapping = TextWrapping.Wrap;
+                    noteCell.Margin = new Thickness(0, 1, 6, 0);
+                    row.Children.Add(noteCell);
                 }
             }
 
@@ -229,7 +247,8 @@ namespace CafeCashier.Services
 
             root.Children.Add(Text(string.IsNullOrWhiteSpace(model.FooterMessage) ? "شكراً لزيارتكم" : model.FooterMessage,
                 22, FontWeights.Normal, TextAlignment.Center, 4));
-            root.Children.Add(Text("CafeCashier", 18, FontWeights.Normal, TextAlignment.Center, 2));
+            if (VendorLineOn && VendorLineText.Length > 0)
+                root.Children.Add(Text(VendorLineText, 18, FontWeights.Normal, TextAlignment.Center, 2));
 
             return root;
         }
