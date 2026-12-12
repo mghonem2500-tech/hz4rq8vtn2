@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Windows;
 using CafeCashier.Data;
 
 namespace CafeCashier.Services
@@ -63,14 +64,49 @@ namespace CafeCashier.Services
 
         public static double NumpadScale
         {
-            get { return Clamp(ReadDouble("touch_numpad_scale", 1.0), 0.8, 1.8); }
+            get { return Clamp(ReadDouble("touch_numpad_scale", 1.0), 0.8, MaxNumpadScale); }
             set { SettingsRepo.Set("touch_numpad_scale", value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
         }
 
         public static double KeyboardScale
         {
-            get { return Clamp(ReadDouble("touch_keyboard_scale", 1.0), 0.8, 1.8); }
+            get { return Clamp(ReadDouble("touch_keyboard_scale", 1.0), 0.8, MaxKeyboardScale); }
             set { SettingsRepo.Set("touch_keyboard_scale", value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
+        }
+
+        // Unscaled sizes of the two pads, including their border and the resize strip.
+        private const double NumpadBaseWidth = 324;
+        private const double NumpadBaseHeight = 300;
+        private const double KeyboardBaseWidth = 745;
+        private const double KeyboardBaseHeight = 420;
+
+        /// <summary>
+        /// The largest scale whose pad still fits the screen at the current DPI. The screen's
+        /// working area is already in device-independent units, so 150% scaling shrinks the
+        /// budget the same way it shrinks the desktop. A pad that grows off the edge is worse
+        /// than one that cannot grow, so this is a hard ceiling.
+        /// </summary>
+        public static double MaxNumpadScale { get { return MaxScaleFor(NumpadBaseWidth, NumpadBaseHeight); } }
+        public static double MaxKeyboardScale { get { return MaxScaleFor(KeyboardBaseWidth, KeyboardBaseHeight); } }
+
+        public static double MaxScaleFor(double baseWidth, double baseHeight)
+        {
+            try
+            {
+                var area = SystemParameters.WorkArea;
+                if (area.Width <= 0 || area.Height <= 0) return 1.8;
+                var byWidth = (area.Width - 24) / baseWidth;
+                var byHeight = (area.Height - 24) / baseHeight;
+                var max = Math.Min(1.8, Math.Min(byWidth, byHeight));
+                max = Math.Round(max, 2);
+                return max < 0.8 ? 0.8 : max;
+            }
+            catch { return 1.8; }
+        }
+
+        public static double MaxScale(bool numberPad)
+        {
+            return numberPad ? MaxNumpadScale : MaxKeyboardScale;
         }
 
         public static string Position(string which)
