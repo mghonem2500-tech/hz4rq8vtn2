@@ -702,4 +702,162 @@ namespace CafeCashier.Data
             return receipt;
         }
     }
+    public class ReturnLineRequest
+    {
+        public string ItemName { get; set; }
+        public decimal Quantity { get; set; }
+    }
+
+    public class ReturnResult
+    {
+        public string InvoiceNo { get; set; }
+        public string TableName { get; set; }
+        public string PaymentMethod { get; set; }
+        public string Reason { get; set; }
+        public decimal Total { get; set; }
+        public List<ReceiptLine> Lines { get; set; }
+
+        public ReturnResult()
+        {
+            Lines = new List<ReceiptLine>();
+            Reason = "";
+            TableName = "";
+            PaymentMethod = "cash";
+        }
+    }
+
+    /// <summary>
+    /// A return is a sale in reverse: the same rows, written with a negative quantity on the same
+    /// invoice, so the day's total, the payment method totals and every report net out without a
+    /// second money path. Stock goes back to the shelf the same way it left it.
+    /// </summary>
+    public static class ReturnRepo
+    {
+        public class SoldLine
+        {
+            public string ItemName { get; set; }
+            public decimal Quantity { get; set; }
+            public decimal Price { get; set; }
+            public string Category { get; set; }
+            public string TableId { get; set; }
+            public string TableName { get; set; }
+            public string PaymentMethod { get; set; }
+            public string CustomerName { get; set; }
+            public string GroupId { get; set; }
+        }
+
+        private static SoldLine Map(SQLiteDataReader r)
+        {
+            return new SoldLine
+            {
+                ItemName = r.GetString(0),
+                Quantity = Convert.ToDecimal(r.GetDouble(1)),
+                Price = Convert.ToDecimal(r.GetDouble(2)),
+                Category = r.IsDBNull(3) ? "" : r.GetString(3),
+                TableId = r.IsDBNull(4) ? null : r.GetString(4),
+                TableName = r.IsDBNull(5) ? "" : r.GetString(5),
+                PaymentMethod = r.IsDBNull(6) ? "cash" : r.GetString(6),
+                CustomerName = r.IsDBNull(7) ? "" : r.GetString(7),
+                GroupId = r.IsDBNull(8) ? null : r.GetString(8)
+            };
+        }
+
+        /// <summary>What is still on the invoice: the sale rows minus the return rows already taken off it.</summary>
+        public static List<SoldLine> Remaining(string invoiceNo)
+        {
+            return Db.Query<SoldLine>(@"SELECT item_name, SUM(quantity), MAX(price), MAX(category), MAX(table_id),
+                                               MAX(table_name), MAX(payment_method), MAX(customer_name), MAX(sale_group_id)
+                                        FROM sales WHERE invoice_no = @p0 GROUP BY item_name
+                                        HAVING SUM(quantity) > 0 ORDER BY item_name", Map, invoiceNo);
+        }
+
+        public static List<SoldLine> All(string invoiceNo)
+        {
+            return Db.Query<SoldLine>(@"SELECT item_name, SUM(quantity), MAX(price), MAX(category), MAX(table_id),
+                                               MAX(table_name), MAX(payment_method), MAX(customer_name), MAX(sale_group_id)
+                                        FROM sales WHERE invoice_no = @p0 GROUP BY item_name ORDER BY item_name", Map, invoiceNo);
+        }
+
+        public static ReturnResult Return(string invoiceNo, IList<ReturnLineRequest> requests, string reason, Shift shift)
+        {
+            if (string.IsNullOrEmpty(invoiceNo)) throw new InvalidOperationException("اختر فاتورة أولاً");
+            if (requests == null || requests.Count == 0) throw new InvalidOperationException("اختر صنفاً واحداً على الأقل");
+            var sold = Remaining(invoiceNo);
+            if (sold.Count == 0) throw new InvalidOperationException("لا يوجد ما يمكن استرجاعه في هذه الفاتورة");
+
+            var picked = new List<Tuple<SoldLine, decimal>>();
+            foreach (var req in requests)
+            {
+                if (req == null || req.Quantity <= 0) continue;
+                SoldLine line = null;
+                foreach (var s in sold) if (s.ItemName == req.ItemName) { line = s; break; }
+                if (line == null) throw new InvalidOperationException("الصنف " + req.ItemName + " لم يعد على الفاتورة");
+                if (req.Quantity > line.Quantity)
+                    throw new InvalidOperationException("الكمية المرتجعة أكبر من المتبقي في الفاتورة");
+                picked.Add(Tuple.Create(line, req.Quantity));
+            }
+            if (picked.Count == 0) throw new InvalidOperationException("اختر كمية أكبر من صفر");
+
+            var result = new ReturnResult { InvoiceNo = invoiceNo, Reason = reason ?? "" };
+            result.TableName = picked[0].Item1.TableName;
+            result.PaymentMethod = picked[0].Item1.PaymentMethod;
+            decimal total = 0m;
+            foreach (var pair in picked) total += Math.Round(pair.Item1.Price * pair.Item2, 2);
+            result.Total = total;
+
+            // Stock needs are read before the transaction opens, so the write stays one short lock.
+            var restore = new List<Need>();
+            foreach (var pair in picked)
+            {
+                var itemId = Db.ScalarString("SELECT id FROM items WHERE name = @p0 LIMIT 1", pair.Item1.ItemName);
+                if (string.IsNullOrEmpty(itemId)) continue;
+                restore.AddRange(StockService.Requirements(itemId, pair.Item2));
+            }
+
+            var businessDate = BusinessDate.Key();
+            var shiftId = shift != null ? shift.ShiftId : null;
+            Db.Tx(conn =>
+            {
+                foreach (var pair in picked)
+                {
+                    var line = pair.Item1;
+                    var qty = pair.Item2;
+                    var amount = Math.Round(line.Price * qty, 2);
+                    using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
+                                                     line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id, category, notes)
+                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17)",
+                        "ret_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, line.GroupId, line.TableId, line.TableName,
+                        line.ItemName, line.Price, -qty, -amount, "return", line.PaymentMethod, line.CustomerName ?? "",
+                        0m, businessDate, DateTime.Now, shiftId, line.Category ?? "", reason ?? ""))
+                        cmd.ExecuteNonQuery();
+
+                    result.Lines.Add(new ReceiptLine
+                    {
+                        Name = line.ItemName,
+                        Quantity = qty,
+                        Price = line.Price,
+                        Total = amount,
+                        Notes = reason ?? ""
+                    });
+                }
+
+                foreach (var need in restore)
+                {
+                    using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock + @p1 WHERE id = @p0", need.MaterialId, need.Qty))
+                        cmd.ExecuteNonQuery();
+                }
+            });
+
+            return result;
+        }
+
+        /// <summary>The invoices of a day, newest first, for the return screen.</summary>
+        public static List<NameTotal> InvoicesOfDay(string from, string to)
+        {
+            return Db.Query<NameTotal>(@"SELECT invoice_no, COALESCE(SUM(line_total - discount), 0)
+                                         FROM sales WHERE business_date >= @p0 AND business_date <= @p1
+                                         GROUP BY invoice_no ORDER BY MAX(closed_at) DESC LIMIT 200",
+                r => new NameTotal { Name = r.GetString(0), Total = Convert.ToDecimal(r.GetDouble(1)) }, from, to);
+        }
+    }
 }
