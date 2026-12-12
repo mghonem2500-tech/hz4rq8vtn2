@@ -130,6 +130,43 @@ namespace CafeCashier.Data
                               ORDER BY created_at DESC", Map, from, to);
         }
 
+        public const string SupplierPaymentCategory = "مدفوعات الموردين";
+
+        /// <summary>
+        /// The log under the filters: a date range, a type, and a word to search in the type or the
+        /// description. An empty type means every type.
+        /// </summary>
+        public static List<ExpenseRow> Filter(string from, string to, string category, string search)
+        {
+            var sql = "SELECT * FROM expenses WHERE business_date >= @p0 AND business_date <= @p1";
+            var args = new List<object> { from, to };
+            if (!string.IsNullOrEmpty(category))
+            {
+                sql += " AND category = @p" + args.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                args.Add(category);
+            }
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var i = args.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                sql += " AND (description LIKE @p" + i + " OR category LIKE @p" + i + ")";
+                args.Add("%" + search.Trim() + "%");
+            }
+            sql += " ORDER BY created_at DESC LIMIT 300";
+            return Db.Query(sql, Map, args.ToArray());
+        }
+
+        /// <summary>The types the shop actually records, so the filter offers those first.</summary>
+        public static List<string> UsedCategories()
+        {
+            var rows = new List<string>();
+            foreach (var name in Db.Query("SELECT DISTINCT category FROM expenses WHERE category IS NOT NULL AND category <> '' ORDER BY category",
+                r => Db.S(r, "category")))
+                rows.Add(name);
+            foreach (var name in ExpenseCategories.All) if (!rows.Contains(name)) rows.Add(name);
+            if (!rows.Contains(SupplierPaymentCategory)) rows.Add(SupplierPaymentCategory);
+            return rows;
+        }
+
         public static List<NameTotal> TotalsByCategory(string from, string to)
         {
             return Db.Query(@"SELECT category AS name, SUM(amount) AS total, COUNT(*) AS qty FROM expenses
