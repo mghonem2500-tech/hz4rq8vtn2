@@ -175,10 +175,17 @@ namespace CafeCashier.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
+            var taxRateText = Percent(TaxPercentBox.Text);
+            if (TaxEnabledCheck.IsChecked == true && (taxRateText == "0" || taxRateText == "0.00"))
+            {
+                Messages.Warn("نسبة الضريبة", "حط نسبة ضريبة أكبر من صفر قبل ما تشغّل الضريبة، أو اقفل التشغيل.");
+                TaxPercentBox.Focus();
+                return;
+            }
             SettingsRepo.Set("discount_enabled", DiscountEnabledCheck.IsChecked == true ? "1" : "0");
             SettingsRepo.Set("discount_default_percent", Percent(DiscountDefaultBox.Text));
             SettingsRepo.Set("tax_enabled", TaxEnabledCheck.IsChecked == true ? "1" : "0");
-            SettingsRepo.Set("tax_percent", Percent(TaxPercentBox.Text));
+            SettingsRepo.Set("tax_percent", taxRateText);
             SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
             SettingsRepo.Set("currency", CurrencyBox.Text.Trim());
             SettingsRepo.Set("receipt_footer", FooterBox.Text.Trim());
