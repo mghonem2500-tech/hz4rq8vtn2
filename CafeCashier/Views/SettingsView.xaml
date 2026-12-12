@@ -15,14 +15,8 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Margin="6,0,6,0">
+            <WrapPanel HorizontalAlignment="Left">
+                <StackPanel Width="330" Margin="6,0,6,12">
                     <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="بيانات الكافيه" Style="{StaticResource H2}" Margin="0,0,0,14" />
@@ -52,7 +46,7 @@
 
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Margin="6,0,6,0">
+                <StackPanel Width="330" Margin="6,0,6,12">
                     <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="الطابعة وأسعار الإيجار" Style="{StaticResource H2}" Margin="0,0,0,14" />
@@ -122,7 +116,7 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Margin="6,0,6,0">
+                <StackPanel Width="330" Margin="6,0,6,12">
                     <Border Style="{StaticResource Card}" Padding="18">
                         <StackPanel>
                             <TextBlock Text="الشبكة والهواتف" Style="{StaticResource H2}" Margin="0,0,0,10" />
@@ -171,7 +165,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-            </Grid>
+            </WrapPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>
