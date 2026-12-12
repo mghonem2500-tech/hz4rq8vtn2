@@ -28,6 +28,26 @@ namespace CafeCashier.Services
             }
         }
 
+        /// <summary>How far past its booked time a fixed rental is. Zero when it still has time.</summary>
+        public static TimeSpan Overtime(Rental rental, DateTime now)
+        {
+            if (rental == null || rental.IsOpenMode) return TimeSpan.Zero;
+            var booked = TimeSpan.FromSeconds(rental.DurationSeconds);
+            var elapsed = now - rental.StartTime;
+            if (elapsed <= booked) return TimeSpan.Zero;
+            return elapsed - booked;
+        }
+
+        /// <summary>Arabic counts its minutes: one, two, three to ten, then the singular again.</summary>
+        public static string MinutesWord(int minutes)
+        {
+            if (minutes <= 0) return "";
+            if (minutes == 1) return "دقيقة واحدة";
+            if (minutes == 2) return "دقيقتين";
+            if (minutes >= 3 && minutes <= 10) return minutes + " دقايق";
+            return minutes + " دقيقة";
+        }
+
         public static RentalQuote Quote(Rental rental, DateTime now)
         {
             var quote = new RentalQuote { TypeLabel = TypeLabel(rental.RentalType) };
