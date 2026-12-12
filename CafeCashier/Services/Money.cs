@@ -14,9 +14,14 @@ namespace CafeCashier.Services
             }
         }
 
+        /// <summary>
+        /// Digits are written left to right even inside a right-to-left sentence. Without this marker a
+        /// negative amount puts its minus on the wrong side and reads as 300.00- instead of -300.00,
+        /// which is the kind of number nobody should have to decode.
+        /// </summary>
         public static string Format(decimal value)
         {
-            return value.ToString("N2", CultureInfo.InvariantCulture);
+            return "\u200E" + value.ToString("N2", CultureInfo.InvariantCulture) + "\u200E";
         }
 
         public static string FormatWithCurrency(decimal value)
