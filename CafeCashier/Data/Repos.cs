@@ -851,6 +851,32 @@ namespace CafeCashier.Data
             return result;
         }
 
+        /// <summary>
+        /// The slip the cashier hands over for a return: the same layout as the sale it reverses,
+        /// titled as a return, so the drawer and the customer's paper agree.
+        /// </summary>
+        public static ReceiptModel ReceiptFor(ReturnResult result, Shift shift)
+        {
+            if (result == null) return null;
+            var receipt = new ReceiptModel
+            {
+                BusinessName = SettingsRepo.CafeName,
+                Title = "إيصال استرجاع",
+                InvoiceNo = result.InvoiceNo,
+                ClosedAt = DateTime.Now,
+                Cashier = shift != null ? shift.CashierName : "",
+                TableName = result.TableName,
+                CustomerName = "",
+                PaymentMethod = result.PaymentMethod,
+                FooterMessage = SettingsRepo.Footer,
+                Subtotal = result.Total,
+                Discount = 0m,
+                Total = result.Total
+            };
+            foreach (var line in result.Lines) receipt.Lines.Add(line);
+            return receipt;
+        }
+
         /// <summary>The invoices of a day, newest first, for the return screen.</summary>
         public static List<NameTotal> InvoicesOfDay(string from, string to)
         {
