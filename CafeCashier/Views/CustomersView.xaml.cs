@@ -35,7 +35,7 @@ namespace CafeCashier.Views
                     shown.Add(customer);
             }
 
-            CountText.Text = all.Count == 0 ? "مفيش عملاء لسه" : all.Count + " عميل";
+            CountText.Text = all.Count == 0 ? "مفيش عملاء لسه" : CustomerRepo.CustomersWord(all.Count);
             ListPanel.Children.Clear();
             if (shown.Count == 0)
             {
@@ -79,7 +79,7 @@ namespace CafeCashier.Views
 
                 var points = new TextBlock
                 {
-                    Text = Money.Qty(customer.Points) + " نقطة",
+                    Text = CustomerRepo.PointsWord(customer.Points),
                     FontSize = 13,
                     FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -114,7 +114,7 @@ namespace CafeCashier.Views
                 return;
             }
 
-            PointsText.Text = "عنده " + Money.Qty(customer.Points) + " نقطة";
+            PointsText.Text = "عنده " + CustomerRepo.PointsWord(customer.Points);
             var moves = CustomerRepo.History(customer.Id, 40);
             if (moves.Count == 0)
             {
