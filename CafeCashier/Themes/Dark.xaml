@@ -33,4 +33,23 @@
     <SolidColorBrush x:Key="RentalBorderBrush" Color="#FF3F7F76" />
     <SolidColorBrush x:Key="RentalTextBrush" Color="#FF7FD1C6" />
 
+
+    <!-- ===== Glass =====
+         A translucent surface, a soft brass edge and a single highlight line. No blur: these are
+         plain brushes, so the glass look costs the same as a flat one. -->
+    <SolidColorBrush x:Key="GlassCardBrush" Color="#CC1F2226" />
+    <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#66B98A2E" Offset="0" />
+        <GradientStop Color="#00B98A2E" Offset="0.55" />
+        <GradientStop Color="#66B98A2E" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SheenBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#1AFFFFFF" Offset="0" />
+        <GradientStop Color="#00FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="TransparentBrush" Color="#00000000" />
+
+    <SolidColorBrush x:Key="CardBrush" Color="#FF17191C" />
+    <SolidColorBrush x:Key="CardEdgeBrush" Color="{StaticResource BorderColor}" />
+
 </ResourceDictionary>
