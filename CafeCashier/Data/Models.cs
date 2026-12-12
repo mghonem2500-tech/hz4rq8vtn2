@@ -139,6 +139,7 @@ namespace CafeCashier.Data
         public List<ReceiptLine> Lines { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Total { get; set; }
+        public decimal PaidEarlier { get; set; }
 
         public ReceiptModel()
         {
