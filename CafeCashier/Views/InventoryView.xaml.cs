@@ -170,12 +170,12 @@ namespace CafeCashier.Views
 
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(84) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
 
                 var name = new TextBlock
                 {
