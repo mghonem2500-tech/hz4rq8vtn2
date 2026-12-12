@@ -115,6 +115,8 @@ namespace CafeCashier.Views
                 border.Child = grid;
                 UserPanel.Children.Add(border);
             }
+
+            ListRows.Shade(UserPanel);
         }
 
         private void BuildPayrollSelectors(List<User> users)
@@ -177,6 +179,8 @@ namespace CafeCashier.Views
                 };
                 PayrollPanel.Children.Add(border);
             }
+
+            ListRows.Shade(PayrollPanel);
         }
 
         private void LoadForEdit(User user)
