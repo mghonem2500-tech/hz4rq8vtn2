@@ -37,6 +37,8 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
 
+                            <TextBlock x:Name="EmployeeTotalText" Style="{StaticResource Muted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,0,0,10" />
                             <TextBlock Text="النوع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                             <ComboBox x:Name="PayKindBox" Height="34" Margin="0,0,0,10">
                                 <ComboBoxItem Content="راتب" />
@@ -78,7 +80,7 @@
                                     <TextBlock x:Name="AdvanceText" Style="{StaticResource Money}" FontSize="15" Margin="0,4,0,0" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="إجمالي الموظف" Style="{StaticResource Muted}" FontSize="11" />
+                                    <TextBlock Text="صافي الشهر بعد السلف" Style="{StaticResource Muted}" FontSize="11" />
                                     <TextBlock x:Name="UserTotalText" Style="{StaticResource Money}" FontSize="15" Margin="0,4,0,0" />
                                 </StackPanel>
                             </Grid>
