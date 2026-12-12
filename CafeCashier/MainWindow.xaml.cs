@@ -145,7 +145,7 @@ namespace CafeCashier
         public void RefreshHeader()
         {
             CafeNameText.Text = SettingsRepo.CafeName;
-            BusinessDateText.Text = "يوم العمل: " + BusinessDate.Label(DateTime.Now);
+            BusinessDateText.Text = "يوم العمل: " + BusinessDate.WindowLabel(DateTime.Now);
 
             var shift = ShiftRepo.Active();
             if (shift == null)
