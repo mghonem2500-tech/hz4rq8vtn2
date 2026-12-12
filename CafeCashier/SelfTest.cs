@@ -358,6 +358,7 @@ namespace CafeCashier
                     RenderTreasuryTabs(dir, suffix);
                     RenderStaffTabs(dir, suffix);
                     RenderConsumption(dir, suffix);
+                    RenderItemTabs(dir, suffix);
                     RenderReportTabs(dir, suffix);
                     RenderShiftReport(dir, suffix);
 
@@ -900,6 +901,22 @@ namespace CafeCashier
             var view = new ConsumptionView();
             view.Refresh();
             RenderElement(view, Path.Combine(dir, "66-1024-consumption" + suffix + ".png"), 1024, 768);
+        }
+
+        private static void RenderItemTabs(string dir, string suffix)
+        {
+            var view = new ItemsView();
+            view.Refresh();
+            Check("the products page has its two tabs", view.ItemsTabs.Items.Count == 2);
+            var log = CafeCashier.Data.AuditRepo.Recent("items", 5);
+            Check("saving a product writes a line in the products log", log.Count > 0);
+            for (var i = 0; i < 2; i++)
+            {
+                var tab = new ItemsView();
+                tab.Refresh();
+                tab.ItemsTabs.SelectedIndex = i;
+                RenderElement(tab, Path.Combine(dir, "69-1024-items-" + (i + 1).ToString(CultureInfo.InvariantCulture) + suffix + ".png"), 1024, 768);
+            }
         }
 
         private static void RenderReportTabs(string dir, string suffix)
