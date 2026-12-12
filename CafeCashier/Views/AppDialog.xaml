@@ -5,6 +5,7 @@
         ShowInTaskbar="False" ResizeMode="NoResize" WindowStartupLocation="Manual"
         FlowDirection="RightToLeft" FontFamily="{StaticResource AppFont}"
         Topmost="True" ShowActivated="True" FocusManager.FocusedElement="{Binding ElementName=OkButton}">
+    <Grid Background="#66000000">
     <Border x:Name="Shell" Style="{StaticResource Card}" MaxWidth="460" MinWidth="360"
             Padding="26,24" Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel>
@@ -23,4 +24,5 @@
             </StackPanel>
         </StackPanel>
     </Border>
+    </Grid>
 </Window>
