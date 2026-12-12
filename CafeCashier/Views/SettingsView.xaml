@@ -60,9 +60,9 @@
                                     </Grid>
                                 </Border>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,12,0,0">
-                                    <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6" Click="PickLogo_Click" />
-                                    <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="8,0,0,0"
-                                            Foreground="{DynamicResource DangerBrush}" Click="ClearLogo_Click" />
+                                    <Button Content="اختيار صورة" Style="{StaticResource PrimaryButton}" Padding="16,7" Click="PickLogo_Click" />
+                                    <Button x:Name="ClearLogoButton" Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="8,0,0,0"
+                                            Foreground="{DynamicResource DangerBrush}" IsEnabled="False" Click="ClearLogo_Click" />
                                 </StackPanel>
                                 <TextBlock Text="PNG أو JPG، ومقاس مربع زي 512×512 لأفضل طباعة."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
