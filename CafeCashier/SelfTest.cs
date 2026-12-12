@@ -269,6 +269,7 @@ namespace CafeCashier
                 CheckPartialPayment(shift);
                 CheckSectionsAndTables(shift);
                 CheckShiftCloseSlip(shift);
+                CheckStockMoves(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1093,6 +1094,62 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// Every way stock moves has to leave a line behind: a sale takes, a return gives back, a
+        /// hand edit says so, and the CSV carries one row per movement for Excel.
+        /// </summary>
+        private static void CheckStockMoves(Shift shift)
+        {
+            var item = ItemRepo.All(false).First(i => RecipeRepo.Requirements(i.Id, 1m).Count > 0);
+            var needs = RecipeRepo.Requirements(item.Id, 1m);
+            var materialId = needs[0].MaterialId;
+            foreach (var n in needs) Db.Exec("UPDATE materials SET stock = @p1 WHERE id = @p0", n.MaterialId, 500m);
+
+            var before = StockMoveRepo.Recent(500).Count;
+
+            var sale = SaleRepo.SettleCounter(
+                new System.Collections.Generic.List<OrderLine>
+                {
+                    new OrderLine { ItemId = item.Id, ItemName = item.Name, Price = item.Price, Quantity = 2m, Notes = "" }
+                }, "cash", 0m, shift, "تست", "");
+            var afterSale = StockMoveRepo.Recent(500);
+            Check("a sale writes a movement", afterSale.Count > before);
+            StockMove saleMove = null;
+            foreach (var m in afterSale) if (m.MaterialId == materialId && m.Kind == "sale") { saleMove = m; break; }
+            Check("the sale movement takes stock out", saleMove != null && saleMove.Delta < 0,
+                "delta=" + (saleMove == null ? "none" : saleMove.Delta.ToString()));
+
+            ReturnRepo.Return(sale.InvoiceNo,
+                new System.Collections.Generic.List<ReturnLineRequest> { new ReturnLineRequest { ItemName = item.Name, Quantity = 1m } },
+                "اختبار", shift);
+            StockMove returnMove = null;
+            foreach (var m in StockMoveRepo.Recent(500)) if (m.MaterialId == materialId && m.Kind == "return") { returnMove = m; break; }
+            Check("a return writes a movement that gives stock back", returnMove != null && returnMove.Delta > 0);
+
+            MaterialRepo.SetStock(materialId, 123m);
+            StockMove adjustMove = null;
+            foreach (var m in StockMoveRepo.Recent(500)) if (m.MaterialId == materialId && m.Kind == "adjust") { adjustMove = m; break; }
+            Check("a hand edit writes a movement", adjustMove != null);
+
+            var dayRows = StockMoveRepo.ForDay(BusinessDate.Key());
+            Check("the day's movements are listed", dayRows.Count > 0);
+            var csv = StockMoveRepo.ToCsv(dayRows);
+            var lines = csv.TrimEnd().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            Check("the CSV has a header and one row per movement", lines.Length == dayRows.Count + 1,
+                "lines=" + lines.Length + " rows=" + dayRows.Count);
+            Check("the CSV carries the material name", csv.Contains(needs[0].MaterialName));
+
+            var file = StockMoveRepo.Export(BusinessDate.Key());
+            Check("the export writes a file", File.Exists(file), file);
+
+            var low = MaterialRepo.All(false).First();
+            Db.Exec("UPDATE materials SET low_stock = 50, stock = 5 WHERE id = @p0", low.Id);
+            var flagged = false;
+            foreach (var m in MaterialRepo.Low()) if (m.Id == low.Id) flagged = true;
+            Check("a material under its threshold is flagged", flagged);
+            Db.Exec("UPDATE materials SET low_stock = 0 WHERE id = @p0", low.Id);
+        }
+
+        /// <summary>
         /// The shift-close slip has to say the same numbers the screen says, and print: the drawer
         /// the cashier counted, what was expected, and the difference between them.
         /// </summary>
@@ -1366,6 +1423,12 @@ namespace CafeCashier
                 var v = new PosView();
                 v.Load();
                 v.ShowSelectedTableForRender();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "49-1024-inventory", delegate
+            {
+                var v = new InventoryView();
+                v.Refresh();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "47-1024-shift", delegate
