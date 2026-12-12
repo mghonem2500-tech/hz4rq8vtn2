@@ -108,23 +108,16 @@ namespace CafeCashier.Data
         }
 
         /// <summary>Points a settled sale earns: one for every whole ten of the amount paid.</summary>
-        /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
+        /// <summary>The one place Arabic counts its nouns is ArabicWords; this keeps the old name.</summary>
         public static string PointsWord(decimal points)
         {
-            var whole = Math.Abs(points);
-            if (whole == 1m) return "نقطة واحدة";
-            if (whole == 2m) return "نقطتين";
-            if (whole >= 3m && whole <= 10m) return whole.ToString("0.##") + " نقاط";
-            return whole.ToString("0.##") + " نقطة";
+            return ArabicWords.Points(points);
         }
 
         /// <summary>How many customers there are, in the shop's words.</summary>
         public static string CustomersWord(int count)
         {
-            if (count == 1) return "عميل واحد";
-            if (count == 2) return "عميلين";
-            if (count >= 3 && count <= 10) return count + " عملاء";
-            return count + " عميل";
+            return ArabicWords.Customers(count);
         }
 
         /// <summary>The shop can turn points off entirely; when it is off nothing is earned or spent.</summary>
@@ -157,7 +150,7 @@ namespace CafeCashier.Data
             var customer = Get(customerId);
             if (customer == null) throw new InvalidOperationException("العميل مش موجود.");
             if (points > customer.Points)
-                throw new InvalidOperationException("عنده " + customer.Points.ToString("0.##") + " نقطة بس.");
+                throw new InvalidOperationException("عنده " + ArabicWords.Points(customer.Points) + " بس.");
 
             Move(customerId, -points, string.IsNullOrWhiteSpace(reason) ? "استخدام نقاط" : reason, saleGroupId);
         }
