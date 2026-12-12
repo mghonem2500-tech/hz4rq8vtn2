@@ -1133,6 +1133,20 @@ namespace CafeCashier
             var stillOpen = false;
             foreach (var row in KitchenRepo.Open()) if (row.Id == line.Id) stillOpen = true;
             Check("a served line leaves the kitchen board", !stillOpen);
+
+            // A ticket is the table's order, and one tap moves all of it.
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 1m, "", shift.ShiftId);
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 3m, "سكر زيادة", shift.ShiftId);
+            KitchenTicket ticket = null;
+            foreach (var t in KitchenRepo.Tickets()) if (t.TableId == table.Id) { ticket = t; break; }
+            Check("a table's lines form one ticket", ticket != null && ticket.Lines.Count == 2,
+                ticket == null ? "no ticket" : "lines=" + ticket.Lines.Count);
+            Check("the ticket carries the table name", ticket != null && ticket.TableName == table.Name);
+
+            KitchenRepo.AdvanceTicket(table.Id, "preparing");
+            var allMoved = true;
+            foreach (var row in KitchenRepo.Open()) if (row.TableId == table.Id && row.State != "preparing") allMoved = false;
+            Check("one tap moves the whole ticket", allMoved);
             OrderRepo.Clear(table.Id);
         }
 
