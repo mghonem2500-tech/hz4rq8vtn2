@@ -1,0 +1,107 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace CafeCashier.Views
+{
+    public enum DialogKind { Success, Error, Warning, Question, Info }
+
+    /// <summary>
+    /// The one dialog the program speaks through. It covers the window that raised it and dims it,
+    /// so a message reads as the program talking rather than Windows interrupting, and it keeps the
+    /// program's own font and colours in both themes.
+    /// </summary>
+    public partial class AppDialog : Window
+    {
+        private bool _answered;
+
+        public AppDialog()
+        {
+            InitializeComponent();
+            PreviewKeyDown += OnKey;
+        }
+
+        public static bool Ask(Window owner, DialogKind kind, string title, string message,
+            string confirmText, string cancelText, bool ask)
+        {
+            var dialog = new AppDialog();
+            dialog.Configure(owner, kind, title, message, confirmText, cancelText, ask);
+            dialog.ShowDialog();
+            return dialog._answered;
+        }
+
+        private void Configure(Window owner, DialogKind kind, string title, string message,
+            string confirmText, string cancelText, bool ask)
+        {
+            var area = owner != null ? new Rect(owner.Left, owner.Top, owner.ActualWidth, owner.ActualHeight) : new Rect(0, 0, 0, 0);
+            if (area.Width < 200 || area.Height < 200)
+            {
+                area = new Rect(0, 0, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+            }
+            Left = area.Left;
+            Top = area.Top;
+            Width = area.Width;
+            Height = area.Height;
+
+            TitleText.Text = title ?? "";
+            MessageText.Text = message ?? "";
+
+            OkButton.Content = string.IsNullOrEmpty(confirmText) ? "تم" : confirmText;
+            CancelButton.Content = string.IsNullOrEmpty(cancelText) ? "إلغاء" : cancelText;
+            CancelButton.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
+
+            var accent = kind == DialogKind.Success ? "SuccessBrush"
+                : kind == DialogKind.Error ? "DangerBrush"
+                : kind == DialogKind.Warning ? "RentalTextBrush"
+                : kind == DialogKind.Question ? "BrassBrush"
+                : "InfoBrush";
+
+            IconText.Text = kind == DialogKind.Success ? "✓"
+                : kind == DialogKind.Error ? "!"
+                : kind == DialogKind.Warning ? "!"
+                : kind == DialogKind.Question ? "؟"
+                : "i";
+
+            var brush = Application.Current != null ? Application.Current.TryFindResource(accent) as Brush : null;
+            if (brush == null) brush = Application.Current != null ? Application.Current.TryFindResource("BrassBrush") as Brush : null;
+            if (brush == null) brush = new SolidColorBrush(Color.FromRgb(0xC9, 0xA2, 0x27));
+
+            IconBox.Background = brush;
+            IconText.Foreground = Application.Current != null
+                ? (Application.Current.TryFindResource("InkBrush") as Brush ?? Brushes.Black)
+                : Brushes.Black;
+
+            Loaded += delegate { OkButton.Focus(); };
+        }
+
+        private void OnKey(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                _answered = true;
+                Close();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                _answered = false;
+                Close();
+                e.Handled = true;
+            }
+        }
+
+        private void Ok_Click(object sender, RoutedEventArgs e)
+        {
+            _answered = true;
+            Close();
+        }
+
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            _answered = false;
+            Close();
+        }
+    }
+}
