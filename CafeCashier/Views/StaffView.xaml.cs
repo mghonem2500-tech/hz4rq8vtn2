@@ -52,6 +52,7 @@ namespace CafeCashier.Views
             BuildUserRows(users);
             BuildPayrollSelectors(users);
             BuildPayrollRows();
+            BuildLogs();
 
             var today = BusinessDate.Today(DateTime.Now);
             var from = new DateTime(today.Year, today.Month, 1).ToString("yyyy-MM-dd");
@@ -183,6 +184,71 @@ namespace CafeCashier.Views
             ListRows.Shade(PayrollPanel);
         }
 
+        /// <summary>The whole payroll history, not just the month, so a past payment is findable.</summary>
+        private void BuildLogs()
+        {
+            LogPanel.Children.Clear();
+            var rows = PayrollRepo.Recent(100);
+            LogTitle.Text = rows.Count == 0 ? "سجل الرواتب والسلف" : "سجل الرواتب والسلف · " + rows.Count.ToString();
+            if (rows.Count == 0)
+            {
+                LogPanel.Children.Add(new TextBlock
+                {
+                    Text = "لا توجد رواتب أو سلف مسجلة بعد.",
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                });
+                return;
+            }
+
+            var names = new Dictionary<string, string>();
+            foreach (var user in UserRepo.All(false)) names[user.Id] = user.Name;
+
+            foreach (var row in rows)
+            {
+                var border = new Border
+                {
+                    Background = (Brush)FindResource("SurfaceAltBrush"),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Margin = new Thickness(0, 0, 0, 5)
+                };
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                string name;
+                grid.Children.Add(new TextBlock
+                {
+                    Text = row.BusinessDate + " · " + row.KindLabel + " · "
+                           + (names.TryGetValue(row.UserId, out name) ? name : "موظف محذوف")
+                           + (string.IsNullOrWhiteSpace(row.Notes) ? "" : " · " + row.Notes),
+                    FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("TextBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+
+                var amount = new TextBlock
+                {
+                    Text = Money.FormatWithCurrency(row.Amount),
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.SemiBold,
+                    MinWidth = 110,
+                    TextAlignment = TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("DangerBrush")
+                };
+                Grid.SetColumn(amount, 1);
+                grid.Children.Add(amount);
+
+                border.Child = grid;
+                LogPanel.Children.Add(border);
+            }
+
+            ListRows.Shade(LogPanel);
+        }
+
         private void LoadForEdit(User user)
         {
             _editingId = user.Id;
@@ -286,11 +352,21 @@ namespace CafeCashier.Views
             }
 
             var kind = PayKindBox.SelectedIndex == 1 ? "advance" : "salary";
-            PayrollRepo.Add(user.Id, kind, amount, PayNotesBox.Text);
+            try
+            {
+                PayrollRepo.Add(user.Id, kind, amount, PayNotesBox.Text);
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر تسجيل الحركة", ex.Message);
+                return;
+            }
+
             PayAmountBox.Text = "0";
             PayNotesBox.Text = "";
             Refresh();
             if (StaffChanged != null) StaffChanged();
+            Messages.Notice("تم تسجيل " + (kind == "advance" ? "السلفة" : "الراتب") + " وخرج المبلغ من الخزنة.");
         }
     }
 }
