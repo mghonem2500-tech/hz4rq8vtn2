@@ -91,6 +91,8 @@ namespace CafeCashier.Views
                 };
                 SupplierPanel.Children.Add(border);
             }
+
+            ListRows.Shade(SupplierPanel);
         }
 
         private void BuildLineRows()
@@ -165,6 +167,8 @@ namespace CafeCashier.Views
                 };
                 PurchasePanel.Children.Add(border);
             }
+
+            ListRows.Shade(PurchasePanel);
         }
 
         private void AddStatementRow(string label, string value, string brushKey)
