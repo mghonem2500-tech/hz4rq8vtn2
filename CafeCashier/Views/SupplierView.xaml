@@ -29,7 +29,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" Padding="16">
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="16">
                 <StackPanel>
                     <TextBlock Text="دفعة لمورد" Style="{StaticResource H2}" Margin="0,0,0,8" />
                     <TextBlock Text="المبلغ" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
