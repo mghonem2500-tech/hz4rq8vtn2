@@ -168,6 +168,12 @@ namespace CafeCashier.Views
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+                // What is still due, not the original bill: a table that has been part paid must
+                // read as the number the cashier is about to ask for.
+                var prepaidOnTable = PaymentRepo.Total(status.Table.Id);
+                var dueOnTable = status.OrdersTotal - prepaidOnTable;
+                if (dueOnTable < 0m) dueOnTable = 0m;
+
                 var left = new StackPanel();
                 left.Children.Add(new TextBlock
                 {
@@ -182,12 +188,6 @@ namespace CafeCashier.Views
                     FontSize = 11,
                     Foreground = Application.Current.TryFindResource(isSelected ? "InkBrush" : "MutedBrush") as Brush
                 });
-
-                // What is still due, not the original bill: a table that has been part paid must
-                // read as the number the cashier is about to ask for.
-                var prepaidOnTable = PaymentRepo.Total(status.Table.Id);
-                var dueOnTable = status.OrdersTotal - prepaidOnTable;
-                if (dueOnTable < 0m) dueOnTable = 0m;
 
                 var total = new TextBlock
                 {
