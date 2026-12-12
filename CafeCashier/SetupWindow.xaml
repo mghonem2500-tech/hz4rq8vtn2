@@ -73,6 +73,23 @@
                 <TextBlock Text="اسم الكافيه" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                 <TextBox x:Name="CafeNameBox" Height="44" VerticalContentAlignment="Center" FontSize="15" Margin="0,0,0,16" />
 
+                <TextBlock Text="لوجو النشاط (اختياري)" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="56" Height="56" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}"
+                            BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" Margin="0,0,10,0" ClipToBounds="True">
+                        <Image x:Name="SetupLogoPreview" Stretch="Uniform" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6"
+                                HorizontalAlignment="Right" Click="PickLogo_Click" />
+                        <TextBlock x:Name="LogoHint" Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" Text="" />
+                    </StackPanel>
+                </Grid>
+
                 <TextBlock Text="العملة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                 <TextBox x:Name="CurrencyBox" Height="44" VerticalContentAlignment="Center" FontSize="15" Width="160"
                          HorizontalAlignment="Right" />
