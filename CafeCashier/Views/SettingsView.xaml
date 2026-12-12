@@ -52,7 +52,12 @@
                                 <Border Width="112" Height="112" CornerRadius="14" Background="{DynamicResource SurfaceAltBrush}"
                                         BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" ClipToBounds="True"
                                         HorizontalAlignment="Left">
-                                    <Image x:Name="LogoPreview" Stretch="Uniform" Margin="8" />
+                                    <Grid>
+                                        <Image x:Name="LogoPreview" Stretch="Uniform" Margin="8" />
+                                        <TextBlock x:Name="LogoEmptyText" Text="لا يوجد لوجو"
+                                                   Style="{StaticResource Muted}" FontSize="12"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,12,0,0">
                                     <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6" Click="PickLogo_Click" />
