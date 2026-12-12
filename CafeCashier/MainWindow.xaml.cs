@@ -292,6 +292,7 @@ namespace CafeCashier
             NavItems.Visibility = Visible(Session.Can(Permissions.Items));
             NavInventory.Visibility = Visible(Session.Can(Permissions.Inventory));
             NavQuickCount.Visibility = Visible(Session.Can(Permissions.Inventory));
+            NavStockLog.Visibility = Visible(Session.Can(Permissions.Inventory));
             NavPurchases.Visibility = Visible(Session.Can(Permissions.Purchases));
             NavReports.Visibility = Visible(Session.Can(Permissions.Reports));
             NavShiftReport.Visibility = Visible(Session.Can(Permissions.Reports));
@@ -340,6 +341,7 @@ namespace CafeCashier
                 { Permissions.Items, NavItems },
                 { Permissions.Inventory, NavInventory },
                 { "quickcount", NavQuickCount },
+                { "stocklog", NavStockLog },
                 { Permissions.Purchases, NavPurchases },
                 { Permissions.Reports, NavReports },
                 { "shiftreport", NavShiftReport },
@@ -609,6 +611,15 @@ namespace CafeCashier
             RefreshHeader();
         }
 
+        public void ShowStockLog()
+        {
+            SetActive("stocklog");
+            var view = new StockLogView();
+            ContentHost.Content = view;
+            view.Refresh();
+            RefreshHeader();
+        }
+
         public void ShowQuickCount()
         {
             SetActive("quickcount");
@@ -634,6 +645,7 @@ namespace CafeCashier
 
         private void NavInventory_Click(object sender, RoutedEventArgs e) { ShowInventory(); }
         private void NavQuickCount_Click(object sender, RoutedEventArgs e) { ShowQuickCount(); }
+        private void NavStockLog_Click(object sender, RoutedEventArgs e) { ShowStockLog(); }
         private void NavPurchases_Click(object sender, RoutedEventArgs e) { ShowPurchases(); }
         private void NavReports_Click(object sender, RoutedEventArgs e) { ShowReports(); }
         private void NavShiftReport_Click(object sender, RoutedEventArgs e) { ShowShiftReport(); }
