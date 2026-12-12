@@ -36,6 +36,8 @@ namespace CafeCashier.Data
         public decimal Quantity { get; set; }
         public string Notes { get; set; }
         public DateTime CreatedAt { get; set; }
+        public string State { get; set; }
+        public DateTime? StateAt { get; set; }
         public decimal LineTotal { get { return Price * Quantity; } }
     }
 
