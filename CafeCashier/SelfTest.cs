@@ -276,6 +276,7 @@ namespace CafeCashier
                 CheckMonthlyReport(shift);
                 CheckLineRemove(shift);
                 CheckLoyalty(shift);
+                CheckRentalOvertime(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1152,6 +1153,44 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// Overtime on a timed rental: a rental inside its time is not late, one past it is late by
+        /// exactly the difference, and the open-ended ones never count as late.
+        /// </summary>
+        private static void CheckRentalOvertime(Shift shift)
+        {
+            var now = DateTime.Now;
+            var under = new Rental { Id = "rt_under", RentalType = "60min", StartTime = now.AddMinutes(-40), DurationSeconds = 3600 };
+            var over = new Rental { Id = "rt_over", RentalType = "30min", StartTime = now.AddMinutes(-50), DurationSeconds = 1800 };
+            var open = new Rental { Id = "rt_open", RentalType = "open", StartTime = now.AddHours(-4), DurationSeconds = 0 };
+
+            Check("a rental inside its time is not late", RentalMath.Overtime(under, now) == TimeSpan.Zero);
+            var late = RentalMath.Overtime(over, now);
+            Check("a rental past its time is late", late > TimeSpan.Zero);
+            Check("it is late by the difference", Math.Abs(late.TotalMinutes - 20) < 1.5, late.TotalMinutes.ToString("0.0"));
+            Check("an open rental is never late", RentalMath.Overtime(open, now) == TimeSpan.Zero);
+
+            Check("one minute reads as one minute", RentalMath.MinutesWord(1) == "دقيقة واحدة");
+            Check("two minutes read as two", RentalMath.MinutesWord(2) == "دقيقتين");
+            Check("five minutes read as دقايق", RentalMath.MinutesWord(5) == "5 دقايق");
+            Check("twenty minutes read as دقيقة", RentalMath.MinutesWord(20) == "20 دقيقة");
+
+            // a real overdue rental on a table, so the repository query is held to the same rule
+            var table = TableRepo.All().First(t => t.IsRental);
+            RentalRepo.Cancel(table.Id);
+            var rental = RentalRepo.Start(table.Id, "30min", shift.ShiftId);
+            Db.Exec("UPDATE rentals SET start_time = @p1 WHERE id = @p0", rental.Id, DateTime.Now.AddMinutes(-45));
+            var lateList = RentalRepo.Overtime();
+            Rental found = null;
+            foreach (var row in lateList) if (row.Id == rental.Id) found = row;
+            Check("an overdue rental shows in the overtime list", found != null);
+            RentalRepo.Cancel(table.Id);
+            var afterClose = RentalRepo.Overtime();
+            var stillThere = false;
+            foreach (var row in afterClose) if (row.Id == rental.Id) stillThere = true;
+            Check("closing it takes it off the overtime list", !stillThere);
+        }
+
+        /// <summary>
         /// Loyalty is points only: a settled amount earns one point per ten, points can be spent but
         /// never below zero, and every balance is the sum of the rows behind it.
         /// </summary>
@@ -1720,6 +1759,20 @@ namespace CafeCashier
                 Db.Exec("UPDATE materials SET low_stock = 9999 WHERE id = @p0", first.Id);
                 var v = new InventoryView();
                 v.Refresh();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "57-1024-tables-overtime", delegate
+            {
+                var rentalTable = TableRepo.All().FirstOrDefault(t => t.IsRental);
+                if (rentalTable != null)
+                {
+                    var shift = ShiftRepo.Active();
+                    RentalRepo.CloseIfOpen(rentalTable.Id);
+                    var demo = RentalRepo.Start(rentalTable.Id, "30min", shift != null ? shift.ShiftId : "");
+                    Db.Exec("UPDATE rentals SET start_time = @p1 WHERE id = @p0", demo.Id, DateTime.Now.AddMinutes(-47));
+                }
+                var v = new TablesView();
+                v.Build();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "56-1024-customers", delegate
