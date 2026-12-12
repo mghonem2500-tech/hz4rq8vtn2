@@ -14,7 +14,6 @@
                 <TextBlock Text="الأصناف والأسعار" Style="{StaticResource H1}" />
                 <TextBlock x:Name="CountText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="14,0,0,5" />
             </StackPanel>
-            <Button Content="صنف جديد" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="New_Click" />
         </Grid>
 
         <Grid Grid.Row="1">
