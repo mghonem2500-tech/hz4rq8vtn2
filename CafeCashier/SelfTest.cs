@@ -1147,6 +1147,12 @@ namespace CafeCashier
             Check("the empty section left by the move can be deleted", !TableRepo.Sections().Contains("قسم آخر"));
 
             TableRepo.DeactivateTable(id);
+            var refusedStopped = false;
+            try { TableRepo.DeleteSection("قسم تست 2"); }
+            catch (InvalidOperationException) { refusedStopped = true; }
+            Check("a section still holding a stopped table refuses deletion", refusedStopped);
+            var parked = TableRepo.Get(id);
+            TableRepo.UpdateTable(id, parked.Name, TableRepo.Sections()[0], parked.Capacity, parked.SortOrder);
             TableRepo.DeleteSection("قسم تست 2");
             Check("an empty section can be deleted", !TableRepo.Sections().Contains("قسم تست 2"));
             Check("sections changed as expected", TableRepo.Sections().Count == before);
