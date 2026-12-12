@@ -72,6 +72,8 @@ namespace CafeCashier.Views
             CafeNameBox.Text = SettingsRepo.CafeName;
             CurrencyBox.Text = SettingsRepo.Get("currency", "ج.م");
             FooterBox.Text = SettingsRepo.Footer;
+            VendorLineBox.Text = SettingsRepo.Get("receipt_vendor_line_text", "CafeCashier");
+            VendorLineCheck.IsChecked = SettingsRepo.Get("receipt_vendor_line_show", "0") == "1";
             FillHours();
             BackupCheck.IsChecked = SettingsRepo.GetInt("auto_backup_enabled", 1) == 1;
             Rate30Box.Text = Money.Format(RentalRepo.Rate30);
@@ -151,6 +153,8 @@ namespace CafeCashier.Views
             SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
             SettingsRepo.Set("currency", CurrencyBox.Text.Trim());
             SettingsRepo.Set("receipt_footer", FooterBox.Text.Trim());
+            SettingsRepo.Set("receipt_vendor_line_text", VendorLineBox.Text.Trim());
+            SettingsRepo.Set("receipt_vendor_line_show", VendorLineCheck.IsChecked == true ? "1" : "0");
             var dayStart = HourOf(DayStartBox, BusinessDate.StartHour);
             var dayEnd = HourOf(DayEndBox, BusinessDate.EndHour);
             if (BusinessDate.ValidHours(dayStart, dayEnd))
