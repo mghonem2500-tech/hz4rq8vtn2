@@ -53,7 +53,7 @@ namespace CafeCashier.Views
             }
 
             var balance = SupplierAccountRepo.Balance(supplier.Id);
-            BalanceText.Text = "المتبقي " + Money.FormatWithCurrency(balance);
+            BalanceText.Text = "المستحق " + Money.FormatWithCurrency(balance);
 
             var rows = SupplierAccountRepo.Statement(supplier.Id);
             if (rows.Count == 0)
@@ -125,8 +125,8 @@ namespace CafeCashier.Views
             ReturnButton.IsEnabled = lastPurchase.Count > 0;
             ReturnHint.Text = lastPurchase.Count == 0
                 ? "لا توجد فاتورة شراء لهذا المورد."
-                : "ترجع كل بنود فاتورة " + (string.IsNullOrWhiteSpace(lastPurchase[0].InvoiceNo) ? "بدون رقم" : lastPurchase[0].InvoiceNo)
-                  + " بقيمة " + Money.FormatWithCurrency(lastPurchase[0].Total);
+                : "تفتح بنود فاتورة " + (string.IsNullOrWhiteSpace(lastPurchase[0].InvoiceNo) ? "بدون رقم" : lastPurchase[0].InvoiceNo)
+                  + " وتحدد الكمية الراجعة من كل بند (" + Money.FormatWithCurrency(lastPurchase[0].Total) + " إجمالي الفاتورة).";
         }
 
         private void PayBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -164,22 +164,54 @@ namespace CafeCashier.Views
             var purchases = PurchaseRepo.ForSupplier(supplier.Id, 1);
             if (purchases.Count == 0) return;
             var purchase = purchases[0];
-            if (!Messages.Ask("مرتجع مشتريات",
-                    "ترجع كل بنود فاتورة " + (string.IsNullOrWhiteSpace(purchase.InvoiceNo) ? "بدون رقم" : purchase.InvoiceNo)
-                    + " بقيمة " + Money.FormatWithCurrency(purchase.Total) + "؟ الصنف يرجع من المخزون ويقل حساب المورد.",
-                    "تسجيل المرتجع", "رجوع")) return;
+            var lines = PurchaseRepo.Lines(purchase.Id);
+            if (lines.Count == 0)
+            {
+                Messages.Warn("المرتجع", "هذه الفاتورة بلا بنود.");
+                return;
+            }
+
+            var label = string.IsNullOrWhiteSpace(purchase.InvoiceNo) ? "بدون رقم" : purchase.InvoiceNo;
+            var chosen = ReturnPickerWindow.Pick(Window.GetWindow(this), label, lines);
+            if (chosen == null) return;
 
             try
             {
-                var lines = PurchaseRepo.Lines(purchase.Id);
-                SupplierAccountRepo.ReturnPurchase(purchase.Id, lines, "مرتجع كامل لفاتورة " + (purchase.InvoiceNo ?? ""));
+                SupplierAccountRepo.ReturnPurchase(purchase.Id, chosen, "مرتجع من فاتورة " + (purchase.InvoiceNo ?? ""));
                 Build();
                 BuildSuggestions();
+                Messages.Notice("تم تسجيل المرتجع وتعديل المخزون وحساب المورد.");
             }
             catch (Exception ex)
             {
                 Messages.Error("تعذر تسجيل المرتجع", ex.Message);
             }
+        }
+
+        private void SuggestOrder_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = SupplierAccountRepo.Suggested();
+            if (rows.Count == 0)
+            {
+                Messages.Warn("طلب شراء", "لا يوجد صنف تحت حد التنبيه الآن.");
+                return;
+            }
+
+            var lines = new List<PurchaseLine>();
+            foreach (var row in rows)
+            {
+                lines.Add(new PurchaseLine
+                {
+                    MaterialId = row.MaterialId,
+                    MaterialName = row.MaterialName,
+                    Qty = row.Qty,
+                    UnitCost = row.LastCost
+                });
+            }
+
+            var main = Window.GetWindow(this) as MainWindow;
+            if (main == null) return;
+            main.ShowPurchaseOrder(lines, null);
         }
 
         private void BuildSuggestions()
