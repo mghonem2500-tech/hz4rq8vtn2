@@ -232,12 +232,40 @@ namespace CafeCashier.Data
             };
         }
 
-        public static void Add(string userId, string kind, decimal amount, string notes)
+        /// <summary>
+        /// A salary or an advance is money handed over, so the payroll row and the money leaving the
+        /// main treasury are written together: the treasury figure and the payroll log can never
+        /// disagree about the same banknotes.
+        /// </summary>
+        public static string Add(string userId, string kind, decimal amount, string notes)
         {
-            Db.Exec(@"INSERT INTO payroll(id, user_id, kind, amount, business_date, notes, created_at)
-                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
-                "pay_" + Guid.NewGuid().ToString("N").Substring(0, 12), userId, kind, amount,
-                BusinessDate.Key(), notes ?? "", DateTime.Now);
+            if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("اختر موظفاً أولاً.");
+            if (amount <= 0m) throw new InvalidOperationException("أدخل مبلغاً أكبر من صفر.");
+            var isAdvance = string.Equals(kind, "advance", StringComparison.OrdinalIgnoreCase);
+            var name = Db.ScalarString("SELECT name FROM users WHERE id = @p0", userId);
+            var label = (isAdvance ? "سلفة" : "راتب") + (string.IsNullOrWhiteSpace(name) ? "" : " — " + name);
+            var id = "pay_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var date = BusinessDate.Key();
+            var now = DateTime.Now;
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO payroll(id, user_id, kind, amount, business_date, notes, created_at)
+                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                    id, userId, isAdvance ? "advance" : "salary", amount, date, notes ?? "", now))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO treasury_moves(id, kind, amount, reason, business_date, created_at)
+                                                VALUES(@p0, 'out', @p1, @p2, @p3, @p4)",
+                    "trs_" + Guid.NewGuid().ToString("N").Substring(0, 12), amount, label, date, now))
+                    cmd.ExecuteNonQuery();
+                AuditRepo.Write(conn, Session.Name, "staff", isAdvance ? "advance" : "salary",
+                    label + " بمبلغ " + Money.Format(amount) + " من الخزنة الرئيسية");
+            });
+            return id;
+        }
+
+        public static List<PayrollRow> Recent(int limit)
+        {
+            return Db.Query("SELECT * FROM payroll ORDER BY created_at DESC LIMIT @p0", Map, limit);
         }
 
         public static List<PayrollRow> ForUser(string userId, int limit)
