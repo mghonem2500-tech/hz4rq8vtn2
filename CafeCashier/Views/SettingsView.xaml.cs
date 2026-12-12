@@ -83,6 +83,9 @@ namespace CafeCashier.Views
             PortBox.Text = NetServer.SavedPort.ToString();
             PaperWidthBox.SelectedIndex = SettingsRepo.Get("receipt_paper_width", "80") == "58" ? 1 : 0;
             GlassCheck.IsChecked = Glass.Enabled;
+            var fontScale = SettingsRepo.GetInt("receipt_font_scale", 100);
+            ReceiptFontBox.SelectedIndex = fontScale >= 115 ? 1 : (fontScale <= 90 ? 2 : 0);
+            ReceiptLogoCheck.IsChecked = SettingsRepo.Get("receipt_show_logo", "1") == "1";
             RefreshNetwork();
             LoadTouch();
         }
@@ -164,6 +167,9 @@ namespace CafeCashier.Views
             var printer = PrinterCombo.SelectedItem as string;
             SettingsRepo.Set("printer_name", printer ?? "");
             SettingsRepo.Set("receipt_paper_width", PaperWidthBox.SelectedIndex == 1 ? "58" : "80");
+            var scale = ReceiptFontBox.SelectedIndex == 1 ? 120 : (ReceiptFontBox.SelectedIndex == 2 ? 85 : 100);
+            SettingsRepo.Set("receipt_font_scale", scale.ToString());
+            SettingsRepo.Set("receipt_show_logo", ReceiptLogoCheck.IsChecked == true ? "1" : "0");
             SaveTouchSettings();
             var glassNow = GlassCheck.IsChecked == true;
             if (glassNow != Glass.Enabled) Glass.Enabled = glassNow;
