@@ -277,6 +277,7 @@ namespace CafeCashier
                 CheckLineRemove(shift);
                 CheckLoyalty(shift);
                 CheckRentalOvertime(shift);
+                CheckArabicCounts();
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1188,6 +1189,30 @@ namespace CafeCashier
             var stillThere = false;
             foreach (var row in afterClose) if (row.Id == rental.Id) stillThere = true;
             Check("closing it takes it off the overtime list", !stillThere);
+        }
+
+        /// <summary>
+        /// Every count the program shows is worded once, in ArabicWords. This holds the shapes that
+        /// go wrong: three is the plural, eleven is back to the singular, and two has its own word.
+        /// </summary>
+        private static void CheckArabicCounts()
+        {
+            Check("one item reads as صنف واحد", ArabicWords.Items(1) == "صنف واحد", ArabicWords.Items(1));
+            Check("two items read as صنفين", ArabicWords.Items(2) == "صنفين", ArabicWords.Items(2));
+            Check("three items read as 3 أصناف", ArabicWords.Items(3) == "3 أصناف", ArabicWords.Items(3));
+            Check("seven items read as 7 أصناف", ArabicWords.Items(7) == "7 أصناف", ArabicWords.Items(7));
+            Check("eleven items read as 11 صنف", ArabicWords.Items(11) == "11 صنف", ArabicWords.Items(11));
+            Check("three tables read as 3 ترابيزات", ArabicWords.Tables(3) == "3 ترابيزات", ArabicWords.Tables(3));
+            Check("twenty three tables read as 23 ترابيزة", ArabicWords.Tables(23) == "23 ترابيزة", ArabicWords.Tables(23));
+            Check("five materials read as 5 مواد", ArabicWords.Materials(5) == "5 مواد", ArabicWords.Materials(5));
+            Check("three invoices read as 3 فواتير", ArabicWords.Invoices(3) == "3 فواتير", ArabicWords.Invoices(3));
+            Check("two shifts read as ورديتين", ArabicWords.Shifts(2) == "ورديتين", ArabicWords.Shifts(2));
+            Check("five minutes read as 5 دقايق", ArabicWords.Minutes(5) == "5 دقايق", ArabicWords.Minutes(5));
+            Check("twenty minutes read as 20 دقيقة", ArabicWords.Minutes(20) == "20 دقيقة", ArabicWords.Minutes(20));
+            Check("three open orders read as طلبات مفتوحة", ArabicWords.OpenOrders(3) == "3 طلبات مفتوحة", ArabicWords.OpenOrders(3));
+            Check("five new lines read as سطور جديدة", ArabicWords.NewLines(5) == "5 سطور جديدة", ArabicWords.NewLines(5));
+            Check("three running rentals read as شغالة", ArabicWords.RunningRentals(3) == "3 إيجارات شغالة", ArabicWords.RunningRentals(3));
+            Check("five points read as 5 نقاط", ArabicWords.Points(5m) == "5 نقاط", ArabicWords.Points(5m));
         }
 
         /// <summary>
