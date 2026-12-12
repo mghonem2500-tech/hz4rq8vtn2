@@ -1095,10 +1095,10 @@ namespace CafeCashier
             Check("return refuses more than the invoice has left", refused);
 
             // Stock goes back the way it left, using an item that actually draws on materials.
-            var withRecipe = ItemRepo.All(false).FirstOrDefault(i => StockService.Requirements(i.Id, 1m).Count > 0);
+            var withRecipe = ItemRepo.All(false).FirstOrDefault(i => RecipeRepo.Requirements(i.Id, 1m).Count > 0);
             if (withRecipe != null)
             {
-                var needs = StockService.Requirements(withRecipe.Id, 1m);
+                var needs = RecipeRepo.Requirements(withRecipe.Id, 1m);
                 var materialId = needs[0].MaterialId;
                 var stockBefore = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", materialId);
                 var stockSale = SaleRepo.SettleCounter(
