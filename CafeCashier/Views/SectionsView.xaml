@@ -78,8 +78,17 @@
                             <TextBox x:Name="CapacityBox" Grid.Column="2" Width="70" Height="36" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Tag="num" Text="4" />
                             <Button Grid.Column="3" Content="إضافة ترابيزة" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Padding="16,9" Click="AddTable_Click" />
                         </Grid>
-                        <Button x:Name="SaveTableButton" Content="حفظ تعديل الترابيزة" Style="{StaticResource GhostButton}"
-                                Margin="0,8,0,0" Padding="16,9" IsEnabled="False" Click="SaveTable_Click" />
+                        <Grid x:Name="EditRow" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="القسم" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="SectionPicker" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <Button x:Name="SaveTableButton" Grid.Column="2" Content="حفظ تعديل الترابيزة"
+                                    Style="{StaticResource GhostButton}" Margin="10,0,0,0" Padding="16,9" IsEnabled="False" Click="SaveTable_Click" />
+                        </Grid>
                     </StackPanel>
                 </Grid>
             </Border>
