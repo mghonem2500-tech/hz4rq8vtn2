@@ -156,6 +156,11 @@ namespace CafeCashier.Services
             band.Child = bandStack;
             root.Children.Add(band);
 
+            if (model.PaidEarlier > 0m)
+            {
+                root.Children.Add(MoneyRow("مدفوع مقدمًا", Money.Format(model.PaidEarlier), contentWidth, 22, FontWeights.Normal));
+                root.Children.Add(MoneyRow("المطلوب الآن", Money.Format(model.Total - model.PaidEarlier), contentWidth, 24, FontWeights.Bold));
+            }
             root.Children.Add(MoneyRow("طريقة الدفع", PaymentLabel(model.PaymentMethod), contentWidth, 24, FontWeights.Normal));
             root.Children.Add(Rule(contentWidth, false, 8));
 
