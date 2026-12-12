@@ -1,0 +1,88 @@
+<UserControl x:Class="CafeCashier.Views.SectionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             FontFamily="{StaticResource AppFont}">
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
+            <TextBlock Text="الأقسام والترابيزات" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <TextBlock x:Name="Hint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="الأقسام" Style="{StaticResource H2}" Margin="0,0,0,10" />
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="SectionPanel" />
+                    </ScrollViewer>
+
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <TextBox x:Name="SectionNameBox" Height="36" VerticalContentAlignment="Center" Tag="text" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="إضافة قسم" Style="{StaticResource PrimaryButton}" Padding="16,9" Click="AddSection_Click" />
+                            <Button x:Name="RenameButton" Grid.Column="1" Content="حفظ الاسم" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="16,9" Click="RenameSection_Click" />
+                        </Grid>
+                        <Button x:Name="DeleteSectionButton" Content="حذف القسم" Style="{StaticResource GhostButton}"
+                                Margin="0,8,0,0" Padding="16,9" Click="DeleteSection_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="TablesTitle" Grid.Row="0" Style="{StaticResource H2}" Text="الترابيزات" Margin="0,0,0,10" />
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="TablePanel" />
+                    </ScrollViewer>
+
+                    <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                        <TextBlock Text="ترابيزة جديدة أو تعديل المحددة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TableNameBox" Grid.Column="0" Height="36" VerticalContentAlignment="Center" Tag="text" />
+                            <TextBlock Grid.Column="1" Text="عدد الكراسي" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,6,0" />
+                            <TextBox x:Name="CapacityBox" Grid.Column="2" Width="70" Height="36" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Tag="num" Text="4" />
+                            <Button Grid.Column="3" Content="إضافة ترابيزة" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Padding="16,9" Click="AddTable_Click" />
+                        </Grid>
+                        <Button x:Name="SaveTableButton" Content="حفظ تعديل الترابيزة" Style="{StaticResource GhostButton}"
+                                Margin="0,8,0,0" Padding="16,9" IsEnabled="False" Click="SaveTable_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
