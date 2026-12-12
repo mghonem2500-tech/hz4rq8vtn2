@@ -870,6 +870,67 @@ namespace CafeCashier.Data
     /// One line for every money-moving change that is reversed or recorded on purpose, written in the
     /// same transaction as the change so the log can never claim something that did not happen.
     /// </summary>
+    /// <summary>One invoice on the sales page: the whole sale grouped, not its separate lines.</summary>
+    public class SaleInvoice
+    {
+        public string GroupId { get; set; }
+        public string InvoiceNo { get; set; }
+        public string TableName { get; set; }
+        public string CustomerName { get; set; }
+        public string PaymentMethod { get; set; }
+        public string BusinessDate { get; set; }
+        public DateTime ClosedAt { get; set; }
+        public decimal Total { get; set; }
+        public int Lines { get; set; }
+        public bool HasReturn { get; set; }
+    }
+
+    /// <summary>Reads the closed sales as invoices, one row per sale, for the sales page.</summary>
+    public static class SalesBook
+    {
+        public static string PaymentLabel(string method)
+        {
+            switch ((method ?? "").Trim().ToLowerInvariant())
+            {
+                case "cash": return "نقدي";
+                case "transfer": return "تحويل";
+                case "": return "";
+                default: return method;
+            }
+        }
+
+        public static List<SaleInvoice> Invoices(string from, string to)
+        {
+            return Db.Query(@"SELECT COALESCE(NULLIF(sale_group_id, ''), invoice_no) AS gid,
+                                     MIN(invoice_no) AS inv,
+                                     MIN(closed_at) AS closed,
+                                     MIN(business_date) AS bd,
+                                     MIN(COALESCE(table_name, '')) AS tname,
+                                     MIN(COALESCE(customer_name, '')) AS cname,
+                                     MIN(payment_method) AS pm,
+                                     SUM(line_total - discount + tax_added) AS total,
+                                     COUNT(*) AS ln,
+                                     SUM(CASE WHEN kind = 'return' THEN 1 ELSE 0 END) AS rets
+                              FROM sales
+                              WHERE business_date >= @p0 AND business_date <= @p1
+                              GROUP BY gid
+                              ORDER BY closed DESC",
+                r => new SaleInvoice
+                {
+                    GroupId = Db.S(r, "gid"),
+                    InvoiceNo = Db.S(r, "inv"),
+                    ClosedAt = Db.Dt(r, "closed"),
+                    BusinessDate = Db.S(r, "bd"),
+                    TableName = Db.S(r, "tname"),
+                    CustomerName = Db.S(r, "cname"),
+                    PaymentMethod = Db.S(r, "pm"),
+                    Total = Db.D(r, "total"),
+                    Lines = Db.I(r, "ln"),
+                    HasReturn = Db.I(r, "rets") > 0
+                }, from, to);
+        }
+    }
+
     public static class AuditRepo
     {
         public static void Write(SQLiteConnection conn, string userName, string section, string action, string details)
