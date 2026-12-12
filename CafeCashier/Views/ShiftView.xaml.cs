@@ -11,10 +11,62 @@ namespace CafeCashier.Views
     {
         public event Action ShiftChanged;
 
+        private readonly System.Windows.Threading.DispatcherTimer _watch;
+        private decimal? _lastExpected;
+
         public ShiftView()
         {
             InitializeComponent();
-            Loaded += (s, e) => Refresh();
+            Loaded += (s, e) => { Refresh(); StartWatch(); };
+            Unloaded += (s, e) => { if (_watch != null) _watch.Stop(); };
+            _watch = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _watch.Tick += (s, e) => WatchDrawer();
+        }
+
+        private void StartWatch()
+        {
+            if (_watch != null && !_watch.IsEnabled) _watch.Start();
+        }
+
+        /// <summary>
+        /// The drawer pulse: whenever the expected cash changes, the summary flashes and says which
+        /// way the money moved, so a sale rung up at another terminal is noticed here too.
+        /// </summary>
+        private void WatchDrawer()
+        {
+            try
+            {
+                var shift = ShiftRepo.Active();
+                if (shift == null) { _lastExpected = null; return; }
+                var expected = ShiftRepo.Totals(shift).ExpectedDrawer;
+                if (_lastExpected.HasValue && expected != _lastExpected.Value)
+                {
+                    Pulse(expected - _lastExpected.Value);
+                    Refresh();
+                }
+                _lastExpected = expected;
+            }
+            catch { }
+        }
+
+        internal void PulseForTest(decimal delta) { Pulse(delta); }
+
+        private void Pulse(decimal delta)
+        {
+            if (Math.Abs(delta) < 0.005m) return;
+            PulseText.Text = (delta > 0m ? "دخل الدرج " : "خرج من الدرج ") + Money.FormatWithCurrency(Math.Abs(delta));
+            PulseText.Visibility = Visibility.Visible;
+
+            var accent = (SolidColorBrush)FindResource("BrassBrush");
+            var flash = new SolidColorBrush(Color.FromArgb(70, accent.Color.R, accent.Color.G, accent.Color.B));
+            DrawerPulse.Background = flash;
+            var fade = new System.Windows.Media.Animation.DoubleAnimation(1.0, 0.0, TimeSpan.FromSeconds(1.2));
+            fade.Completed += delegate
+            {
+                DrawerPulse.Background = Brushes.Transparent;
+                PulseText.Visibility = Visibility.Collapsed;
+            };
+            flash.BeginAnimation(SolidColorBrush.OpacityProperty, fade);
         }
 
         public void Refresh()
@@ -193,9 +245,15 @@ namespace CafeCashier.Views
 
             try
             {
+                var slip = ShiftRepo.CloseSlip(shift, counted);
                 ShiftRepo.Close(shift.ShiftId, counted);
                 Refresh();
+                _lastExpected = null;
                 if (ShiftChanged != null) ShiftChanged();
+                if (slip != null)
+                {
+                    try { new ReceiptPreviewWindow(slip).Show(); } catch { }
+                }
             }
             catch (Exception ex)
             {
