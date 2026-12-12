@@ -1141,6 +1141,7 @@ namespace CafeCashier
             File.AppendAllText(Path.Combine(dir, "render.log"), "PASS size render " + name + suffix + " at " + width + "x" + height + Environment.NewLine);
         }
 
+        // The point-of-sale renders sit beside the dialog set: 41 tables mode, 42 counter, 43 settle.
         private static void RenderDialogs(string dir, string suffix)
         {
             var kinds = new[]
