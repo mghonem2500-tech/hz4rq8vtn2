@@ -186,7 +186,7 @@ namespace CafeCashier.Views
             foreach (var row in rows)
             {
                 var label = string.IsNullOrWhiteSpace(row.Extra) ? row.Name : row.Extra;
-                AddRow(ShiftPanel, label, Money.FormatWithCurrency(row.Total) + " · " + Money.Qty(row.Quantity) + " فاتورة", false);
+                AddRow(ShiftPanel, label, Money.FormatWithCurrency(row.Total) + " · " + ArabicWords.Invoices((int)Math.Round(row.Quantity)), false);
             }
         }
 
