@@ -20,7 +20,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top" Padding="22">
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,12,0" Padding="22">
                 <Grid>
                     <StackPanel x:Name="OpenPanel">
                         <TextBlock Text="فتح وردية جديدة" Style="{StaticResource H2}" Margin="0,0,0,4" />
@@ -72,7 +72,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="22">
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="22">
                 <StackPanel>
                     <TextBlock Text="حركة الخزنة" Style="{StaticResource H2}" Margin="0,0,0,4" />
                     <TextBlock Text="إيداع أو سحب نقدي من الدرج مع تسجيل السبب." Style="{StaticResource Muted}" Margin="0,0,0,16" />
