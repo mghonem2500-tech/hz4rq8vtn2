@@ -755,17 +755,19 @@ namespace CafeCashier.Data
             if (shift == null) return totals;
 
             totals.SalesTotal = Db.ScalarDecimal(
-                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
+                "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
             totals.CashSales = Db.ScalarDecimal(
-                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'cash'", shift.ShiftId);
+                "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'cash'", shift.ShiftId);
             totals.TransferSales = Db.ScalarDecimal(
-                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'transfer'", shift.ShiftId);
+                "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0 AND payment_method = 'transfer'", shift.ShiftId);
             totals.DiscountTotal = Db.ScalarDecimal(
                 "SELECT COALESCE(SUM(discount), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
+            totals.TaxTotal = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(tax), 0) FROM sales WHERE shift_id = @p0", shift.ShiftId);
             totals.ItemsTotal = Db.ScalarDecimal(
-                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND kind = 'item'", shift.ShiftId);
+                "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0 AND kind = 'item'", shift.ShiftId);
             totals.RentalTotal = Db.ScalarDecimal(
-                "SELECT COALESCE(SUM(line_total - discount), 0) FROM sales WHERE shift_id = @p0 AND kind = 'rental'", shift.ShiftId);
+                "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE shift_id = @p0 AND kind = 'rental'", shift.ShiftId);
             totals.InvoiceCount = Db.ScalarInt(
                 "SELECT COUNT(DISTINCT sale_group_id) FROM sales WHERE shift_id = @p0", shift.ShiftId);
 
@@ -817,6 +819,8 @@ namespace CafeCashier.Data
             slip.Lines.Add(new ReceiptLine { Name = "كاش", Quantity = 1m, Price = totals.CashSales, Total = totals.CashSales, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "تحويل", Quantity = 1m, Price = totals.TransferSales, Total = totals.TransferSales, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "الخصومات", Quantity = 1m, Price = totals.DiscountTotal, Total = totals.DiscountTotal, Notes = "" });
+            if (totals.TaxTotal != 0m)
+                slip.Lines.Add(new ReceiptLine { Name = "الضريبة", Quantity = 1m, Price = totals.TaxTotal, Total = totals.TaxTotal, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "عدد الفواتير", Quantity = 1m, Price = totals.InvoiceCount, Total = totals.InvoiceCount, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "إيداع نقدي", Quantity = 1m, Price = totals.CashIn, Total = totals.CashIn, Notes = "" });
             slip.Lines.Add(new ReceiptLine { Name = "سحب نقدي", Quantity = 1m, Price = totals.CashOut, Total = totals.CashOut, Notes = "" });
@@ -879,7 +883,10 @@ namespace CafeCashier.Data
             var subtotal = lines.Sum(l => l.LineTotal) + (quote != null ? quote.Amount : 0m);
             if (discount < 0) discount = 0;
             if (discount > subtotal) discount = subtotal;
-            var total = subtotal - discount;
+            // tax is computed once, on the discounted net, so the receipt's lines add up exactly
+            var taxRate = SaleTax.Rate;
+            var tax = SaleTax.Amount(subtotal - discount, taxRate);
+            var total = subtotal - discount + tax;
 
             var receipt = new ReceiptModel
             {
@@ -892,6 +899,8 @@ namespace CafeCashier.Data
                 FooterMessage = SettingsRepo.Footer,
                 Subtotal = subtotal,
                 Discount = discount,
+                Tax = tax,
+                TaxRate = taxRate,
                 Total = total
             };
 
@@ -937,7 +946,7 @@ namespace CafeCashier.Data
 
                 var grossSum = grossRows.Sum(r => r.Item3);
                 WriteRows(conn, receipt, invoiceNo, groupId, tableId, table.Name, table.CustomerName ?? "",
-                    grossRows, discount, grossSum, paymentMethod, businessDate, shiftId);
+                    grossRows, discount, grossSum, paymentMethod, businessDate, shiftId, taxRate, tax);
 
                 using (var cmd = Db.Cmd(conn, "DELETE FROM order_lines WHERE table_id = @p0", tableId))
                     cmd.ExecuteNonQuery();
@@ -972,9 +981,10 @@ namespace CafeCashier.Data
         private static void WriteRows(SQLiteConnection conn, ReceiptModel receipt, string invoiceNo, string groupId,
             string tableId, string tableName, string customerName,
             List<Tuple<string, decimal, decimal, string, string, string>> grossRows, decimal discount, decimal grossSum,
-            string paymentMethod, string businessDate, string shiftId)
+            string paymentMethod, string businessDate, string shiftId, decimal taxRate, decimal tax)
         {
             var remainingDiscount = discount;
+            var remainingTax = tax;
             for (int i = 0; i < grossRows.Count; i++)
             {
                 var row = grossRows[i];
@@ -985,12 +995,23 @@ namespace CafeCashier.Data
                 if (rowDiscount > remainingDiscount) rowDiscount = remainingDiscount;
                 remainingDiscount -= rowDiscount;
 
+                // the tax is one amount for the sale; rows carry their share so reports can total it,
+                // and the last row takes the remainder so the shares add up to the exact amount
+                decimal rowTax;
+                if (i == grossRows.Count - 1) rowTax = remainingTax;
+                else if (grossSum <= 0) rowTax = 0;
+                else rowTax = Math.Round(tax * (row.Item3 / grossSum), 2);
+                if (rowTax > remainingTax) rowTax = remainingTax;
+                remainingTax -= rowTax;
+
                 using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
-                                                 line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id, category)
-                                               VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16)",
+                                                 line_total, kind, payment_method, customer_name, discount, tax, tax_rate, tax_added,
+                                                 business_date, closed_at, shift_id, category)
+                                               VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15,
+                                                      @p16, @p17, @p18, @p19)",
                     "sale_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, groupId, tableId, tableName,
                     row.Item1, row.Item2 <= 0 ? 0m : row.Item3 / row.Item2, row.Item2, row.Item3, row.Item4,
-                    paymentMethod, customerName, rowDiscount, businessDate, DateTime.Now, shiftId, row.Item6))
+                    paymentMethod, customerName, rowDiscount, rowTax, taxRate, rowTax, businessDate, DateTime.Now, shiftId, row.Item6))
                     cmd.ExecuteNonQuery();
 
                 receipt.Lines.Add(new ReceiptLine
@@ -1018,7 +1039,9 @@ namespace CafeCashier.Data
             var subtotal = lines.Sum(l => l.LineTotal);
             if (discount < 0) discount = 0;
             if (discount > subtotal) discount = subtotal;
-            var total = subtotal - discount;
+            var taxRate = SaleTax.Rate;
+            var tax = SaleTax.Amount(subtotal - discount, taxRate);
+            var total = subtotal - discount + tax;
 
             var receipt = new ReceiptModel
             {
@@ -1031,6 +1054,8 @@ namespace CafeCashier.Data
                 FooterMessage = SettingsRepo.Footer,
                 Subtotal = subtotal,
                 Discount = discount,
+                Tax = tax,
+                TaxRate = taxRate,
                 Total = total
             };
 
@@ -1066,7 +1091,7 @@ namespace CafeCashier.Data
 
                 var grossSum = grossRows.Sum(r => r.Item3);
                 WriteRows(conn, receipt, invoiceNo, groupId, null, "بيع كاشير", customerName ?? "",
-                    grossRows, discount, grossSum, paymentMethod, businessDate, shiftId);
+                    grossRows, discount, grossSum, paymentMethod, businessDate, shiftId, taxRate, tax);
             });
 
             return receipt;
@@ -1085,6 +1110,8 @@ namespace CafeCashier.Data
         public string PaymentMethod { get; set; }
         public string Reason { get; set; }
         public decimal Total { get; set; }
+        public decimal Discount { get; set; }
+        public decimal Tax { get; set; }
         public List<ReceiptLine> Lines { get; set; }
 
         public ReturnResult()
@@ -1093,6 +1120,60 @@ namespace CafeCashier.Data
             Reason = "";
             TableName = "";
             PaymentMethod = "cash";
+        }
+    }
+
+    /// <summary>
+    /// One place for the tax rule: the rate comes from settings, the amount is computed once on the
+    /// net of the whole sale so the printed lines always add up to the total, and the rate is stored
+    /// on every row so an old invoice keeps the rate it was sold under.
+    /// </summary>
+    public static class SaleTax
+    {
+        public static bool Enabled
+        {
+            get { return SettingsRepo.Get("tax_enabled", "0") == "1"; }
+        }
+
+        public static decimal Rate
+        {
+            get
+            {
+                if (!Enabled) return 0m;
+                var text = SettingsRepo.Get("tax_percent", "0");
+                decimal rate;
+                if (!decimal.TryParse(text, System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out rate)) return 0m;
+                if (rate < 0m) return 0m;
+                if (rate > 100m) return 100m;
+                return rate;
+            }
+        }
+
+        /// <summary>Discounts can be turned off for a shop that never gives one.</summary>
+        public static bool DiscountEnabled
+        {
+            get { return SettingsRepo.Get("discount_enabled", "1") == "1"; }
+        }
+
+        /// <summary>The default discount amount for a sale, from the default percentage.</summary>
+        public static decimal DefaultDiscount(decimal subtotal)
+        {
+            if (!DiscountEnabled || subtotal <= 0m) return 0m;
+            var text = SettingsRepo.Get("discount_default_percent", "0");
+            decimal pct;
+            if (!decimal.TryParse(text, System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out pct)) return 0m;
+            if (pct <= 0m) return 0m;
+            if (pct > 100m) pct = 100m;
+            return Math.Round(subtotal * pct / 100m, 2);
+        }
+
+        /// <summary>The tax on a net amount, rounded once. Zero when the switch is off.</summary>
+        public static decimal Amount(decimal net, decimal rate)
+        {
+            if (rate <= 0m || net <= 0m) return 0m;
+            return Math.Round(net * rate / 100m, 2);
         }
     }
 
@@ -1114,6 +1195,18 @@ namespace CafeCashier.Data
             public string PaymentMethod { get; set; }
             public string CustomerName { get; set; }
             public string GroupId { get; set; }
+        }
+
+        private class BasisRow
+        {
+            public string Name { get; set; }
+            public decimal Qty { get; set; }
+            public decimal Disc { get; set; }
+            public decimal Tax { get; set; }
+            public decimal RetQty { get; set; }
+            public decimal RetDisc { get; set; }
+            public decimal RetTax { get; set; }
+            public decimal Rate { get; set; }
         }
 
         private static SoldLine Map(SQLiteDataReader r)
@@ -1168,12 +1261,73 @@ namespace CafeCashier.Data
             }
             if (picked.Count == 0) throw new InvalidOperationException("اختر كمية أكبر من صفر");
 
+            // what the invoice already carried per item, so a return gives back the net the customer
+            // actually paid (discount taken off, tax added on) and leaves nothing behind in the totals
+            var basis = new Dictionary<string, decimal[]>();
+            foreach (var b in Db.Query<BasisRow>(@"SELECT item_name,
+                        SUM(CASE WHEN kind <> 'return' THEN quantity ELSE 0 END) AS qty,
+                        SUM(CASE WHEN kind <> 'return' THEN discount ELSE 0 END) AS disc,
+                        SUM(CASE WHEN kind <> 'return' THEN tax ELSE 0 END) AS tax,
+                        SUM(CASE WHEN kind = 'return' THEN -quantity ELSE 0 END) AS ret_qty,
+                        SUM(CASE WHEN kind = 'return' THEN -discount ELSE 0 END) AS ret_disc,
+                        SUM(CASE WHEN kind = 'return' THEN -tax ELSE 0 END) AS ret_tax,
+                        MAX(tax_rate) AS rate
+                    FROM sales WHERE invoice_no = @p0 GROUP BY item_name",
+                    r => new BasisRow
+                    {
+                        Name = Db.S(r, "item_name"),
+                        Qty = Db.D(r, "qty"),
+                        Disc = Db.D(r, "disc"),
+                        Tax = Db.D(r, "tax"),
+                        RetQty = Db.D(r, "ret_qty"),
+                        RetDisc = Db.D(r, "ret_disc"),
+                        RetTax = Db.D(r, "ret_tax"),
+                        Rate = Db.D(r, "rate")
+                    }, invoiceNo))
+            {
+                basis[b.Name] = new[] { b.Qty, b.Disc, b.Tax, b.RetQty, b.RetDisc, b.RetTax, b.Rate };
+            }
+
             var result = new ReturnResult { InvoiceNo = invoiceNo, Reason = reason ?? "" };
             result.TableName = picked[0].Item1.TableName;
             result.PaymentMethod = picked[0].Item1.PaymentMethod;
+
+            var shares = new Dictionary<string, decimal[]>();   // item -> [discount, tax, rate]
             decimal total = 0m;
-            foreach (var pair in picked) total += Math.Round(pair.Item1.Price * pair.Item2, 2);
+            foreach (var pair in picked)
+            {
+                var amount = Math.Round(pair.Item1.Price * pair.Item2, 2);
+                decimal discShare = 0m, taxShare = 0m, rate = 0m;
+                decimal[] b;
+                if (basis.TryGetValue(pair.Item1.ItemName, out b))
+                {
+                    rate = b[6];
+                    var remainingQty = b[0] - b[3];
+                    var remainingDisc = b[1] - b[4];
+                    var remainingTax = b[2] - b[5];
+                    if (remainingDisc < 0m) remainingDisc = 0m;
+                    if (remainingTax < 0m) remainingTax = 0m;
+                    if (pair.Item2 >= remainingQty || remainingQty <= 0m)
+                    {
+                        discShare = remainingDisc;
+                        taxShare = remainingTax;
+                    }
+                    else
+                    {
+                        discShare = Math.Round(remainingDisc * pair.Item2 / remainingQty, 2);
+                        taxShare = Math.Round(remainingTax * pair.Item2 / remainingQty, 2);
+                        if (discShare > remainingDisc) discShare = remainingDisc;
+                        if (taxShare > remainingTax) taxShare = remainingTax;
+                    }
+                }
+                shares[pair.Item1.ItemName] = new[] { discShare, taxShare, rate };
+                total += amount - discShare + taxShare;
+            }
             result.Total = total;
+            result.Tax = 0m;
+            foreach (var pair in picked) result.Tax += shares[pair.Item1.ItemName][1];
+            result.Discount = 0m;
+            foreach (var pair in picked) result.Discount += shares[pair.Item1.ItemName][0];
 
             // Stock needs are read before the transaction opens, so the write stays one short lock.
             var restore = new List<Need>();
@@ -1193,12 +1347,15 @@ namespace CafeCashier.Data
                     var line = pair.Item1;
                     var qty = pair.Item2;
                     var amount = Math.Round(line.Price * qty, 2);
+                    var share = shares[line.ItemName];
                     using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
-                                                     line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id, category, notes)
-                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17)",
+                                                     line_total, kind, payment_method, customer_name, discount, tax, tax_rate, tax_added,
+                                                     business_date, closed_at, shift_id, category, notes)
+                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15,
+                                                          @p16, @p17, @p18, @p19, @p20)",
                         "ret_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, line.GroupId, line.TableId, line.TableName,
                         line.ItemName, line.Price, -qty, -amount, "return", line.PaymentMethod, line.CustomerName ?? "",
-                        0m, businessDate, DateTime.Now, shiftId, line.Category ?? "", reason ?? ""))
+                        -share[0], -share[1], share[2], -share[1], businessDate, DateTime.Now, shiftId, line.Category ?? "", reason ?? ""))
                         cmd.ExecuteNonQuery();
 
                     result.Lines.Add(new ReceiptLine
@@ -1235,8 +1392,9 @@ namespace CafeCashier.Data
                 CustomerName = "",
                 PaymentMethod = result.PaymentMethod,
                 FooterMessage = SettingsRepo.Footer,
-                Subtotal = result.Total,
-                Discount = 0m,
+                Subtotal = result.Total + result.Discount - result.Tax,
+                Discount = result.Discount,
+                Tax = result.Tax,
                 Total = result.Total
             };
             foreach (var line in result.Lines) receipt.Lines.Add(line);
@@ -1246,7 +1404,7 @@ namespace CafeCashier.Data
         /// <summary>The invoices of a day, newest first, for the return screen.</summary>
         public static List<NameTotal> InvoicesOfDay(string from, string to)
         {
-            return Db.Query<NameTotal>(@"SELECT invoice_no, COALESCE(SUM(line_total - discount), 0)
+            return Db.Query<NameTotal>(@"SELECT invoice_no, COALESCE(SUM(line_total - discount + tax_added), 0)
                                          FROM sales WHERE business_date >= @p0 AND business_date <= @p1
                                          GROUP BY invoice_no ORDER BY MAX(closed_at) DESC LIMIT 200",
                 r => new NameTotal { Name = r.GetString(0), Total = Convert.ToDecimal(r.GetDouble(1)) }, from, to);
