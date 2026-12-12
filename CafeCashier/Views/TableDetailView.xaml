@@ -148,6 +148,7 @@
                         <ComboBox x:Name="PaymentBox" Width="160" HorizontalAlignment="Left" SelectedIndex="0">
                             <ComboBoxItem Content="كاش" />
                             <ComboBoxItem Content="تحويل" />
+                            <ComboBoxItem Content="تقسيم" />
                         </ComboBox>
                     </Grid>
 
