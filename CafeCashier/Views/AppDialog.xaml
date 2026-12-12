@@ -18,7 +18,7 @@
                        Foreground="{DynamicResource TextBrush}" LineHeight="22" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
                 <Button x:Name="OkButton" Style="{StaticResource PrimaryButton}" MinWidth="150" Height="48"
-                        Padding="22,0" Click="Ok_Click" Content="تم" />
+                        Padding="22,0" Click="Ok_Click" Content="تمام" />
                 <Button x:Name="CancelButton" Style="{StaticResource GhostButton}" MinWidth="130" Height="48"
                         Padding="20,0" Margin="10,0,0,0" Click="Cancel_Click" Content="إلغاء" Visibility="Collapsed" />
             </StackPanel>
