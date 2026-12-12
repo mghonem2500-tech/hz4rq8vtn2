@@ -105,7 +105,7 @@ namespace CafeCashier.Data
                 return lines;
             }
 
-            lines.Add("بعت " + Money.FormatWithCurrency(month.Sales) + " على " + month.Invoices + " فاتورة"
+            lines.Add("بعت " + Money.FormatWithCurrency(month.Sales) + " على " + InvoiceWord(month.Invoices)
                       + (month.Invoices > 0 ? "، يعني متوسط الفاتورة " + Money.FormatWithCurrency(month.Sales / month.Invoices) + "." : "."));
 
             if (previous != null && previous.Sales > 0m)
@@ -159,6 +159,15 @@ namespace CafeCashier.Data
             }
 
             return lines;
+        }
+
+        /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
+        private static string InvoiceWord(int count)
+        {
+            if (count == 1) return "فاتورة واحدة";
+            if (count == 2) return "فاتورتين";
+            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " فواتير";
+            return count.ToString(CultureInfo.InvariantCulture) + " فاتورة";
         }
 
         public static string ToCsv(IList<MonthRow> rows)
