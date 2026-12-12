@@ -907,6 +907,34 @@ namespace CafeCashier.Data
             }
         }
 
+        /// <summary>The log stores action codes; the page shows them in Arabic.</summary>
+        public static string ActionLabel(string key)
+        {
+            switch ((key ?? "").Trim().ToLowerInvariant())
+            {
+                case "save": return "حفظ";
+                case "deactivate": return "تعطيل";
+                case "salary": return "راتب";
+                case "advance": return "سلفة";
+                case "consumption": return "استهلاك";
+                case "supplier_pay": return "دفعة مورد";
+                case "supplier_payment": return "دفعة مورد";
+                case "expense": return "مصروف";
+                case "expense_delete": return "حذف مصروف";
+                case "treasury": return "حركة خزنة";
+                case "manager_receipt": return "استلام المدير";
+                case "count": return "جرد";
+                case "purchase": return "فاتورة شراء";
+                case "purchase_return": return "مرتجع مشتريات";
+                case "sale": return "فاتورة بيع";
+                case "return": return "مرتجع بيع";
+                case "settings": return "إعدادات";
+                case "restore": return "استرجاع نسخة";
+                case "backup": return "نسخة احتياطية";
+                default: return key ?? "";
+            }
+        }
+
         /// <summary>Reads the log by date range, user, section and text. Empty values mean no filter.</summary>
         public static List<AuditRow> Query(string from, string to, string user, string section, string search, int limit)
         {
