@@ -50,7 +50,9 @@ CREATE TABLE IF NOT EXISTS order_lines (
     notes TEXT,
     created_at TEXT NOT NULL,
     shift_id TEXT,
-    business_date TEXT
+    business_date TEXT,
+    state TEXT NOT NULL DEFAULT 'new',
+    state_at TEXT
 );
 CREATE TABLE IF NOT EXISTS rentals (
     id TEXT PRIMARY KEY,
@@ -255,6 +257,8 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             EnsureColumn(conn, "sales", "notes", "TEXT DEFAULT ''");
             EnsureColumn(conn, "stock_moves", "balance", "REAL NOT NULL DEFAULT 0");
             EnsureColumn(conn, "stock_moves", "unit", "TEXT DEFAULT ''");
+            EnsureColumn(conn, "order_lines", "state", "TEXT NOT NULL DEFAULT 'new'");
+            EnsureColumn(conn, "order_lines", "state_at", "TEXT");
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM sections") == 0) SeedSections(conn);
