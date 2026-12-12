@@ -169,7 +169,7 @@ namespace CafeCashier.Views
                     Id = status.Table.Id,
                     Label = sectionName + " · " + status.Table.Name + " · " + Money.Format(dueOnTable)
                             + (prepaidOnTable > 0m ? " (مدفوع " + Money.Format(prepaidOnTable) + ")" : "")
-                            + (status.OrderCount > 0 ? " · " + status.OrderCount.ToString(CultureInfo.InvariantCulture) + " طلب" : "")
+                            + (status.OrderCount > 0 ? " · " + OrderWord(status.OrderCount) : "")
                 });
             }
 
@@ -185,6 +185,15 @@ namespace CafeCashier.Views
 
             if (_mode == TableMode && picks.Count == 0 && CartSubtitle.Text != null && !CartSubtitle.Text.StartsWith("تعذر"))
                 CartSubtitle.Text = "مفيش ترابيزة مفتوحة الآن.";
+        }
+
+        /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
+        private static string OrderWord(int count)
+        {
+            if (count == 1) return "طلب واحد";
+            if (count == 2) return "طلبين";
+            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " طلبات";
+            return count.ToString(CultureInfo.InvariantCulture) + " طلب";
         }
 
         private void TablePicker_Changed(object sender, SelectionChangedEventArgs e)
@@ -317,7 +326,7 @@ namespace CafeCashier.Views
             {
                 CartTitle.Text = string.IsNullOrEmpty(tableName) ? "فاتورة الترابيزة" : tableName;
                 CartSubtitle.Text = string.IsNullOrEmpty(tableName) ? "اختار ترابيزة من القائمة" : "الطلب الحالي على " + tableName;
-                ClearButton.Content = "إلغاء طلب الترابيزة";
+                ClearButton.Content = "قفل السلة";
             }
             else
             {
