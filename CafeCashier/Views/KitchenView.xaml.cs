@@ -94,7 +94,7 @@ namespace CafeCashier.Views
 
             Hint.Text = tickets.Count == 0
                 ? "لا يوجد شيء في المطبخ الآن"
-                : tickets.Count + " طلب مفتوح · " + KitchenRepo.NewCount() + " جديد";
+                : tickets.Count + " طلب مفتوح · " + KitchenRepo.NewCount() + " سطر جديد";
 
             if (shown.Count == 0)
             {
@@ -137,7 +137,7 @@ namespace CafeCashier.Views
             });
             head.Children.Add(new TextBlock
             {
-                Text = " · " + ticket.Lines.Count + " صنف · " + ticket.AgeMinutes + " دقيقة",
+                Text = " · " + ticket.Lines.Count + " " + ItemsWord(ticket.Lines.Count) + " · " + ticket.AgeMinutes + " دقيقة",
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = Brush(ticket.AgeMinutes >= 15 ? "DangerBrush" : "MutedBrush")
@@ -191,6 +191,15 @@ namespace CafeCashier.Views
             root.Children.Add(actions);
             card.Child = root;
             return card;
+        }
+
+        /// <summary>Arabic counts: one صنف, two صنفان, three to ten أصناف, and صنف again from eleven.</summary>
+        private static string ItemsWord(int count)
+        {
+            if (count == 1) return "صنف";
+            if (count == 2) return "صنفان";
+            if (count >= 3 && count <= 10) return "أصناف";
+            return "صنف";
         }
 
         private static string NextLabel(string state)
