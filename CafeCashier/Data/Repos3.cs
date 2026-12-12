@@ -393,29 +393,39 @@ namespace CafeCashier.Data
         {
             if (string.IsNullOrEmpty(supplierId)) throw new InvalidOperationException("اختر مورداً أولاً");
             if (amount <= 0m) throw new InvalidOperationException("أدخل مبلغاً أكبر من صفر");
+            string id = null;
+            Db.Tx(conn => { id = WritePayment(conn, supplierId, amount, method, notes, null); });
+            return id;
+        }
+
+        /// <summary>
+        /// Writes one payment into an open transaction: the payment row, the money leaving the main
+        /// treasury and the admin expense that records it. A purchase invoice that carries a paid
+        /// amount goes through here too, so the invoice, the payment log, the treasury and the
+        /// expense can never disagree.
+        /// </summary>
+        public static string WritePayment(SQLiteConnection conn, string supplierId, decimal amount, string method, string notes, string purchaseId)
+        {
             var supplier = SupplierRepo.Get(supplierId);
             var name = supplier != null ? supplier.Name : "";
             var id = "sp_" + Guid.NewGuid().ToString("N").Substring(0, 12);
             var text = string.IsNullOrWhiteSpace(notes) ? "دفعة لمورد " + name : notes;
             var date = BusinessDate.Key();
             var now = DateTime.Now;
-            Db.Tx(conn =>
-            {
-                using (var cmd = Db.Cmd(conn, @"INSERT INTO supplier_payments(id, supplier_id, amount, method, business_date, notes, created_at)
-                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
-                    id, supplierId, amount, string.IsNullOrEmpty(method) ? "cash" : method, date, text, now))
-                    cmd.ExecuteNonQuery();
-                using (var cmd = Db.Cmd(conn, @"INSERT INTO treasury_moves(id, kind, amount, reason, business_date, created_at, payment_id)
-                                                VALUES(@p0, 'out', @p1, @p2, @p3, @p4, @p5)",
-                    "trs_" + Guid.NewGuid().ToString("N").Substring(0, 12), amount, "دفعة لمورد " + name, date, now, id))
-                    cmd.ExecuteNonQuery();
-                using (var cmd = Db.Cmd(conn, @"INSERT INTO expenses(id, category, description, amount, business_date, shift_id, created_at, supplier_payment_id)
-                                                VALUES(@p0, 'مدفوعات الموردين', @p1, @p2, @p3, NULL, @p4, @p5)",
-                    "exp_" + Guid.NewGuid().ToString("N").Substring(0, 12), "دفعة لمورد " + name, amount, date, now, id))
-                    cmd.ExecuteNonQuery();
-                AuditRepo.Write(conn, Session.Name, "suppliers", "supplier_payment",
-                    "دفعة لمورد " + name + " بمبلغ " + Money.Format(amount) + " من الخزنة الرئيسية");
-            });
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO supplier_payments(id, supplier_id, amount, method, business_date, notes, created_at, purchase_id)
+                                            VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7)",
+                id, supplierId, amount, string.IsNullOrEmpty(method) ? "cash" : method, date, text, now, purchaseId))
+                cmd.ExecuteNonQuery();
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO treasury_moves(id, kind, amount, reason, business_date, created_at, payment_id)
+                                            VALUES(@p0, 'out', @p1, @p2, @p3, @p4, @p5)",
+                "trs_" + Guid.NewGuid().ToString("N").Substring(0, 12), amount, "دفعة لمورد " + name, date, now, id))
+                cmd.ExecuteNonQuery();
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO expenses(id, category, description, amount, business_date, shift_id, created_at, supplier_payment_id)
+                                            VALUES(@p0, 'مدفوعات الموردين', @p1, @p2, @p3, NULL, @p4, @p5)",
+                "exp_" + Guid.NewGuid().ToString("N").Substring(0, 12), "دفعة لمورد " + name, amount, date, now, id))
+                cmd.ExecuteNonQuery();
+            AuditRepo.Write(conn, Session.Name, "suppliers", "supplier_payment",
+                "دفعة لمورد " + name + " بمبلغ " + Money.Format(amount) + " من الخزنة الرئيسية");
             return id;
         }
 
@@ -536,6 +546,14 @@ namespace CafeCashier.Data
                         cmd.ExecuteNonQuery();
 
                     StockMoveRepo.Record(conn, line.MaterialId, line.MaterialName, line.Qty, "purchase", "فاتورة " + (string.IsNullOrWhiteSpace(invoiceNo) ? "بدون رقم" : invoiceNo));
+                }
+
+                // a paid amount on the invoice is a real payment: the same chain as the payments tab,
+                // so the invoice, the payment log, the treasury, the expense and the debt all agree
+                if (paid > 0m)
+                {
+                    SupplierAccountRepo.WritePayment(conn, supplierId, paid, "cash",
+                        "مدفوع مع فاتورة " + (string.IsNullOrWhiteSpace(invoiceNo) ? "بدون رقم" : invoiceNo), id);
                 }
             });
 
