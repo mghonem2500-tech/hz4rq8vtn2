@@ -334,7 +334,7 @@ namespace CafeCashier.Services
                 else
                 {
                     s.Insights.Add("فيه " + ArabicWords.RunningRentals(s.RentalsRunning) + " الآن بمتوسط "
-                        + ArabicWords.Minutes((int)Math.Round(average)) + ".");
+                        + ArabicWords.Minutes((int)Math.Round((double)average)) + ".");
                 }
             }
 
