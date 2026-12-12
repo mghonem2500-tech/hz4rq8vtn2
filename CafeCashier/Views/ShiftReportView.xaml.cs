@@ -133,7 +133,7 @@ namespace CafeCashier.Views
                 });
             }
             Table("أداء الكاشيرين باليوم", new[] { "الكاشير", "اليوم", "الورديات", "المبيعات", "المصروفات", "صافي الفرق" },
-                byCashier, new double[] { 92, 54, 88, 88, 88 },
+                byCashier, new double[] { 54, 92, 54, 88, 88 },
                 "لا يوجد كاشير مسجَّل في هذه الفترة.");
 
             var receipts = new List<string[]>();
