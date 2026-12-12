@@ -58,38 +58,58 @@ namespace CafeCashier.Views
 
             foreach (var move in moves)
             {
-                var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var when = new TextBlock
                 {
                     Text = move.CreatedAt.ToString("HH:mm"),
                     FontSize = 11,
-                    Width = 46,
+                    Width = 44,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Foreground = (Brush)FindResource("MutedBrush")
                 };
+
                 var what = new TextBlock
                 {
                     Text = move.MaterialName + " · " + move.KindLabel + (string.IsNullOrWhiteSpace(move.Reason) ? "" : " · " + move.Reason),
                     FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Foreground = (Brush)FindResource("TextBrush"),
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
-                var delta = new TextBlock
+
+                var amount = new TextBlock
                 {
-                    Text = (move.Delta > 0 ? "+" : "") + Money.Qty(move.Delta),
+                    Text = (move.Delta > 0 ? "+" : "") + Money.Qty(move.Delta) + (string.IsNullOrWhiteSpace(move.Unit) ? "" : " " + move.Unit),
                     FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
-                    HorizontalAlignment = HorizontalAlignment.Left,
+                    MinWidth = 92,
+                    TextAlignment = TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Foreground = (Brush)FindResource(move.Delta > 0 ? "SuccessBrush" : "DangerBrush")
                 };
+
+                var balance = new TextBlock
+                {
+                    Text = "الرصيد " + Money.Qty(move.Balance),
+                    FontSize = 11,
+                    MinWidth = 92,
+                    TextAlignment = TextAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                };
+
                 Grid.SetColumn(what, 1);
-                Grid.SetColumn(delta, 2);
+                Grid.SetColumn(amount, 2);
+                Grid.SetColumn(balance, 3);
                 row.Children.Add(when);
                 row.Children.Add(what);
-                row.Children.Add(delta);
+                row.Children.Add(amount);
+                row.Children.Add(balance);
                 MovesPanel.Children.Add(row);
             }
         }
