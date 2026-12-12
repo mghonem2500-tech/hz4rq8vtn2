@@ -113,10 +113,12 @@
                                 </ComboBox>
                                 <TextBlock Text="خصم" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
                                 <TextBox x:Name="DiscountBox" Height="38" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,8" />
-                                <TextBlock Text="تليفون العميل (اختياري)" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
-                                <TextBox x:Name="CustomerBox" Height="34" VerticalContentAlignment="Center" Tag="num"
-                                         TextChanged="CustomerBox_Changed" />
-                                <TextBlock x:Name="CustomerHint" Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" Text="" />
+                                <StackPanel x:Name="CustomerBlock">
+                                    <TextBlock Text="تليفون العميل (اختياري)" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,4" />
+                                    <TextBox x:Name="CustomerBox" Height="34" VerticalContentAlignment="Center" Tag="num"
+                                             TextChanged="CustomerBox_Changed" />
+                                    <TextBlock x:Name="CustomerHint" Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" Text="" />
+                                </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0" HorizontalAlignment="Right">
                                     <Button Content="تأكيد" Style="{StaticResource PrimaryButton}" Padding="22,10" Click="ConfirmSettle_Click" />
                                     <Button Content="رجوع" Style="{StaticResource GhostButton}" Padding="18,10" Margin="8,0,0,0" Click="CancelSettle_Click" />
