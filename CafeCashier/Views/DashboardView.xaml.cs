@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using CafeCashier.Data;
 using CafeCashier.Services;
@@ -54,6 +55,9 @@ namespace CafeCashier.Views
             CashText.Text = Money.Format(s.Cash);
             TransferText.Text = Money.Format(s.Transfer);
             NetText.Text = Money.Format(s.Net);
+            NetText.Foreground = s.Net < 0m
+                ? (Brush)Application.Current.TryFindResource("DangerBrush")
+                : (Brush)Application.Current.TryFindResource("TextBrush");
             DiscountsText.Text = Money.Format(s.Discounts);
             ExpensesText.Text = Money.Format(s.Expenses);
             TrailingText.Text = Money.Format(s.TrailingAverage);
@@ -85,10 +89,12 @@ namespace CafeCashier.Views
                 foreach (var insight in s.Insights) InsightsPanel.Children.Add(Line(insight, false));
             }
 
+            DrawHourly(s.Hourly);
+
             CardsPanel.Children.Clear();
             CardsPanel.Children.Add(Card("الترابيزات", new[]
             {
-                Pair("مفتوحة الآن", s.TablesOpen.ToString(CultureInfo.InvariantCulture) + " من " + s.TablesTotal.ToString(CultureInfo.InvariantCulture)),
+                Pair("مشغولة الآن", s.TablesOpen.ToString(CultureInfo.InvariantCulture) + " من " + s.TablesTotal.ToString(CultureInfo.InvariantCulture)),
                 Pair("نسبة الإشغال", s.TablesTotal > 0 ? (s.TablesOpen * 100 / s.TablesTotal).ToString(CultureInfo.InvariantCulture) + "٪" : "—"),
                 Pair("أطول ترابيزة", string.IsNullOrEmpty(s.LongestTableName)
                     ? "—"
@@ -98,8 +104,8 @@ namespace CafeCashier.Views
             CardsPanel.Children.Add(Card("البلايستيشن والبلياردو", new[]
             {
                 Pair("إيجارات شغالة", s.RentalsRunning.ToString(CultureInfo.InvariantCulture)),
-                Pair("متوسط الوقت", s.RentalsRunning > 0
-                    ? (s.RentalAccrued / s.RentalsRunning).ToString(CultureInfo.InvariantCulture) + " دقيقة"
+                Pair("أقدم إيجار شغال", s.RentalsRunning > 0
+                    ? Math.Max(1, s.OldestRentalMinutes).ToString(CultureInfo.InvariantCulture) + " دقيقة"
                     : "—")
             }));
 
@@ -107,7 +113,11 @@ namespace CafeCashier.Views
             foreach (var top in s.TopByQuantity)
                 items.Add(Pair(top.Name, ((int)top.Value).ToString(CultureInfo.InvariantCulture) + " ×"));
             if (items.Count == 0) items.Add(Pair("لا مبيعات بعد", "—"));
-            if (s.BestHours.Count > 0) items.Add(Pair("أقوى ساعة", s.BestHours[0].Name + ":00"));
+            if (s.BestHours.Count > 0)
+            {
+                int bestHour;
+                if (int.TryParse(s.BestHours[0].Name, out bestHour)) items.Add(Pair("أقوى ساعة", DashboardRepo.HourLabel(bestHour)));
+            }
             CardsPanel.Children.Add(Card("الأصناف", items));
 
             var stock = new List<KeyValuePair<string, string>>();
@@ -122,6 +132,47 @@ namespace CafeCashier.Views
                 staff.Add(Pair(person.Name, Money.Format(person.Value) + " · " + person.Count.ToString(CultureInfo.InvariantCulture) + " فاتورة"));
             if (staff.Count == 0) staff.Add(Pair("لا مبيعات مسجّلة", "—"));
             CardsPanel.Children.Add(Card("الموظفون", staff));
+        }
+
+        /// <summary>
+        /// Today's sales hour by hour. The bars answer "when did we sell" at a glance, which is the
+        /// question the strongest-hour line raises.
+        /// </summary>
+        private void DrawHourly(List<DashboardRepo.NameQty> hourly)
+        {
+            HourlyChart.Children.Clear();
+            if (hourly == null || hourly.Count == 0) return;
+
+            var byHour = new decimal[24];
+            foreach (var row in hourly)
+            {
+                int hour;
+                if (int.TryParse(row.Name, out hour) && hour >= 0 && hour < 24) byHour[hour] = row.Value;
+            }
+
+            var peak = 0m;
+            foreach (var value in byHour) if (value > peak) peak = value;
+            if (peak <= 0m) return;
+
+            var brass = (Brush)Application.Current.TryFindResource("BrassBrush");
+            var quiet = (Brush)Application.Current.TryFindResource("SurfaceAltBrush");
+
+            var bars = new UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Bottom, Height = 64 };
+            for (var hour = 0; hour < 24; hour++)
+            {
+                var value = byHour[hour];
+                var bar = new Border
+                {
+                    Margin = new Thickness(1, 0, 1, 0),
+                    CornerRadius = new CornerRadius(3),
+                    Background = value > 0m ? brass : quiet,
+                    Height = value > 0m ? Math.Max(3, 64 * (double)(value / peak)) : 2,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    ToolTip = DashboardRepo.HourLabel(hour) + " · " + Money.Format(value)
+                };
+                bars.Children.Add(bar);
+            }
+            HourlyChart.Children.Add(bars);
         }
 
         private static KeyValuePair<string, string> Pair(string name, string value)
