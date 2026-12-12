@@ -25,7 +25,7 @@ namespace CafeCashier.Views
             CafeNameBox.Text = SettingsRepo.CafeName;
             CurrencyBox.Text = SettingsRepo.Get("currency", "ج.م");
             FooterBox.Text = SettingsRepo.Footer;
-            DayStartBox.Text = BusinessDate.StartHour.ToString();
+            FillHours();
             BackupCheck.IsChecked = SettingsRepo.GetInt("auto_backup_enabled", 1) == 1;
             Rate30Box.Text = Money.Format(RentalRepo.Rate30);
             Rate60Box.Text = Money.Format(RentalRepo.Rate60);
@@ -70,7 +70,13 @@ namespace CafeCashier.Views
             SettingsRepo.Set("cafe_name", CafeNameBox.Text.Trim());
             SettingsRepo.Set("currency", CurrencyBox.Text.Trim());
             SettingsRepo.Set("receipt_footer", FooterBox.Text.Trim());
-            SettingsRepo.Set("business_day_start_hour", DayStartBox.Text.Trim());
+            var dayStart = HourOf(DayStartBox, BusinessDate.StartHour);
+            var dayEnd = HourOf(DayEndBox, BusinessDate.EndHour);
+            if (BusinessDate.ValidHours(dayStart, dayEnd))
+            {
+                SettingsRepo.Set("business_day_start_hour", dayStart.ToString());
+                SettingsRepo.Set("business_day_end_hour", dayEnd.ToString());
+            }
             SettingsRepo.Set("auto_backup_enabled", BackupCheck.IsChecked == true ? "1" : "0");
             StockRules.AllowSellingBeyondStock = NegativeStockCheck.IsChecked == true;
             SettingsRepo.Set("rental_price_30min", Money.Format(Money.Parse(Rate30Box.Text)));
@@ -92,6 +98,42 @@ namespace CafeCashier.Views
 
 
 
+
+        private void FillHours()
+        {
+            DayStartBox.Items.Clear();
+            DayEndBox.Items.Clear();
+            for (var hour = 0; hour < 24; hour++)
+            {
+                DayStartBox.Items.Add(new ComboBoxItem { Content = BusinessDate.HourText(hour), Tag = hour });
+                DayEndBox.Items.Add(new ComboBoxItem { Content = BusinessDate.HourText(hour), Tag = hour });
+            }
+            DayStartBox.SelectedIndex = BusinessDate.StartHour;
+            DayEndBox.SelectedIndex = BusinessDate.EndHour;
+            DayWindowText.Text = "يوم العمل الحالي: " + BusinessDate.WindowLabel(DateTime.Now);
+        }
+
+        private static int HourOf(ComboBox box, int fallback)
+        {
+            var item = box.SelectedItem as ComboBoxItem;
+            if (item == null || !(item.Tag is int)) return fallback;
+            return (int)item.Tag;
+        }
+
+        private void SaveDayWindow_Click(object sender, RoutedEventArgs e)
+        {
+            var start = HourOf(DayStartBox, BusinessDate.StartHour);
+            var end = HourOf(DayEndBox, BusinessDate.EndHour);
+            if (!BusinessDate.ValidHours(start, end))
+            {
+                Messages.Warn("يوم العمل", "اختار ساعة بداية وساعة نهاية من القائمة.");
+                return;
+            }
+            SettingsRepo.Set("business_day_start_hour", start.ToString());
+            SettingsRepo.Set("business_day_end_hour", end.ToString());
+            DayWindowText.Text = "يوم العمل الحالي: " + BusinessDate.WindowLabel(DateTime.Now);
+            Messages.Notice("تم حفظ يوم العمل: " + BusinessDate.WindowLabel(DateTime.Now));
+        }
 
         private void LoadTouch()
         {
