@@ -48,7 +48,7 @@ namespace CafeCashier.Views
                 return;
             }
 
-            Hint.Text = invoices.Count + " فاتورة";
+            Hint.Text = ArabicWords.Invoices(invoices.Count);
             foreach (var invoice in invoices)
             {
                 var button = new Button
