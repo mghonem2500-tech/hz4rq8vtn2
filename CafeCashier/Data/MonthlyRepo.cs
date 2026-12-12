@@ -162,19 +162,13 @@ namespace CafeCashier.Data
         /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
         private static string InvoiceWord(int count)
         {
-            if (count == 1) return "فاتورة واحدة";
-            if (count == 2) return "فاتورتين";
-            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " فواتير";
-            return count.ToString(CultureInfo.InvariantCulture) + " فاتورة";
+            return ArabicWords.Invoices(count);
         }
 
         /// <summary>Arabic counts its nouns: one, two, three to ten, then the singular again.</summary>
         private static string ShiftWord(int count)
         {
-            if (count == 1) return "وردية واحدة";
-            if (count == 2) return "ورديتين";
-            if (count >= 3 && count <= 10) return count.ToString(CultureInfo.InvariantCulture) + " ورديات";
-            return count.ToString(CultureInfo.InvariantCulture) + " وردية";
+            return ArabicWords.Shifts(count);
         }
 
         /// <summary>The month names in order, so a test can hold them to their spelling.</summary>
