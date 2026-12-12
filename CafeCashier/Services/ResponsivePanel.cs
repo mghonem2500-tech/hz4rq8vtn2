@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Collections.Generic;
 using System.Windows.Controls;
 
 namespace CafeCashier.Services
@@ -8,7 +9,7 @@ namespace CafeCashier.Services
     /// Lays its children out in as many equal columns as fit, and never wider than the space it is
     /// given. This is how a screen survives every window size and every display scaling without a
     /// fixed width anywhere: the columns are computed from the space, so no window can produce a
-    /// horizontal scrollbar. Children keep their own height and sit at the top of their row.
+    /// horizontal scrollbar. Every child in a row takes that row's height, so rows end flush.
     /// </summary>
     public class ResponsivePanel : Panel
     {
@@ -77,23 +78,37 @@ namespace CafeCashier.Services
 
             // Right to left is the program's direction: the first child sits at the right edge.
             var rightToLeft = FlowDirection == FlowDirection.RightToLeft;
+
+            // every card in a row takes the row's height, so a row never ends on a ragged edge;
+            // each card's own content still starts at its top
+            var children = new List<UIElement>();
+            foreach (UIElement child in InternalChildren) if (child != null) children.Add(child);
+
+            var rowHeights = new List<double>();
+            for (int start = 0; start < children.Count; start += columns)
+            {
+                double tallest = 0;
+                for (int i = start; i < Math.Min(start + columns, children.Count); i++)
+                    tallest = Math.Max(tallest, children[i].DesiredSize.Height);
+                rowHeights.Add(tallest);
+            }
+
+            var row = 0;
             var column = 0;
             double y = 0;
-            double rowHeight = 0;
-            foreach (UIElement child in InternalChildren)
+            foreach (var child in children)
             {
-                if (child == null) continue;
-                rowHeight = Math.Max(rowHeight, child.DesiredSize.Height);
+                var rowHeight = rowHeights[row];
                 var x = rightToLeft
                     ? width - (column + 1) * itemWidth - column * gap
                     : column * itemWidth + column * gap;
-                child.Arrange(new Rect(x, y, itemWidth, child.DesiredSize.Height));
+                child.Arrange(new Rect(x, y, itemWidth, rowHeight));
                 column++;
                 if (column == columns)
                 {
                     y += rowHeight + gap;
                     column = 0;
-                    rowHeight = 0;
+                    row++;
                 }
             }
             return finalSize;
