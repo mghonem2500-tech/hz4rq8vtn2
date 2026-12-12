@@ -109,6 +109,7 @@ namespace CafeCashier.Data
         public decimal CashSales { get; set; }
         public decimal TransferSales { get; set; }
         public decimal DiscountTotal { get; set; }
+        public decimal TaxTotal { get; set; }
         public decimal CashIn { get; set; }
         public decimal CashOut { get; set; }
         public int InvoiceCount { get; set; }
@@ -139,6 +140,8 @@ namespace CafeCashier.Data
         public string PaymentMethod { get; set; }
         public string FooterMessage { get; set; }
         public decimal Discount { get; set; }
+        public decimal Tax { get; set; }
+        public decimal TaxRate { get; set; }
         public List<ReceiptLine> Lines { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Total { get; set; }
