@@ -218,7 +218,7 @@ namespace CafeCashier.Views
             };
             badge.Child = new TextBlock
             {
-                Text = isRental ? "بلايستيشن" : (occupied ? "مشغولة" : "فاضية"),
+                Text = isRental ? RentalMath.MachineLabel(status.Table.Name) : (occupied ? "مشغولة" : "فاضية"),
                 FontSize = Math.Max(8, 10.5 * s),
                 Foreground = occupied ? (Brush)FindResource("InkBrush") : (Brush)FindResource("MutedBrush")
             };
