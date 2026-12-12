@@ -1104,6 +1104,13 @@ namespace CafeCashier
             RenderAtSize(dir, suffix, "40-1024-dashboard", delegate { var v = new DashboardView(); v.Load(); return v; }, 1024, 768);
             RenderAtSize(dir, suffix, "40-1024-tables", delegate { var v = new TablesView(); v.Build(); return v; }, 1024, 768);
             RenderAtSize(dir, suffix, "41-1024-pos-tables", delegate { var v = new PosView(); v.Load(); return v; }, 1024, 768);
+            RenderAtSize(dir, suffix, "44-1024-pos-selected", delegate
+            {
+                var v = new PosView();
+                v.Load();
+                v.ShowSelectedTableForRender();
+                return v;
+            }, 1024, 768);
             RenderAtSize(dir, suffix, "42-1024-pos-direct", delegate
             {
                 var v = new PosView();
