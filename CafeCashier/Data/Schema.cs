@@ -229,6 +229,16 @@ CREATE TABLE IF NOT EXISTS sales (
     category TEXT DEFAULT '',
     notes TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS sale_payments (
+    id TEXT PRIMARY KEY,
+    sale_group_id TEXT,
+    invoice_no TEXT,
+    method TEXT NOT NULL DEFAULT 'cash',
+    amount REAL NOT NULL DEFAULT 0,
+    business_date TEXT NOT NULL,
+    shift_id TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS invoice_seq (
     business_date TEXT PRIMARY KEY,
     last_no INTEGER NOT NULL DEFAULT 0
