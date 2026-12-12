@@ -63,7 +63,6 @@ namespace CafeCashier
                 ResponsiveChecks();
                 CheckBusinessDay();
                 CheckDialogCopy();
-                CheckCounterSale(shift);
 
                 var shift = ShiftRepo.Open("تست", 100m);
                 Check("open shift", shift != null && shift.Status == "open");
@@ -264,6 +263,8 @@ namespace CafeCashier
                 // --- backup ---
                 var backupPath = Backup.BackupNow();
                 Check("backup file", File.Exists(backupPath), backupPath);
+
+                CheckCounterSale(shift);
 
                 Line("");
                 Line(_failures == 0 ? "RESULT: PASS" : "RESULT: FAIL (" + _failures + " failures)");
