@@ -582,40 +582,121 @@ namespace CafeCashier.Data
                         1m, quote.Amount, "rental", "", "إيجار"));
 
                 var grossSum = grossRows.Sum(r => r.Item3);
-                var remainingDiscount = discount;
-                for (int i = 0; i < grossRows.Count; i++)
-                {
-                    var row = grossRows[i];
-                    decimal rowDiscount;
-                    if (i == grossRows.Count - 1) rowDiscount = remainingDiscount;
-                    else if (grossSum <= 0) rowDiscount = 0;
-                    else rowDiscount = Math.Round(discount * (row.Item3 / grossSum), 2);
-                    if (rowDiscount > remainingDiscount) rowDiscount = remainingDiscount;
-                    remainingDiscount -= rowDiscount;
-
-                    using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
-                                                     line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id, category)
-                                                   VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16)",
-                        "sale_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, groupId, tableId, table.Name,
-                        row.Item1, row.Item2 <= 0 ? 0m : row.Item3 / row.Item2, row.Item2, row.Item3, row.Item4,
-                        paymentMethod, table.CustomerName ?? "", rowDiscount, businessDate, DateTime.Now, shiftId, row.Item6))
-                        cmd.ExecuteNonQuery();
-
-                    receipt.Lines.Add(new ReceiptLine
-                    {
-                        Name = row.Item1,
-                        Quantity = row.Item2,
-                        Price = row.Item2 <= 0 ? row.Item3 : Math.Round(row.Item3 / row.Item2, 2),
-                        Total = row.Item3,
-                        Notes = row.Item5
-                    });
-                }
+                WriteRows(conn, receipt, invoiceNo, groupId, tableId, table.Name, table.CustomerName ?? "",
+                    grossRows, discount, grossSum, paymentMethod, businessDate, shiftId);
 
                 using (var cmd = Db.Cmd(conn, "DELETE FROM order_lines WHERE table_id = @p0", tableId))
                     cmd.ExecuteNonQuery();
                 if (rental != null) RentalRepo.Close(conn, rental.Id);
                 using (var cmd = Db.Cmd(conn, "UPDATE cafe_tables SET customer_name = '', updated_at = @p0 WHERE id = @p1", DateTime.Now, tableId))
                     cmd.ExecuteNonQuery();
+            });
+
+            return receipt;
+        }
+
+        /// <summary>
+        /// One money path for every sale: the discount is split across the rows and each row is
+        /// written the same way whether it came from a table or straight over the counter.
+        /// </summary>
+        private static void WriteRows(SQLiteConnection conn, ReceiptModel receipt, string invoiceNo, string groupId,
+            string tableId, string tableName, string customerName,
+            List<Tuple<string, decimal, decimal, string, string, string>> grossRows, decimal discount, decimal grossSum,
+            string paymentMethod, string businessDate, string shiftId)
+        {
+            var remainingDiscount = discount;
+            for (int i = 0; i < grossRows.Count; i++)
+            {
+                var row = grossRows[i];
+                decimal rowDiscount;
+                if (i == grossRows.Count - 1) rowDiscount = remainingDiscount;
+                else if (grossSum <= 0) rowDiscount = 0;
+                else rowDiscount = Math.Round(discount * (row.Item3 / grossSum), 2);
+                if (rowDiscount > remainingDiscount) rowDiscount = remainingDiscount;
+                remainingDiscount -= rowDiscount;
+
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO sales(id, invoice_no, sale_group_id, table_id, table_name, item_name, price, quantity,
+                                                 line_total, kind, payment_method, customer_name, discount, business_date, closed_at, shift_id, category)
+                                               VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16)",
+                    "sale_" + Guid.NewGuid().ToString("N").Substring(0, 12), invoiceNo, groupId, tableId, tableName,
+                    row.Item1, row.Item2 <= 0 ? 0m : row.Item3 / row.Item2, row.Item2, row.Item3, row.Item4,
+                    paymentMethod, customerName, rowDiscount, businessDate, DateTime.Now, shiftId, row.Item6))
+                    cmd.ExecuteNonQuery();
+
+                receipt.Lines.Add(new ReceiptLine
+                {
+                    Name = row.Item1,
+                    Quantity = row.Item2,
+                    Price = row.Item2 <= 0 ? row.Item3 : Math.Round(row.Item3 / row.Item2, 2),
+                    Total = row.Item3,
+                    Notes = row.Item5
+                });
+            }
+        }
+
+        /// <summary>
+        /// A counter sale with no table: takeaway or a quick order at the till. It writes the same
+        /// sale rows as a table settlement, with no table, so the day's totals and every report see
+        /// it as a counter sale and nothing is left behind on a hidden table.
+        /// </summary>
+        public static ReceiptModel SettleCounter(IList<OrderLine> lines, string paymentMethod, decimal discount,
+            Shift shift, string cashierName, string customerName)
+        {
+            if (lines == null || lines.Count == 0)
+                throw new InvalidOperationException("لا يوجد أصناف في الفاتورة");
+
+            var subtotal = lines.Sum(l => l.LineTotal);
+            if (discount < 0) discount = 0;
+            if (discount > subtotal) discount = subtotal;
+            var total = subtotal - discount;
+
+            var receipt = new ReceiptModel
+            {
+                BusinessName = SettingsRepo.CafeName,
+                ClosedAt = DateTime.Now,
+                Cashier = cashierName ?? (shift != null ? shift.CashierName : ""),
+                TableName = "بيع كاشير",
+                CustomerName = customerName ?? "",
+                PaymentMethod = paymentMethod,
+                FooterMessage = SettingsRepo.Footer,
+                Subtotal = subtotal,
+                Discount = discount,
+                Total = total
+            };
+
+            var businessDate = BusinessDate.Key();
+            var groupId = "sg_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var shiftId = shift != null ? shift.ShiftId : null;
+
+            var needs = StockService.Requirements(
+                lines.Where(l => l.ItemId != null && l.Quantity > 0)
+                     .Select(l => Tuple.Create(l.ItemId, l.Quantity)).ToList());
+            if (needs.Count > 0 && !StockRules.AllowSellingBeyondStock)
+            {
+                var shortage = StockService.ShortageText(needs);
+                if (shortage != null) throw new InvalidOperationException(shortage);
+            }
+
+            Db.Tx(conn =>
+            {
+                var invoiceNo = NextInvoiceNo(conn, businessDate, DateTime.Now.ToString("HH:mm:ss"));
+                receipt.InvoiceNo = invoiceNo;
+                if (needs.Count > 0) StockService.Apply(conn, needs);
+
+                var categories = new Dictionary<string, string>();
+                foreach (var item in ItemRepo.All(false)) categories[item.Id] = item.Category ?? "";
+
+                var grossRows = new List<Tuple<string, decimal, decimal, string, string, string>>();
+                foreach (var line in lines)
+                {
+                    string category;
+                    if (line.ItemId == null || !categories.TryGetValue(line.ItemId, out category)) category = "";
+                    grossRows.Add(Tuple.Create(line.ItemName, line.Quantity, line.LineTotal, "item", line.Notes ?? "", category));
+                }
+
+                var grossSum = grossRows.Sum(r => r.Item3);
+                WriteRows(conn, receipt, invoiceNo, groupId, null, "بيع كاشير", customerName ?? "",
+                    grossRows, discount, grossSum, paymentMethod, businessDate, shiftId);
             });
 
             return receipt;
