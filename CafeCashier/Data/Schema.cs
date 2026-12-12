@@ -354,6 +354,8 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             EnsureColumn(conn, "treasury_moves", "reversal_of", "TEXT");
             EnsureColumn(conn, "supplier_payments", "purchase_id", "TEXT");
             EnsureColumn(conn, "treasury_moves", "receipt_id", "TEXT");
+            EnsureColumn(conn, "items", "cost", "REAL NOT NULL DEFAULT 0");
+            EnsureColumn(conn, "items", "quick", "INTEGER NOT NULL DEFAULT 0");
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM sections") == 0) SeedSections(conn);
