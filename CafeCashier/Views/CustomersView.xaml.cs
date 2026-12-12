@@ -62,11 +62,12 @@ namespace CafeCashier.Views
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                var left = new StackPanel();
+                var left = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
                 left.Children.Add(new TextBlock
                 {
                     Text = customer.Name,
                     FontSize = 13,
+                    TextAlignment = TextAlignment.Right,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = (Brush)FindResource(customer.Id == _selectedId ? "InkBrush" : "TextBrush")
                 });
@@ -74,6 +75,7 @@ namespace CafeCashier.Views
                 {
                     Text = string.IsNullOrWhiteSpace(customer.Phone) ? "بدون رقم" : customer.Phone,
                     FontSize = 11,
+                    TextAlignment = TextAlignment.Right,
                     Foreground = (Brush)FindResource(customer.Id == _selectedId ? "InkBrush" : "MutedBrush")
                 });
 
@@ -199,7 +201,9 @@ namespace CafeCashier.Views
             var customer = CustomerRepo.Get(_selectedId);
             if (customer == null) return;
 
-            if (!Messages.Confirm("مسح العميل", "هيمسح " + customer.Name + " وكل حركة نقاطه. مش هينفع ترجع.")) return;
+            if (!Messages.Ask("مسح العميل",
+                    "هيمسح " + customer.Name + " و" + CustomerRepo.PointsWord(customer.Points) + " اللي في حسابه، وكل حركة نقاطه. مش هينفع ترجع.",
+                    "امسح العميل", "رجوع")) return;
             try
             {
                 CustomerRepo.Delete(_selectedId);
