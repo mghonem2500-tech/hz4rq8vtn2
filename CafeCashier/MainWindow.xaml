@@ -83,6 +83,7 @@
                             <Button x:Name="NavTables" Style="{StaticResource GhostButton}" Content="الطاولات" Click="NavTables_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                             <Button x:Name="NavSections" Style="{StaticResource GhostButton}" Content="الأقسام" Click="NavSections_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                             <Button x:Name="NavKitchen" Style="{StaticResource GhostButton}" Content="المطبخ" Click="NavKitchen_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavSales" Style="{StaticResource GhostButton}" Content="المبيعات" Click="NavSales_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                         </StackPanel>
                         <StackPanel x:Name="MenuDaily" Visibility="Collapsed">
                             <Button x:Name="NavShift" Style="{StaticResource GhostButton}" Content="الوردية" Click="NavShift_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
