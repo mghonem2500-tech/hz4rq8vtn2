@@ -190,9 +190,9 @@ namespace CafeCashier.Services
                 {
                     // the note rides in the item-name column of the same row grid, so it can only
                     // land under the item it belongs to and cannot shift the price columns
-                    var noteCell = Cell("• " + line.Notes, 0, 20, FontWeights.Normal, TextAlignment.Right);
+                    var noteCell = (TextBlock)Cell("• " + line.Notes, 0, 20, FontWeights.Normal, TextAlignment.Right);
                     Grid.SetRow(noteCell, 1);
-                    ((TextBlock)noteCell).TextWrapping = TextWrapping.Wrap;
+                    noteCell.TextWrapping = TextWrapping.Wrap;
                     noteCell.Margin = new Thickness(0, 1, 6, 0);
                     row.Children.Add(noteCell);
                 }
