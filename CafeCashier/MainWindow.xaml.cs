@@ -300,6 +300,7 @@ namespace CafeCashier
             NavExpenses.Visibility = Visible(Session.Can(Permissions.Expenses));
             NavStaff.Visibility = Visible(Session.Can(Permissions.Staff));
             NavConsumption.Visibility = Visible(Session.Can(Permissions.Staff));
+            NavLogs.Visibility = Visible(Session.Can(Permissions.Settings));
             NavSettings.Visibility = Visible(Session.Can(Permissions.Settings));
             HideEmptyGroups();
         }
@@ -348,6 +349,7 @@ namespace CafeCashier
                 { Permissions.Treasury, NavTreasury },
                 { Permissions.Expenses, NavExpenses },
                 { Permissions.Staff, NavStaff },
+                { "logs", NavLogs },
                 { Permissions.Settings, NavSettings }
             };
 
@@ -453,6 +455,15 @@ namespace CafeCashier
         {
             SetActive(Permissions.Items);
             ContentHost.Content = new ItemsView();
+            RefreshHeader();
+        }
+
+        public void ShowLogs()
+        {
+            SetActive("logs");
+            var view = new LogsView();
+            ContentHost.Content = view;
+            view.Refresh();
             RefreshHeader();
         }
 
@@ -651,6 +662,7 @@ namespace CafeCashier
         private void NavShiftReport_Click(object sender, RoutedEventArgs e) { ShowShiftReport(); }
         private void NavTreasury_Click(object sender, RoutedEventArgs e) { ShowTreasury(); }
         private void NavExpenses_Click(object sender, RoutedEventArgs e) { ShowExpenses(); }
+        private void NavLogs_Click(object sender, RoutedEventArgs e) { ShowLogs(); }
         private void NavSettings_Click(object sender, RoutedEventArgs e) { ShowSettings(); }
     }
 }
