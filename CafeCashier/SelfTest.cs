@@ -274,6 +274,7 @@ namespace CafeCashier
                 CheckSupplierAccount(shift);
                 CheckCashTransfer(shift);
                 CheckMonthlyReport(shift);
+                CheckLineRemove(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1191,9 +1192,47 @@ namespace CafeCashier
                 System.IO.File.Delete(path);
             }
 
+            var expected = new[] { "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+                                   "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر" };
+            var names = MonthlyRepo.MonthNameList();
+            var spelled = names.Length == 12;
+            for (var i = 0; i < names.Length && i < expected.Length; i++) if (names[i] != expected[i]) spelled = false;
+            Check("every month name is spelled the same way the table shows it", spelled,
+                string.Join(",", names));
+
             var empty = MonthlyRepo.Month(2001, 1);
             var emptyLines = MonthlyRepo.Analysis(empty, null);
             Check("an empty month says so instead of inventing a story", emptyLines.Count == 1 && empty.Sales == 0m);
+        }
+
+        /// <summary>
+        /// Removing a line from the basket is the only way a line leaves a table, and it takes just
+        /// that line: the rest of the order stays where it was.
+        /// </summary>
+        private static void CheckLineRemove(Shift shift)
+        {
+            var table = TableRepo.All()[3];
+            var tea = ItemRepo.All(false).First(i => i.Name == "شاي");
+            OrderRepo.Clear(table.Id);
+
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 2m, "سطر أول", shift.ShiftId);
+            OrderRepo.Add(table.Id, tea.Id, tea.Name, tea.Price, 3m, "سطر تاني", shift.ShiftId);
+            Check("the table carries both lines", OrderRepo.Count(table.Id) == 2);
+
+            var before = OrderRepo.Total(table.Id);
+            var lines = OrderRepo.ForTable(table.Id);
+            OrderLine target = null;
+            foreach (var line in lines) if (line.Notes == "سطر تاني") target = line;
+            Check("the line to remove is found", target != null);
+            if (target == null) { OrderRepo.Clear(table.Id); return; }
+
+            OrderRepo.Remove(target.Id);
+            Check("the X removes only the line it was on", OrderRepo.Count(table.Id) == 1);
+            var rest = OrderRepo.ForTable(table.Id);
+            Check("the other line stays on the table", rest.Count == 1 && rest[0].Notes == "سطر أول");
+            CheckMoney("the table total drops by exactly the removed line", before - OrderRepo.Total(table.Id), target.LineTotal);
+
+            OrderRepo.Clear(table.Id);
         }
 
         /// <summary>
