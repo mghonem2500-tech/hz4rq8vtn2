@@ -272,6 +272,7 @@ namespace CafeCashier
                 CheckStockMoves(shift);
                 CheckKitchen(shift);
                 CheckSupplierAccount(shift);
+                CheckCashTransfer(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1148,6 +1149,40 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// Cash walked between the drawer and the safe: the drawer loses exactly what the treasury
+        /// gains, both sides land in their own ledgers, and neither can hand over more than it holds.
+        /// </summary>
+        private static void CheckCashTransfer(Shift shift)
+        {
+            var drawerBefore = ShiftRepo.Totals(shift).ExpectedDrawer;
+            var treasuryBefore = TreasuryRepo.Balance();
+
+            CashTransferRepo.Transfer(CashTransferRepo.ToTreasury, 100m, "إيداع اختبار");
+            CheckMoney("a transfer to the treasury takes cash out of the drawer",
+                drawerBefore - ShiftRepo.Totals(shift).ExpectedDrawer, 100m);
+            CheckMoney("a transfer to the treasury puts cash in the treasury",
+                TreasuryRepo.Balance() - treasuryBefore, 100m);
+
+            CashTransferRepo.Transfer(CashTransferRepo.ToDrawer, 40m, "سحب اختبار");
+            CheckMoney("a transfer back leaves the drawer down by the difference",
+                drawerBefore - ShiftRepo.Totals(shift).ExpectedDrawer, 60m);
+            CheckMoney("a transfer back leaves the treasury up by the difference",
+                TreasuryRepo.Balance() - treasuryBefore, 60m);
+
+            var overDrawer = false;
+            try { CashTransferRepo.Transfer(CashTransferRepo.ToTreasury, drawerBefore + 1000m, ""); }
+            catch (InvalidOperationException) { overDrawer = true; }
+            Check("the drawer refuses to hand over more than it holds", overDrawer);
+            CheckMoney("a refused transfer moves nothing", TreasuryRepo.Balance() - treasuryBefore, 60m);
+
+            var overTreasury = false;
+            try { CashTransferRepo.Transfer(CashTransferRepo.ToDrawer, TreasuryRepo.Balance() + 1000m, ""); }
+            catch (InvalidOperationException) { overTreasury = true; }
+            Check("the treasury refuses to hand over more than it holds", overTreasury);
+            CheckMoney("a refused withdrawal leaves the treasury as it was", TreasuryRepo.Balance() - treasuryBefore, 60m);
+        }
+
+        /// <summary>
         /// The kitchen board moves a line along without touching money or stock: a new line arrives
         /// as جديد, each tap moves it one step, and the day's takings do not move at all.
         /// </summary>
@@ -1647,6 +1682,17 @@ namespace CafeCashier
                 dialog.Content = null;
                 RenderElement(root, Path.Combine(dir, (string)kind[4] + suffix + ".png"), 1024, 768);
             }
+
+            var picker = new ReturnPickerWindow();
+            picker.PrepareForRender("INV-1042", new System.Collections.Generic.List<PurchaseLine>
+            {
+                new PurchaseLine { MaterialId = "m1", MaterialName = "بن محمص", Qty = 10m, UnitCost = 95m },
+                new PurchaseLine { MaterialId = "m2", MaterialName = "لبن", Qty = 6m, UnitCost = 32m },
+                new PurchaseLine { MaterialId = "m3", MaterialName = "سكر", Qty = 25m, UnitCost = 14m }
+            });
+            var pickerRoot = picker.Content as FrameworkElement;
+            picker.Content = null;
+            if (pickerRoot != null) RenderNatural(pickerRoot, Path.Combine(dir, "53-return-picker" + suffix + ".png"));
         }
 
         private static void RenderNatural(FrameworkElement element, string path)
