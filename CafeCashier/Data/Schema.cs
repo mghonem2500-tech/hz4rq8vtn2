@@ -370,6 +370,7 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
                 {"rental_price_open_half_hour", "15"},
                 {"auto_backup_enabled", "1"},
                 {"business_day_start_hour", "7"},
+                {"business_day_end_hour", "6"},
                 {"last_backup_date", ""},
                 {"theme", "light"},
                 {"allow_negative_stock", "0"},
