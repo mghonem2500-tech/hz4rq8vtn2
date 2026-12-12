@@ -249,9 +249,28 @@ namespace CafeCashier.Views
 
             TotalText.Text = Money.Format(total);
             SettleTotalText.Text = Money.Format(total);
-            CartSubtitle.Text = _mode == TableMode
-                ? (string.IsNullOrEmpty(_tableId) ? "اختار ترابيزة من القائمة" : "ترابيزة مختارة")
-                : "بدون ترابيزة · تتحسب بيع كاشير";
+
+            var tableName = "";
+            if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
+            {
+                var table = TableRepo.Get(_tableId);
+                tableName = table != null ? table.Name : "";
+            }
+
+            if (_mode == TableMode)
+            {
+                CartTitle.Text = string.IsNullOrEmpty(tableName) ? "فاتورة الترابيزة" : tableName;
+                CartSubtitle.Text = string.IsNullOrEmpty(tableName) ? "اختار ترابيزة من القائمة" : "الطلب الحالي على " + tableName;
+                ClearButton.Content = "إلغاء طلب الترابيزة";
+            }
+            else
+            {
+                CartTitle.Text = "فاتورة بيع مباشر";
+                CartSubtitle.Text = "بدون ترابيزة · تتحسب بيع كاشير";
+                ClearButton.Content = "إلغاء الفاتورة";
+            }
+
+            SettleTargetText.Text = string.IsNullOrEmpty(tableName) ? "بيع مباشر بدون ترابيزة" : "إغلاق " + tableName;
         }
 
         private List<OrderLine> CurrentLines()
@@ -416,6 +435,18 @@ namespace CafeCashier.Views
             }
 
             SettleTotalText.Text = Money.Format(lines.Sum(l => l.LineTotal));
+            if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
+            {
+                var table = TableRepo.Get(_tableId);
+                var name = table != null ? table.Name : "الترابيزة";
+                SettleTitleText.Text = "تحصيل " + name;
+                SettleTargetText.Text = "هيتم إغلاق " + name + " بعد التحصيل";
+            }
+            else
+            {
+                SettleTitleText.Text = "تأكيد التحصيل";
+                SettleTargetText.Text = "بيع مباشر بدون ترابيزة";
+            }
             SettlePanel.Visibility = Visibility.Visible;
         }
 
