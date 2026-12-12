@@ -275,6 +275,7 @@ namespace CafeCashier
                 CheckSupplierAccount(shift);
                 CheckLiquidity();
                 CheckPayroll();
+                CheckConsumption();
                 CheckCashTransfer(shift);
                 CheckMonthlyReport(shift);
                 CheckLineRemove(shift);
@@ -356,6 +357,7 @@ namespace CafeCashier
                     RenderPurchaseTabs(dir, suffix);
                     RenderTreasuryTabs(dir, suffix);
                     RenderStaffTabs(dir, suffix);
+                    RenderConsumption(dir, suffix);
 
                     var tables = new TablesView();
                     tables.Build();
@@ -832,6 +834,43 @@ namespace CafeCashier
             CheckMoney("a refused payroll run moves nothing", treasuryBefore - TreasuryRepo.Balance(), 250m);
         }
 
+        /// <summary>
+        /// Employee consumption comes off the shelf, not out of the treasury: the stock drops, a stock
+        /// movement explains it, the value counts against the daily limit, and over-limit is refused.
+        /// </summary>
+        private static void CheckConsumption()
+        {
+            var user = UserRepo.All(false).FirstOrDefault();
+            Check("a consumption needs an employee", user != null);
+            if (user == null) return;
+
+            var material = MaterialRepo.All(false).First();
+            Db.Exec("UPDATE materials SET stock = 50, cost = 10 WHERE id = @p0", material.Id);
+            var stockBefore = Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id);
+            var treasuryBefore = TreasuryRepo.Balance();
+
+            ConsumptionRepo.SetLimit(user.Id, 100m, "اختبار");
+            CheckMoney("a daily limit is saved", ConsumptionRepo.LimitFor(user.Id), 100m);
+
+            var id = ConsumptionRepo.Record(user.Id, material.Id, 2m, "استهلاك اختبار");
+            Check("a consumption is recorded", ConsumptionRepo.Recent(5).Any(c => c.Id == id));
+            CheckMoney("a consumption takes stock off the shelf",
+                stockBefore - Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id), 2m);
+            CheckMoney("a consumption counts against the daily limit", ConsumptionRepo.SpentToday(user.Id, BusinessDate.Key()), 20m);
+            CheckMoney("a consumption leaves the treasury alone", TreasuryRepo.Balance(), treasuryBefore);
+            StockMove move = null;
+            foreach (var m in StockMoveRepo.Recent(10)) if (m.MaterialId == material.Id && m.Kind == "consumption") { move = m; break; }
+            Check("a consumption writes a stock movement", move != null && move.Delta == -2m);
+
+            var refused = false;
+            try { ConsumptionRepo.Record(user.Id, material.Id, 20m, "فوق الحد"); }
+            catch (InvalidOperationException) { refused = true; }
+            Check("consumption over the daily limit is refused", refused);
+            CheckMoney("a refused consumption moves no stock",
+                stockBefore - Db.ScalarDecimal("SELECT stock FROM materials WHERE id = @p0", material.Id), 2m);
+            ConsumptionRepo.SetLimit(user.Id, 0m, "اختبار");
+        }
+
         private static void RenderSupplierTabs(string dir, string suffix)        {
             for (var i = 0; i < 3; i++)
             {
@@ -852,6 +891,13 @@ namespace CafeCashier
                 view.PurchaseTabs.SelectedIndex = i;
                 RenderElement(view, Path.Combine(dir, "63-1024-purchase-" + (i + 1) + suffix + ".png"), 1024, 768);
             }
+        }
+
+        private static void RenderConsumption(string dir, string suffix)
+        {
+            var view = new ConsumptionView();
+            view.Refresh();
+            RenderElement(view, Path.Combine(dir, "66-1024-consumption" + suffix + ".png"), 1024, 768);
         }
 
         private static void RenderStaffTabs(string dir, string suffix)
