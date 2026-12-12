@@ -36,9 +36,78 @@ namespace CafeCashier.Views
             BuildMaterialRows(materials);
             BuildSelectors(materials);
             BuildRecipeRows();
+            BuildMoves();
         }
 
-        private void BuildMaterialRows(List<Material> materials)
+        /// <summary>The last movements of every material, newest first, with the way out to Excel.</summary>
+        private void BuildMoves()
+        {
+            MovesPanel.Children.Clear();
+            var moves = StockMoveRepo.Recent(60);
+            MovesHint.Text = moves.Count == 0 ? "لا توجد حركة بعد" : moves.Count + " حركة أخيرة";
+            if (moves.Count == 0)
+            {
+                MovesPanel.Children.Add(new TextBlock
+                {
+                    Text = "أي بيع أو توريد أو تعديل يسجل هنا.",
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                });
+                return;
+            }
+
+            foreach (var move in moves)
+            {
+                var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var when = new TextBlock
+                {
+                    Text = move.CreatedAt.ToString("HH:mm"),
+                    FontSize = 11,
+                    Width = 46,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                };
+                var what = new TextBlock
+                {
+                    Text = move.MaterialName + " · " + move.KindLabel + (string.IsNullOrWhiteSpace(move.Reason) ? "" : " · " + move.Reason),
+                    FontSize = 12,
+                    Foreground = (Brush)FindResource("TextBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                var delta = new TextBlock
+                {
+                    Text = (move.Delta > 0 ? "+" : "") + Money.Qty(move.Delta),
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Foreground = (Brush)FindResource(move.Delta > 0 ? "SuccessBrush" : "DangerBrush")
+                };
+                Grid.SetColumn(what, 1);
+                Grid.SetColumn(delta, 2);
+                row.Children.Add(when);
+                row.Children.Add(what);
+                row.Children.Add(delta);
+                MovesPanel.Children.Add(row);
+            }
+        }
+
+        private void ExportMoves_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var file = StockMoveRepo.Export(BusinessDate.Key());
+                Messages.Info("تم التصدير", "تم حفظ حركة المخزون في:\n" + file);
+            }
+            catch (Exception ex)
+            {
+                Messages.Error("تعذر التصدير", ex.Message);
+            }
+        }
+
+        private void BuildMaterialRows(List<Material> materials)        private void BuildMaterialRows(List<Material> materials)
         {
             MaterialPanel.Children.Clear();
 
