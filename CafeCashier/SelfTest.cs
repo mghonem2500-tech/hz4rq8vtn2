@@ -1201,6 +1201,21 @@ namespace CafeCashier
         /// The glass look is brushes only, never a blur, and one switch returns the flat surfaces.
         /// The quiet animation never runs on the till and never when the switch is off.
         /// </summary>
+        /// <summary>Alpha of whatever brush the card uses: solid or a gradient, whichever the theme gave it.</summary>
+        private static int CardAlpha()
+        {
+            var brush = Application.Current == null ? null : Application.Current.TryFindResource("CardBrush");
+            var solid = brush as SolidColorBrush;
+            if (solid != null) return solid.Color.A;
+            var gradient = brush as GradientBrush;
+            if (gradient != null && gradient.GradientStops.Count > 0) return gradient.GradientStops[0].Color.A;
+            return -1;
+        }
+
+        /// <summary>
+        /// The glass look is brushes only, never a blur, and one switch returns the flat surfaces.
+        /// The quiet animation never runs on the till and never when the switch is off.
+        /// </summary>
         private static void CheckGlass()
         {
             var was = Glass.Enabled;
@@ -1208,15 +1223,13 @@ namespace CafeCashier
             {
                 Check("glass is on by default", was, was.ToString());
                 Glass.Enabled = false;
-                var flat = Application.Current.TryFindResource("CardBrush") as SolidColorBrush;
-                Check("switching glass off gives an opaque card", flat != null && flat.Color.A == 255,
-                      flat == null ? "no brush" : flat.Color.ToString());
+                var flat = CardAlpha();
+                Check("switching glass off gives an opaque card", flat == 255, "alpha=" + flat);
                 Check("no animation while glass is off", !Motion.ShouldAnimate(new SettingsView()));
 
                 Glass.Enabled = true;
-                var glass = Application.Current.TryFindResource("CardBrush") as SolidColorBrush;
-                Check("switching glass on gives a translucent card", glass != null && glass.Color.A < 255,
-                      glass == null ? "no brush" : glass.Color.ToString());
+                var glass = CardAlpha();
+                Check("switching glass on gives a translucent card", glass > 0 && glass < 255, "alpha=" + glass);
                 Check("a screen animates in when glass is on", Motion.ShouldAnimate(new SettingsView()));
                 Check("the till never animates", !Motion.ShouldAnimate(new PosView()));
             }
