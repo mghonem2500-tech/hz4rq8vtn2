@@ -20,6 +20,7 @@ namespace CafeCashier
             InitializeComponent();
             Loaded += MainWindow_Loaded;
             PreviewKeyDown += MainWindow_PreviewKeyDown;
+            HookNavItems();
         }
 
         /// <summary>Two shortcuts and no more, so nothing collides: F2 to the search box, F9 to settle.</summary>
@@ -129,6 +130,122 @@ namespace CafeCashier
             base.OnClosed(e);
         }
 
+        private static readonly string[][] NavGroups =
+        {
+            new[] { "MenuSell", "GroupSell" },
+            new[] { "MenuDaily", "GroupDaily" },
+            new[] { "MenuStock", "GroupStock" },
+            new[] { "MenuPurchases", "GroupPurchases" },
+            new[] { "MenuMoney", "GroupMoney" },
+            new[] { "MenuReports", "GroupReports" },
+            new[] { "MenuSystem", "GroupSystem" }
+        };
+
+        private string _openGroup;
+
+        /// <summary>
+        /// Every page sits under one of the seven sections. A click on a section button opens its
+        /// pages directly beneath it; a click anywhere else closes them. The panel is part of the
+        /// window, not a popup, so it draws and screenshots with everything else.
+        /// </summary>
+        private void NavGroup_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button == null) return;
+            var key = button.Tag as string;
+            if (_openGroup == key) { CloseNavMenu(); return; }
+            OpenNavGroup(key);
+        }
+
+        internal void OpenNavGroup(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            _openGroup = key;
+            foreach (var pair in NavGroups)
+            {
+                var panel = FindName(pair[0]) as StackPanel;
+                var button = FindName(pair[1]) as Button;
+                if (panel == null || button == null) continue;
+                panel.Visibility = pair[0] == key ? Visibility.Visible : Visibility.Collapsed;
+                button.Style = (Style)FindResource(pair[0] == key ? "PrimaryButton" : "GhostButton");
+            }
+
+            NavMenuLayer.Visibility = Visibility.Visible;
+            NavMenuPanel.UpdateLayout();
+            var target = FindName(key) as FrameworkElement;
+            if (target != null)
+            {
+                var point = target.TranslatePoint(new Point(0, target.ActualHeight + 4), NavMenuLayer);
+                Canvas.SetLeft(NavMenuPanel, point.X);
+                Canvas.SetTop(NavMenuPanel, point.Y);
+            }
+        }
+
+        internal void CloseNavMenu()
+        {
+            _openGroup = null;
+            NavMenuLayer.Visibility = Visibility.Collapsed;
+            MarkActiveGroup();
+        }
+
+        private void NavMenuLayer_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            CloseNavMenu();
+        }
+
+        /// <summary>Marks the section that holds the page on screen, so the bar says where you are.</summary>
+        private void MarkActiveGroup()
+        {
+            var primary = FindResource("PrimaryButton") as Style;
+            var ghost = FindResource("GhostButton") as Style;
+            foreach (var pair in NavGroups)
+            {
+                var button = FindName(pair[1]) as Button;
+                var panel = FindName(pair[0]) as StackPanel;
+                if (button == null || panel == null) continue;
+                var active = false;
+                foreach (var child in panel.Children)
+                {
+                    var item = child as Button;
+                    if (item != null && item.Style == primary && item.Visibility == Visibility.Visible) active = true;
+                }
+                if (_openGroup != pair[0]) button.Style = active ? primary : ghost;
+            }
+        }
+
+        /// <summary>A section whose pages are all hidden by permissions is not shown at all.</summary>
+        private void HideEmptyGroups()
+        {
+            foreach (var pair in NavGroups)
+            {
+                var button = FindName(pair[1]) as Button;
+                var panel = FindName(pair[0]) as StackPanel;
+                if (button == null || panel == null) continue;
+                var any = false;
+                foreach (var child in panel.Children)
+                {
+                    var item = child as Button;
+                    if (item != null && item.Visibility == Visibility.Visible) any = true;
+                }
+                button.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>Choosing a page closes the menu it was chosen from.</summary>
+        private void HookNavItems()
+        {
+            foreach (var pair in NavGroups)
+            {
+                var panel = FindName(pair[0]) as StackPanel;
+                if (panel == null) continue;
+                foreach (var child in panel.Children)
+                {
+                    var item = child as Button;
+                    if (item != null) item.Click += (s2, e2) => CloseNavMenu();
+                }
+            }
+        }
+
         private bool AskSignIn()
         {
             var login = new LoginWindow { Owner = this };
@@ -172,6 +289,7 @@ namespace CafeCashier
             NavExpenses.Visibility = Visible(Session.Can(Permissions.Expenses));
             NavStaff.Visibility = Visible(Session.Can(Permissions.Staff));
             NavSettings.Visibility = Visible(Session.Can(Permissions.Settings));
+            HideEmptyGroups();
         }
 
         private static Visibility Visible(bool allowed)
@@ -222,6 +340,8 @@ namespace CafeCashier
             {
                 pair.Value.Style = (Style)FindResource(pair.Key == key ? "PrimaryButton" : "GhostButton");
             }
+
+            MarkActiveGroup();
         }
 
         public void ApplyBrand()
