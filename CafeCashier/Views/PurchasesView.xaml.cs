@@ -188,7 +188,9 @@ namespace CafeCashier.Views
             }
 
             ListRows.Shade(InvoicePanel);
-            if (_openInvoiceId != null) ShowInvoiceLines(_openInvoiceId);
+            // the newest invoice opens on its own, so the lines and their units are on screen
+            if (_openInvoiceId == null) _openInvoiceId = rows[0].Id;
+            ShowInvoiceLines(_openInvoiceId);
         }
 
         private void OpenInvoice_Click(object sender, RoutedEventArgs e)
@@ -451,7 +453,7 @@ namespace CafeCashier.Views
             var rows = SupplierAccountRepo.Suggested();
             ShortageHint.Text = rows.Count == 0
                 ? "لا يوجد صنف تحت حد التنبيه"
-                : ArabicWords.Items(rows.Count) + (rows.Count == 1 ? " صنف تحت حد التنبيه" : " أصناف تحت حد التنبيه");
+                : ArabicWords.Items(rows.Count) + " تحت حد التنبيه";
             if (rows.Count == 0)
             {
                 ShortagePanel.Children.Add(new TextBlock
@@ -498,7 +500,7 @@ namespace CafeCashier.Views
             var rows = SupplierAccountRepo.Suggested();
             SuggestHint.Text = rows.Count == 0
                 ? "لا يوجد صنف تحت حد التنبيه"
-                : ArabicWords.Items(rows.Count) + (rows.Count == 1 ? " صنف يحتاج طلب" : " أصناف تحتاج طلب");
+                : ArabicWords.Items(rows.Count) + " تحت حد التنبيه";
             SuggestOrderButton.IsEnabled = rows.Count > 0;
             if (rows.Count == 0)
             {
