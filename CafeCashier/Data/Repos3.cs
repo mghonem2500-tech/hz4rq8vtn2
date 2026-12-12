@@ -443,6 +443,8 @@ namespace CafeCashier.Data
         public string MaterialId { get; set; }
         public string MaterialName { get; set; }
         public decimal Delta { get; set; }
+        public decimal Balance { get; set; }
+        public string Unit { get; set; }
         public string Kind { get; set; }
         public string Reason { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -474,6 +476,8 @@ namespace CafeCashier.Data
                 MaterialId = Db.S(r, "material_id"),
                 MaterialName = Db.S(r, "material_name"),
                 Delta = Db.D(r, "delta"),
+                Balance = Db.DNull(r, "balance") ?? 0m,
+                Unit = Db.S(r, "unit"),
                 Kind = Db.S(r, "kind"),
                 Reason = Db.S(r, "reason"),
                 CreatedAt = Db.Dt(r, "created_at"),
@@ -492,9 +496,21 @@ namespace CafeCashier.Data
         public static void Record(SQLiteConnection conn, string materialId, string materialName, decimal delta, string kind, string reason)
         {
             if (Math.Abs(delta) < 0.0000001m) return;
-            using (var cmd = Db.Cmd(conn, @"INSERT INTO stock_moves(id, material_id, material_name, delta, kind, reason, business_date, created_at)
-                                            VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7)",
-                "sm_" + Guid.NewGuid().ToString("N").Substring(0, 12), materialId, materialName ?? "", delta,
+            // The balance is read inside the same write, so the log can never disagree with the shelf.
+            decimal balance = 0m;
+            var unit = "";
+            using (var read = Db.Cmd(conn, "SELECT COALESCE(stock, 0) AS stock, COALESCE(unit, '') AS unit FROM materials WHERE id = @p0", materialId))
+            using (var r = read.ExecuteReader())
+            {
+                if (r.Read())
+                {
+                    balance = Convert.ToDecimal(r.GetDouble(0));
+                    unit = r.IsDBNull(1) ? "" : r.GetString(1);
+                }
+            }
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO stock_moves(id, material_id, material_name, delta, balance, unit, kind, reason, business_date, created_at)
+                                            VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8, @p9)",
+                "sm_" + Guid.NewGuid().ToString("N").Substring(0, 12), materialId, materialName ?? "", delta, balance, unit,
                 kind ?? "adjust", reason ?? "", BusinessDate.Key(), DateTime.Now))
                 cmd.ExecuteNonQuery();
         }
