@@ -1438,6 +1438,11 @@ namespace CafeCashier
             Check("the CSV has a header and one line per month", csvLines.Length == rows.Count + 1);
             Check("the CSV carries the month name", csv.Contains(rows[0].Label));
             Check("the CSV carries the sales figure", csv.Contains(month.Sales.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
+            Check("the CSV has a tax column", csvLines[0].Contains("الضريبة"));
+            CheckMoney("the month's tax is the stored tax", month.Tax,
+                Db.ScalarDecimal("SELECT COALESCE(SUM(tax), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1",
+                    new DateTime(now.Year, now.Month, 1).ToString("yyyy-MM-dd"),
+                    new DateTime(now.Year, now.Month, 1).AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd")));
 
             var path = MonthlyRepo.Export(rows);
             Check("the export writes a file", System.IO.File.Exists(path));
@@ -1969,6 +1974,20 @@ namespace CafeCashier
                 v.ShowTabForRender(2);
                 return v;
             }, 1024, 768);
+            SettingsRepo.Set("discount_enabled", "1");
+            SettingsRepo.Set("discount_default_percent", "10");
+            SettingsRepo.Set("tax_enabled", "1");
+            SettingsRepo.Set("tax_percent", "14");
+            RenderAtSize(dir, suffix, "64-1024-settings-sales-on", delegate
+            {
+                var v = new SettingsView();
+                v.LoadValues();
+                v.ShowTabForRender(2);
+                return v;
+            }, 1024, 768);
+            SettingsRepo.Set("discount_default_percent", "0");
+            SettingsRepo.Set("tax_enabled", "0");
+            SettingsRepo.Set("tax_percent", "0");
             RenderAtSize(dir, suffix, "62-1024-settings-appearance", delegate
             {
                 var v = new SettingsView();
