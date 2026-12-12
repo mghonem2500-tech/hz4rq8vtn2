@@ -55,6 +55,7 @@ namespace CafeCashier.Data
         public string MaterialName { get; set; }
         public decimal Qty { get; set; }
         public decimal UnitCost { get; set; }
+        public string Unit { get; set; }
         public decimal LineTotal { get { return Qty * UnitCost; } }
     }
 
@@ -384,8 +385,9 @@ namespace CafeCashier.Data
         }
 
         /// <summary>
-        /// A payment to a supplier: money leaves the treasury and the debt goes down together, so the
-        /// two can never disagree.
+        /// A payment to a supplier: the payment, the money leaving the main treasury and the admin
+        /// expense that records it are written in one transaction, so the supplier's debt, the
+        /// treasury and the expense log can never disagree. Deleting that expense undoes all three.
         /// </summary>
         public static string Pay(string supplierId, decimal amount, string method, string notes)
         {
@@ -394,11 +396,26 @@ namespace CafeCashier.Data
             var supplier = SupplierRepo.Get(supplierId);
             var name = supplier != null ? supplier.Name : "";
             var id = "sp_" + Guid.NewGuid().ToString("N").Substring(0, 12);
-            Db.Exec(@"INSERT INTO supplier_payments(id, supplier_id, amount, method, business_date, notes, created_at)
-                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
-                id, supplierId, amount, string.IsNullOrEmpty(method) ? "cash" : method, BusinessDate.Key(),
-                string.IsNullOrWhiteSpace(notes) ? "دفعة لمورد " + name : notes, DateTime.Now);
-            TreasuryRepo.Add("out", amount, "دفعة لمورد " + name);
+            var text = string.IsNullOrWhiteSpace(notes) ? "دفعة لمورد " + name : notes;
+            var date = BusinessDate.Key();
+            var now = DateTime.Now;
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO supplier_payments(id, supplier_id, amount, method, business_date, notes, created_at)
+                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                    id, supplierId, amount, string.IsNullOrEmpty(method) ? "cash" : method, date, text, now))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO treasury_moves(id, kind, amount, reason, business_date, created_at, payment_id)
+                                                VALUES(@p0, 'out', @p1, @p2, @p3, @p4, @p5)",
+                    "trs_" + Guid.NewGuid().ToString("N").Substring(0, 12), amount, "دفعة لمورد " + name, date, now, id))
+                    cmd.ExecuteNonQuery();
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO expenses(id, category, description, amount, business_date, shift_id, created_at, supplier_payment_id)
+                                                VALUES(@p0, 'مدفوعات الموردين', @p1, @p2, @p3, NULL, @p4, @p5)",
+                    "exp_" + Guid.NewGuid().ToString("N").Substring(0, 12), "دفعة لمورد " + name, amount, date, now, id))
+                    cmd.ExecuteNonQuery();
+                AuditRepo.Write(conn, Session.Name, "suppliers", "supplier_payment",
+                    "دفعة لمورد " + name + " بمبلغ " + Money.Format(amount) + " من الخزنة الرئيسية");
+            });
             return id;
         }
 
@@ -499,10 +516,19 @@ namespace CafeCashier.Data
 
                 foreach (var line in lines)
                 {
-                    using (var cmd = Db.Cmd(conn, @"INSERT INTO purchase_lines(id, purchase_id, material_id, material_name, qty, unit_cost, line_total)
-                                                    VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                    string unit = line.Unit;
+                    if (string.IsNullOrEmpty(unit))
+                    {
+                        using (var ucmd = Db.Cmd(conn, "SELECT unit FROM materials WHERE id = @p0", line.MaterialId))
+                        {
+                            var found = ucmd.ExecuteScalar();
+                            unit = found == null || found == DBNull.Value ? "" : Convert.ToString(found);
+                        }
+                    }
+                    using (var cmd = Db.Cmd(conn, @"INSERT INTO purchase_lines(id, purchase_id, material_id, material_name, qty, unit_cost, line_total, unit)
+                                                    VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7)",
                         "pl_" + Guid.NewGuid().ToString("N").Substring(0, 12), id, line.MaterialId, line.MaterialName,
-                        line.Qty, line.UnitCost, line.LineTotal))
+                        line.Qty, line.UnitCost, line.LineTotal, unit ?? ""))
                         cmd.ExecuteNonQuery();
 
                     using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock + @p1, cost = @p2 WHERE id = @p0",
@@ -531,13 +557,14 @@ namespace CafeCashier.Data
 
         public static List<PurchaseLine> Lines(string purchaseId)
         {
-            return Db.Query(@"SELECT material_id, material_name, qty, unit_cost FROM purchase_lines
+            return Db.Query(@"SELECT material_id, material_name, qty, unit_cost, unit FROM purchase_lines
                               WHERE purchase_id = @p0 ORDER BY id", r => new PurchaseLine
             {
                 MaterialId = Db.S(r, "material_id"),
                 MaterialName = Db.S(r, "material_name"),
                 Qty = Db.D(r, "qty"),
-                UnitCost = Db.D(r, "unit_cost")
+                UnitCost = Db.D(r, "unit_cost"),
+                Unit = Db.S(r, "unit")
             }, purchaseId);
         }
 
@@ -747,6 +774,102 @@ namespace CafeCashier.Data
             var file = System.IO.Path.Combine(folder, "stock-moves-" + businessDate + "-" + DateTime.Now.ToString("HHmmss") + ".csv");
             System.IO.File.WriteAllText(file, ToCsv(rows), new UTF8Encoding(true));
             return file;
+        }
+    }
+
+    public class PurchaseReturnRow
+    {
+        public string Id { get; set; }
+        public string SupplierName { get; set; }
+        public decimal Total { get; set; }
+        public string BusinessDate { get; set; }
+        public string Notes { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public static class PurchaseReturnRepo
+    {
+        public static List<PurchaseReturnRow> Recent(int limit)
+        {
+            return Db.Query(@"SELECT r.id, r.total, r.business_date, r.notes, r.created_at, COALESCE(s.name, '') AS supplier_name
+                              FROM purchase_returns r LEFT JOIN suppliers s ON s.id = r.supplier_id
+                              ORDER BY r.created_at DESC LIMIT @p0", r => new PurchaseReturnRow
+            {
+                Id = Db.S(r, "id"),
+                SupplierName = Db.S(r, "supplier_name"),
+                Total = Db.D(r, "total"),
+                BusinessDate = Db.S(r, "business_date"),
+                Notes = Db.S(r, "notes"),
+                CreatedAt = Db.Dt(r, "created_at")
+            }, limit);
+        }
+    }
+
+    public class SupplierPaymentRow
+    {
+        public string Id { get; set; }
+        public string SupplierName { get; set; }
+        public decimal Amount { get; set; }
+        public string Method { get; set; }
+        public string BusinessDate { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public string Notes { get; set; }
+        public string MethodLabel { get { return Method == "transfer" ? "تحويل" : "نقداً"; } }
+    }
+
+    public static class SupplierPaymentLog
+    {
+        public static List<SupplierPaymentRow> Recent(int limit)
+        {
+            return Db.Query(@"SELECT p.id, p.amount, p.method, p.business_date, p.notes, p.created_at, COALESCE(s.name, '') AS supplier_name
+                              FROM supplier_payments p LEFT JOIN suppliers s ON s.id = p.supplier_id
+                              ORDER BY p.created_at DESC LIMIT @p0", r => new SupplierPaymentRow
+            {
+                Id = Db.S(r, "id"),
+                SupplierName = Db.S(r, "supplier_name"),
+                Amount = Db.D(r, "amount"),
+                Method = Db.S(r, "method"),
+                BusinessDate = Db.S(r, "business_date"),
+                Notes = Db.S(r, "notes"),
+                CreatedAt = Db.Dt(r, "created_at")
+            }, limit);
+        }
+    }
+
+    public class AuditRow
+    {
+        public DateTime At { get; set; }
+        public string UserName { get; set; }
+        public string Section { get; set; }
+        public string Action { get; set; }
+        public string Details { get; set; }
+    }
+
+    /// <summary>
+    /// One line for every money-moving change that is reversed or recorded on purpose, written in the
+    /// same transaction as the change so the log can never claim something that did not happen.
+    /// </summary>
+    public static class AuditRepo
+    {
+        public static void Write(SQLiteConnection conn, string userName, string section, string action, string details)
+        {
+            using (var cmd = Db.Cmd(conn, @"INSERT INTO audit_log(id, at, user_name, section, action, details)
+                                            VALUES(@p0, @p1, @p2, @p3, @p4, @p5)",
+                "aud_" + Guid.NewGuid().ToString("N").Substring(0, 12), DateTime.Now, userName ?? "", section ?? "", action ?? "", details ?? ""))
+                cmd.ExecuteNonQuery();
+        }
+
+        public static List<AuditRow> Recent(string section, int limit)
+        {
+            return Db.Query(@"SELECT at, user_name, section, action, details FROM audit_log
+                              WHERE (@p0 = '' OR section = @p0) ORDER BY at DESC LIMIT @p1", r => new AuditRow
+            {
+                At = Db.Dt(r, "at"),
+                UserName = Db.S(r, "user_name"),
+                Section = Db.S(r, "section"),
+                Action = Db.S(r, "action"),
+                Details = Db.S(r, "details")
+            }, section ?? "", limit);
         }
     }
 }
