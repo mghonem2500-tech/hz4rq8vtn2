@@ -101,6 +101,7 @@
                             <Button x:Name="NavTreasury" Style="{StaticResource GhostButton}" Content="الخزنة" Click="NavTreasury_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                             <Button x:Name="NavExpenses" Style="{StaticResource GhostButton}" Content="المصروفات" Click="NavExpenses_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                             <Button x:Name="NavStaff" Style="{StaticResource GhostButton}" Content="الرواتب والموظفون" Click="NavStaff_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
+                            <Button x:Name="NavConsumption" Style="{StaticResource GhostButton}" Content="استهلاك الموظفين" Click="NavConsumption_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
                         </StackPanel>
                         <StackPanel x:Name="MenuReports" Visibility="Collapsed">
                             <Button x:Name="NavReports" Style="{StaticResource GhostButton}" Content="التقارير" Click="NavReports_Click" Margin="0,1" Padding="14,7" HorizontalContentAlignment="Right" />
