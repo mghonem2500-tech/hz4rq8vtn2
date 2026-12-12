@@ -107,7 +107,7 @@ namespace CafeCashier.Views
             }
         }
 
-        private void BuildMaterialRows(List<Material> materials)        private void BuildMaterialRows(List<Material> materials)
+        private void BuildMaterialRows(List<Material> materials)
         {
             MaterialPanel.Children.Clear();
 
