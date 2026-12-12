@@ -47,10 +47,11 @@ namespace CafeCashier.Data
         public const string Staff = "staff";
         public const string Settings = "settings";
         public const string Discount = "discount";
+        public const string Customers = "customers";
 
         public static readonly string[] All = new string[]
         {
-            Tables, Shift, Items, Inventory, Purchases, Reports, Treasury, Expenses, Staff, Settings, Discount
+            Tables, Shift, Items, Inventory, Purchases, Reports, Treasury, Expenses, Staff, Settings, Discount, Customers
         };
 
         public static string Label(string key)
