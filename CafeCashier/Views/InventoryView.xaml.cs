@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -43,7 +44,12 @@ namespace CafeCashier.Views
         private void BuildMoves()
         {
             MovesPanel.Children.Clear();
-            var moves = StockMoveRepo.Recent(60);
+            var search = (MovesSearchBox.Text ?? "").Trim();
+            var moves = StockMoveRepo.Recent(200);
+            if (search.Length > 0)
+                moves = moves.Where(m => (m.MaterialName ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (m.Reason ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (m.KindLabel ?? "").IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             MovesHint.Text = moves.Count == 0 ? "لا توجد حركة بعد" : ArabicWords.Moves(moves.Count) + " أخيرة";
             if (moves.Count == 0)
             {
@@ -116,6 +122,12 @@ namespace CafeCashier.Views
             ListRows.Shade(MovesPanel);
         }
 
+        private void MovesSearch_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            BuildMoves();
+        }
+
         private void ExportMoves_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -152,49 +164,102 @@ namespace CafeCashier.Views
                 {
                     Background = (Brush)FindResource("SurfaceAltBrush"),
                     CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(10, 7, 10, 7),
+                    Padding = new Thickness(4, 7, 4, 7),
                     Margin = new Thickness(0, 0, 0, 5)
                 };
 
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
 
-                var stockText = Money.Format(material.Stock) + " " + material.Unit;
                 var name = new TextBlock
                 {
-                    Text = material.Name + " · " + stockText
-                        + (material.LowStock > 0 ? " · حد التنبيه " + Money.Format(material.LowStock) : "")
-                        + " · " + Money.FormatWithCurrency(material.Cost) + " / " + material.Unit,
+                    Text = material.Name,
                     FontSize = 12,
+                    Margin = new Thickness(4, 0, 4, 0),
                     VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
                     Foreground = (Brush)FindResource(material.IsLow ? "DangerBrush" : "TextBrush")
                 };
                 grid.Children.Add(name);
+
+                var unit = new TextBlock
+                {
+                    Text = material.Unit ?? "",
+                    FontSize = 11,
+                    TextAlignment = TextAlignment.Left,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                };
+                Grid.SetColumn(unit, 1);
+                grid.Children.Add(unit);
+
+                var stock = new TextBlock
+                {
+                    Text = Money.Format(material.Stock),
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    TextAlignment = TextAlignment.Left,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource(material.IsLow ? "DangerBrush" : "TextBrush")
+                };
+                Grid.SetColumn(stock, 2);
+                grid.Children.Add(stock);
+
+                var low = new TextBlock
+                {
+                    Text = material.LowStock > 0 ? Money.Format(material.LowStock) : "—",
+                    FontSize = 11,
+                    TextAlignment = TextAlignment.Left,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                };
+                Grid.SetColumn(low, 3);
+                grid.Children.Add(low);
+
+                var cost = new TextBlock
+                {
+                    Text = Money.FormatWithCurrency(material.Cost),
+                    FontSize = 11,
+                    TextAlignment = TextAlignment.Left,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)FindResource("MutedBrush")
+                };
+                Grid.SetColumn(cost, 4);
+                grid.Children.Add(cost);
 
                 var value = new TextBlock
                 {
                     Text = Money.FormatWithCurrency(material.Value),
                     FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
+                    TextAlignment = TextAlignment.Left,
+                    Margin = new Thickness(4, 0, 4, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(10, 0, 10, 0),
                     Foreground = (Brush)FindResource("BrassDeepBrush")
                 };
-                Grid.SetColumn(value, 1);
+                Grid.SetColumn(value, 5);
                 grid.Children.Add(value);
 
                 var edit = new Button
                 {
                     Content = "تعديل",
                     Style = (Style)FindResource("GhostButton"),
-                    Padding = new Thickness(14, 4, 14, 4),
+                    Padding = new Thickness(12, 3, 12, 3),
                     FontSize = 11
                 };
                 var captured = material;
                 edit.Click += (s, e) => LoadForEdit(captured);
-                Grid.SetColumn(edit, 2);
+                Grid.SetColumn(edit, 6);
                 grid.Children.Add(edit);
 
                 border.Child = grid;
@@ -202,89 +267,6 @@ namespace CafeCashier.Views
             }
 
             ListRows.Shade(MaterialPanel);
-        }
-
-        private void BuildSelectors(List<Material> materials)
-        {
-            var selectedMaterial = RecipeMaterialBox.SelectedValue as string;
-            RecipeMaterialBox.ItemsSource = null;
-            RecipeMaterialBox.ItemsSource = materials;
-            RecipeMaterialBox.SelectedValuePath = "Id";
-            if (selectedMaterial != null) RecipeMaterialBox.SelectedValue = selectedMaterial;
-
-            var selectedItem = RecipeItemBox.SelectedValue as string;
-            _loadingRecipeItem = true;
-            RecipeItemBox.ItemsSource = null;
-            RecipeItemBox.ItemsSource = ItemRepo.All(false);
-            RecipeItemBox.SelectedValuePath = "Id";
-            if (selectedItem != null) RecipeItemBox.SelectedValue = selectedItem;
-            if (RecipeItemBox.SelectedItem == null && RecipeItemBox.Items.Count > 0) RecipeItemBox.SelectedIndex = 0;
-            _loadingRecipeItem = false;
-        }
-
-        private void BuildRecipeRows()
-        {
-            RecipePanel.Children.Clear();
-            var item = RecipeItemBox.SelectedItem as MenuItem;
-            if (item == null)
-            {
-                RecipeHint.Text = "أضف أصنافاً أولاً من صفحة الأصناف.";
-                return;
-            }
-
-            var lines = RecipeRepo.ForItem(item.Id);
-            if (lines.Count == 0)
-            {
-                RecipeHint.Text = "لا توجد مكونات مسجلة لهذا الصنف، البيع لا يخصم من المخزون.";
-                return;
-            }
-
-            RecipeHint.Text = "تكلفة المكونات للصنف: " + Money.FormatWithCurrency(RecipeRepo.CostOf(item.Id));
-
-            foreach (var line in lines)
-            {
-                var border = new Border
-                {
-                    Background = (Brush)FindResource("SurfaceAltBrush"),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(10, 6, 10, 6),
-                    Margin = new Thickness(0, 0, 0, 5)
-                };
-
-                var grid = new Grid();
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var text = new TextBlock
-                {
-                    Text = line.MaterialName + " · " + Money.Format(line.Qty) + " " + line.Unit,
-                    FontSize = 12,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (Brush)FindResource("TextBrush")
-                };
-                grid.Children.Add(text);
-
-                var remove = new Button
-                {
-                    Content = "حذف",
-                    Style = (Style)FindResource("GhostButton"),
-                    Padding = new Thickness(14, 3, 14, 3),
-                    FontSize = 11
-                };
-                var captured = line;
-                remove.Click += (s, e) =>
-                {
-                    RecipeRepo.Remove(captured.Id);
-                    BuildRecipeRows();
-                };
-                Grid.SetColumn(remove, 1);
-                grid.Children.Add(remove);
-
-                border.Child = grid;
-                RecipePanel.Children.Add(border);
-            }
-
-            ListRows.Shade(RecipePanel);
         }
 
         private void LoadForEdit(Material material)
