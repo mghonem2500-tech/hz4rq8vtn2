@@ -310,14 +310,19 @@ namespace CafeCashier.Data
 
         public static decimal CashTotal(string from, string to)
         {
+            // a split invoice sits in sales as 'mixed', so its cash part is read from the parts table
             return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales
-                                      WHERE payment_method = 'cash' AND business_date >= @p0 AND business_date <= @p1", from, to);
+                                      WHERE payment_method = 'cash' AND business_date >= @p0 AND business_date <= @p1", from, to)
+                 + Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM sale_payments
+                                      WHERE method = 'cash' AND business_date >= @p0 AND business_date <= @p1", from, to);
         }
 
         public static decimal TransferTotal(string from, string to)
         {
             return Db.ScalarDecimal(@"SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales
-                                      WHERE payment_method = 'transfer' AND business_date >= @p0 AND business_date <= @p1", from, to);
+                                      WHERE payment_method = 'transfer' AND business_date >= @p0 AND business_date <= @p1", from, to)
+                 + Db.ScalarDecimal(@"SELECT COALESCE(SUM(amount), 0) FROM sale_payments
+                                      WHERE method = 'transfer' AND business_date >= @p0 AND business_date <= @p1", from, to);
         }
 
         public static int InvoiceCount(string from, string to)
@@ -477,9 +482,13 @@ namespace CafeCashier.Data
                                COALESCE((SELECT SUM(-line_total) FROM sales s
                                           WHERE s.shift_id = sh.shift_id AND s.kind = 'return'), 0) AS returns,
                                COALESCE((SELECT SUM(line_total - discount + tax_added) FROM sales s
-                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return' AND s.payment_method = 'cash'), 0) AS cash,
+                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return' AND s.payment_method = 'cash'), 0)
+                               + COALESCE((SELECT SUM(amount) FROM sale_payments sp
+                                          WHERE sp.shift_id = sh.shift_id AND sp.method = 'cash'), 0) AS cash,
                                COALESCE((SELECT SUM(line_total - discount + tax_added) FROM sales s
-                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return' AND s.payment_method = 'transfer'), 0) AS transfer,
+                                          WHERE s.shift_id = sh.shift_id AND s.kind <> 'return' AND s.payment_method = 'transfer'), 0)
+                               + COALESCE((SELECT SUM(amount) FROM sale_payments sp
+                                          WHERE sp.shift_id = sh.shift_id AND sp.method = 'transfer'), 0) AS transfer,
                                COALESCE((SELECT SUM(amount) FROM expenses e
                                           WHERE e.shift_id = sh.shift_id), 0) AS expenses
                         FROM shifts sh
