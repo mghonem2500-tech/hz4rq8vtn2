@@ -26,21 +26,35 @@ namespace CafeCashier.Views
         private double _scale;
         private bool _latin;
 
+        // The full standard Arabic rows, right to left as they are typed: every letter of the
+        // alphabet is on the pad, and the hamza forms and the two common marks sit on their own
+        // row so a cashier never has to leave the pad to write a name.
         private static readonly string[][] ArabicRows =
         {
             new[] { "ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج" },
             new[] { "ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط" },
             new[] { "ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "د" },
+            new[] { "أ", "إ", "آ", "،", "؟", "." },
             new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-" }
         };
 
         private static readonly string[][] LatinRows =
         {
             new[] { "q", "w", "e", "r", "t", "y", "u", "i", "o", "p" },
-            new[] { "a", "s", "d", "f", "g", "h", "j", "k", "l", "." },
-            new[] { "z", "x", "c", "v", "b", "n", "m", ",", "/" },
+            new[] { "a", "s", "d", "f", "g", "h", "j", "k", "l", ".", "'" },
+            new[] { "z", "x", "c", "v", "b", "n", "m", ",", "/", "?" },
             new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-" }
         };
+
+        internal static string[][] RowsForTest(bool latin)
+        {
+            return latin ? LatinRows : ArabicRows;
+        }
+
+        internal void TypeForTest(string label)
+        {
+            Press(label);
+        }
 
         public OnScreenInput(PadKind kind, TextBox target)
         {
@@ -248,8 +262,10 @@ namespace CafeCashier.Views
                 foreach (var label in row)
                 {
                     var key = KeyTile(label, false);
-                    key.Width = 50 * _scale;
-                    key.Height = 56 * _scale;
+                    key.MinWidth = 0;
+                    key.Width = 48 * _scale;
+                    key.Height = 50 * _scale;
+                    key.Margin = new Thickness(2);
                     line.Children.Add(key);
                 }
                 outer.Children.Add(line);
@@ -257,18 +273,18 @@ namespace CafeCashier.Views
 
             var bottom = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
             var space = KeyTile("مسافة", false);
-            space.Width = 300 * _scale;
+            space.Width = 250 * _scale;
             space.Height = 50 * _scale;
             bottom.Children.Add(space);
 
             var back = KeyTile("⌫", false);
-            back.Width = 84 * _scale;
+            back.Width = 76 * _scale;
             back.Height = 50 * _scale;
             back.Margin = new Thickness(4, 3, 3, 3);
             bottom.Children.Add(back);
 
             var enter = KeyTile("✓", true);
-            enter.Width = 84 * _scale;
+            enter.Width = 76 * _scale;
             enter.Height = 50 * _scale;
             bottom.Children.Add(enter);
             outer.Children.Add(bottom);
@@ -331,7 +347,7 @@ namespace CafeCashier.Views
             tile.Child = new TextBlock
             {
                 Text = label,
-                FontSize = 24 * _scale,
+                FontSize = 21 * _scale,
                 FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
