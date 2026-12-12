@@ -273,6 +273,7 @@ namespace CafeCashier
                 CheckKitchen(shift);
                 CheckSupplierAccount(shift);
                 CheckCashTransfer(shift);
+                CheckMonthlyReport(shift);
                 CheckPrepayAcrossShifts(shift);
 
                 Line("");
@@ -1149,6 +1150,53 @@ namespace CafeCashier
         }
 
         /// <summary>
+        /// The monthly report: the month's figures agree with the reports screen's own range totals,
+        /// the sentences quote those figures rather than inventing them, and the export is a file
+        /// Excel can open with the same numbers in it.
+        /// </summary>
+        private static void CheckMonthlyReport(Shift shift)
+        {
+            var now = DateTime.Now;
+            var month = MonthlyRepo.Month(now.Year, now.Month);
+            var from = new DateTime(now.Year, now.Month, 1).ToString("yyyy-MM-dd");
+            var to = new DateTime(now.Year, now.Month, 1).AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd");
+
+            CheckMoney("the monthly sales match the range total", month.Sales - ReportRepo.SalesTotal(from, to), 0m);
+            Check("the monthly invoices match the range total", month.Invoices == ReportRepo.InvoiceCount(from, to));
+
+            var previous = MonthlyRepo.Month(now.AddMonths(-1).Year, now.AddMonths(-1).Month);
+            var lines = MonthlyRepo.Analysis(month, previous);
+            Check("the month gets an analysis", lines.Count >= 2);
+            var joined = string.Join(" ", lines);
+            Check("the analysis quotes the month's sales", joined.Contains(Money.FormatWithCurrency(month.Sales)));
+            Check("the analysis talks about the net", joined.Contains(Money.FormatWithCurrency(Math.Abs(month.Gross))));
+
+            var rows = MonthlyRepo.Months(now, 6);
+            Check("the report lists six months", rows.Count == 6);
+            Check("the newest month is first", rows.Count > 0 && rows[0].Key == month.Key);
+            Check("the months are in order", rows.Count == 6 && rows[5].Key == MonthlyRepo.Month(now.AddMonths(-5).Year, now.AddMonths(-5).Month).Key);
+
+            var csv = MonthlyRepo.ToCsv(rows);
+            var csvLines = csv.TrimEnd().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            Check("the CSV has a header and one line per month", csvLines.Length == rows.Count + 1);
+            Check("the CSV carries the month name", csv.Contains(rows[0].Label));
+            Check("the CSV carries the sales figure", csv.Contains(month.Sales.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
+
+            var path = MonthlyRepo.Export(rows);
+            Check("the export writes a file", System.IO.File.Exists(path));
+            if (System.IO.File.Exists(path))
+            {
+                var text = System.IO.File.ReadAllText(path);
+                Check("the exported file holds the same rows", text.Contains(rows[0].Label) && text.Contains(rows[1].Label));
+                System.IO.File.Delete(path);
+            }
+
+            var empty = MonthlyRepo.Month(2001, 1);
+            var emptyLines = MonthlyRepo.Analysis(empty, null);
+            Check("an empty month says so instead of inventing a story", emptyLines.Count == 1 && empty.Sales == 0m);
+        }
+
+        /// <summary>
         /// Cash walked between the drawer and the safe: the drawer loses exactly what the treasury
         /// gains, both sides land in their own ledgers, and neither can hand over more than it holds.
         /// </summary>
@@ -1588,6 +1636,12 @@ namespace CafeCashier
                 Db.Exec("UPDATE materials SET low_stock = 9999 WHERE id = @p0", first.Id);
                 var v = new InventoryView();
                 v.Refresh();
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "55-1024-reports-monthly", delegate
+            {
+                var v = new ReportsView();
+                v.Load();
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "52-1024-suppliers", delegate
