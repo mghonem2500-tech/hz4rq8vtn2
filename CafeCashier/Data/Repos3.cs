@@ -280,6 +280,192 @@ namespace CafeCashier.Data
         }
     }
 
+    public class SupplierStatementLine
+    {
+        public DateTime At { get; set; }
+        public string BusinessDate { get; set; }
+        public string Kind { get; set; }
+        public string Reference { get; set; }
+        public decimal Debit { get; set; }
+        public decimal Credit { get; set; }
+        public decimal Balance { get; set; }
+
+        public string KindLabel
+        {
+            get
+            {
+                if (Kind == "payment") return "دفعة";
+                if (Kind == "return") return "مرتجع";
+                return "فاتورة";
+            }
+        }
+    }
+
+    public class SuggestedLine
+    {
+        public string MaterialId { get; set; }
+        public string MaterialName { get; set; }
+        public string Unit { get; set; }
+        public decimal Stock { get; set; }
+        public decimal LowStock { get; set; }
+        public decimal Qty { get; set; }
+        public decimal LastCost { get; set; }
+    }
+
+    public static class SupplierAccountRepo
+    {
+        /// <summary>What the shop owes a supplier: purchases minus what came back and what was paid.</summary>
+        public static decimal Balance(string supplierId)
+        {
+            var purchases = Db.ScalarDecimal("SELECT COALESCE(SUM(total), 0) FROM purchases WHERE supplier_id = @p0", supplierId);
+            var returns = Db.ScalarDecimal("SELECT COALESCE(SUM(total), 0) FROM purchase_returns WHERE supplier_id = @p0", supplierId);
+            var payments = Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM supplier_payments WHERE supplier_id = @p0", supplierId);
+            return purchases - returns - payments;
+        }
+
+        public static decimal PaidTotal(string supplierId)
+        {
+            return Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM supplier_payments WHERE supplier_id = @p0", supplierId);
+        }
+
+        public static decimal ReturnedTotal(string supplierId)
+        {
+            return Db.ScalarDecimal("SELECT COALESCE(SUM(total), 0) FROM purchase_returns WHERE supplier_id = @p0", supplierId);
+        }
+
+        /// <summary>
+        /// The whole account in date order with a running balance: invoices add, returns and payments
+        /// take away, so the last line is what is still owed.
+        /// </summary>
+        public static List<SupplierStatementLine> Statement(string supplierId)
+        {
+            var rows = new List<SupplierStatementLine>();
+            foreach (var row in Db.Query("SELECT invoice_no, business_date, total, created_at FROM purchases WHERE supplier_id = @p0",
+                r => new SupplierStatementLine
+                {
+                    At = Db.Dt(r, "created_at"),
+                    BusinessDate = Db.S(r, "business_date"),
+                    Kind = "purchase",
+                    Reference = Db.S(r, "invoice_no"),
+                    Debit = Db.D(r, "total")
+                }, supplierId))
+                rows.Add(row);
+
+            foreach (var row in Db.Query("SELECT notes, business_date, total, created_at FROM purchase_returns WHERE supplier_id = @p0",
+                r => new SupplierStatementLine
+                {
+                    At = Db.Dt(r, "created_at"),
+                    BusinessDate = Db.S(r, "business_date"),
+                    Kind = "return",
+                    Reference = Db.S(r, "notes"),
+                    Credit = Db.D(r, "total")
+                }, supplierId))
+                rows.Add(row);
+
+            foreach (var row in Db.Query("SELECT notes, business_date, amount, created_at FROM supplier_payments WHERE supplier_id = @p0",
+                r => new SupplierStatementLine
+                {
+                    At = Db.Dt(r, "created_at"),
+                    BusinessDate = Db.S(r, "business_date"),
+                    Kind = "payment",
+                    Reference = Db.S(r, "notes"),
+                    Credit = Db.D(r, "amount")
+                }, supplierId))
+                rows.Add(row);
+
+            rows.Sort(delegate (SupplierStatementLine a, SupplierStatementLine b) { return a.At.CompareTo(b.At); });
+            var balance = 0m;
+            foreach (var row in rows)
+            {
+                balance += row.Debit - row.Credit;
+                row.Balance = balance;
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// A payment to a supplier: money leaves the treasury and the debt goes down together, so the
+        /// two can never disagree.
+        /// </summary>
+        public static string Pay(string supplierId, decimal amount, string method, string notes)
+        {
+            if (string.IsNullOrEmpty(supplierId)) throw new InvalidOperationException("اختر مورداً أولاً");
+            if (amount <= 0m) throw new InvalidOperationException("أدخل مبلغاً أكبر من صفر");
+            var supplier = SupplierRepo.Get(supplierId);
+            var name = supplier != null ? supplier.Name : "";
+            var id = "sp_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            Db.Exec(@"INSERT INTO supplier_payments(id, supplier_id, amount, method, business_date, notes, created_at)
+                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                id, supplierId, amount, string.IsNullOrEmpty(method) ? "cash" : method, BusinessDate.Key(),
+                string.IsNullOrWhiteSpace(notes) ? "دفعة لمورد " + name : notes, DateTime.Now);
+            TreasuryRepo.Add("out", amount, "دفعة لمورد " + name);
+            return id;
+        }
+
+        /// <summary>
+        /// Sending goods back to a supplier: the shelf loses them, a stock movement records it, and
+        /// the supplier's balance drops by what the return is worth.
+        /// </summary>
+        public static string ReturnPurchase(string purchaseId, List<PurchaseLine> lines, string notes)
+        {
+            if (string.IsNullOrEmpty(purchaseId)) throw new InvalidOperationException("اختر فاتورة شراء أولاً");
+            if (lines == null || lines.Count == 0) throw new InvalidOperationException("أضف بنداً واحداً على الأقل للمرتجع");
+            var purchase = Db.QuerySingle("SELECT supplier_id FROM purchases WHERE id = @p0",
+                r => Db.S(r, "supplier_id"), purchaseId);
+            var total = lines.Sum(l => l.LineTotal);
+            var id = "pr_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var reason = string.IsNullOrWhiteSpace(notes) ? "مرتجع مشتريات" : notes;
+
+            Db.Tx(conn =>
+            {
+                using (var cmd = Db.Cmd(conn, @"INSERT INTO purchase_returns(id, purchase_id, supplier_id, business_date, total, notes, created_at)
+                                                VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                    id, purchaseId, purchase ?? "", BusinessDate.Key(), total, reason, DateTime.Now))
+                    cmd.ExecuteNonQuery();
+
+                foreach (var line in lines)
+                {
+                    using (var cmd = Db.Cmd(conn, @"INSERT INTO purchase_return_lines(id, return_id, material_id, material_name, qty, unit_cost, line_total)
+                                                    VALUES(@p0, @p1, @p2, @p3, @p4, @p5, @p6)",
+                        "prl_" + Guid.NewGuid().ToString("N").Substring(0, 12), id, line.MaterialId, line.MaterialName,
+                        line.Qty, line.UnitCost, line.LineTotal))
+                        cmd.ExecuteNonQuery();
+
+                    using (var cmd = Db.Cmd(conn, "UPDATE materials SET stock = stock - @p1 WHERE id = @p0", line.MaterialId, line.Qty))
+                        cmd.ExecuteNonQuery();
+
+                    StockMoveRepo.Record(conn, line.MaterialId, line.MaterialName, -line.Qty, "purchase_return", reason);
+                }
+            });
+
+            return id;
+        }
+
+        /// <summary>What to order: everything at or under its threshold, topped up to twice the threshold.</summary>
+        public static List<SuggestedLine> Suggested()
+        {
+            var rows = Db.Query(@"SELECT id, name, unit, stock, low_stock, cost FROM materials
+                                  WHERE is_active = 1 AND low_stock > 0 AND stock <= low_stock
+                                  ORDER BY (stock - low_stock), name", r => new SuggestedLine
+            {
+                MaterialId = Db.S(r, "id"),
+                MaterialName = Db.S(r, "name"),
+                Unit = Db.S(r, "unit"),
+                Stock = Db.D(r, "stock"),
+                LowStock = Db.D(r, "low_stock"),
+                LastCost = Db.D(r, "cost"),
+                Qty = 0m
+            });
+            foreach (var row in rows)
+            {
+                var target = row.LowStock * 2m;
+                var qty = target - row.Stock;
+                row.Qty = qty > 0m ? Math.Ceiling(qty) : row.LowStock;
+            }
+            return rows;
+        }
+    }
+
     public static class PurchaseRepo
     {
         private static PurchaseRow Map(SQLiteDataReader r)
