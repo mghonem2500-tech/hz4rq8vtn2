@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -112,6 +113,15 @@ namespace CafeCashier
                     return;
                 }
 
+                // one program per machine: a second start brings the window that is already open to
+                // the front instead of opening a second one that nobody can find
+                if (!TakeSingleInstanceLock())
+                {
+                    SurfaceRunningWindow();
+                    Shutdown(0);
+                    return;
+                }
+
                 LogStep("install touch hook");
                 TouchHook.Install();
 
@@ -180,6 +190,7 @@ namespace CafeCashier
                 LogStep("main window shown");
                 LogWindowPlacement("main window shown", window);
                 KeepOnScreen(window);
+                LogAgainInAMoment(window);
 
                 UpdateChecker.CheckInBackground(window);
             }
@@ -190,6 +201,56 @@ namespace CafeCashier
                 Shutdown(2);
             }
         }
+
+        private static Mutex _instanceLock;
+
+        /// <summary>
+        /// Only one copy runs. A second start must show the window that is already open, because a
+        /// second invisible window is indistinguishable from a program that did not start.
+        /// </summary>
+        private static bool TakeSingleInstanceLock()
+        {
+            try
+            {
+                _instanceLock = new Mutex(true, "GhonemPos.CafeCashier", out var createdNew);
+                Log("single instance: " + (createdNew ? "this is the first copy" : "another copy is already running"));
+                return createdNew;
+            }
+            catch (Exception ex)
+            {
+                Log("single instance check failed:" + Environment.NewLine + ex);
+                return true;
+            }
+        }
+
+        private static void SurfaceRunningWindow()
+        {
+            try
+            {
+                var self = Process.GetCurrentProcess().Id;
+                foreach (var process in Process.GetProcessesByName("CafeCashier"))
+                {
+                    if (process.Id == self) continue;
+                    var handle = process.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    ShowWindow(handle, 9); // SW_RESTORE, in case it is minimized
+                    SetForegroundWindow(handle);
+                    Log("brought the running window forward, process " + process.Id);
+                    return;
+                }
+                Log("another copy is running but no window could be found for it");
+            }
+            catch (Exception ex)
+            {
+                Log("could not surface the running window:" + Environment.NewLine + ex);
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr handle);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr handle, int command);
 
         /// <summary>
         /// A window that opens where nobody can see it is the same as a program that does not open.
@@ -259,12 +320,46 @@ namespace CafeCashier
             }
         }
 
+        /// <summary>
+        /// The other way a shown window is invisible is opacity: a fade whose completion never fires
+        /// leaves a window at zero with nothing wrong in its rectangle. One second later the log says
+        /// what the opacity and visibility actually are, and a stuck fade is undone rather than left.
+        /// </summary>
+        private static void LogAgainInAMoment(Window window)
+        {
+            try
+            {
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                timer.Tick += (s2, e2) =>
+                {
+                    timer.Stop();
+                    try
+                    {
+                        Log("main window one second later: " + Describe(window) + " state " + window.WindowState +
+                            " visible " + window.IsVisible + " opacity " + window.Opacity.ToString("0.00"));
+                        if (window.Opacity < 0.99)
+                        {
+                            window.Opacity = 1;
+                            Log("opacity was left below full and has been set to 1");
+                        }
+                    }
+                    catch { }
+                };
+                timer.Start();
+            }
+            catch (Exception ex)
+            {
+                Log("could not schedule the one second check:" + Environment.NewLine + ex);
+            }
+        }
+
         private static void LogWindowPlacement(string where, Window window)
         {
             try
             {
                 Log(where + ": " + Describe(window) + " state " + window.WindowState +
-                    " visible " + window.IsVisible + " dpi " + Dpi(window));
+                    " visible " + window.IsVisible + " opacity " + window.Opacity.ToString("0.00") +
+                    " dpi " + Dpi(window));
             }
             catch { }
         }
