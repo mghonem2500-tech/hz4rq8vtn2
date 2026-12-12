@@ -8,6 +8,7 @@ namespace CafeCashier.Views
 {
     public enum DialogKind { Success, Error, Warning, Question, Info }
 
+    // Rendered in the CI screen set as 50-dialog-success, 51-dialog-error and 52-dialog-question.
     /// <summary>
     /// The one dialog the program speaks through. It covers the window that raised it and dims it,
     /// so a message reads as the program talking rather than Windows interrupting, and it keeps the
