@@ -441,7 +441,7 @@ namespace CafeCashier
             catch (Exception second)
             {
                 Report("ملف البيانات: " + (path ?? "(غير معروف)"), second);
-                Shutdown(2);
+                Current.Shutdown(2);
                 return false;
             }
         }
