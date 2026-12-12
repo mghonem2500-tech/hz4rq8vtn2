@@ -50,6 +50,15 @@ namespace CafeCashier.Views
             BuildStatement();
         }
 
+        /// <summary>Opens the purchases screen already carrying an order, so a suggestion is one tap from being saved.</summary>
+        public void Prefill(List<PurchaseLine> lines, string supplierId)
+        {
+            _lines.Clear();
+            if (lines != null) _lines.AddRange(lines);
+            if (!string.IsNullOrEmpty(supplierId)) SupplierBox.SelectedValue = supplierId;
+            BuildLineRows();
+        }
+
         private void BuildSupplierRows(List<Supplier> suppliers)
         {
             SupplierPanel.Children.Clear();
