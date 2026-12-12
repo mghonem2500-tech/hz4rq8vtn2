@@ -250,6 +250,11 @@ namespace CafeCashier.Services
                 root.Children.Add(MoneyRow("المطلوب الآن", Money.Format(model.Total - model.PaidEarlier), contentWidth, 24, FontWeights.Bold));
             }
             root.Children.Add(MoneyRow("طريقة الدفع", PaymentLabel(model.PaymentMethod), contentWidth, 24, FontWeights.Normal));
+            if (model.Parts != null && model.Parts.Count > 1)
+            {
+                foreach (var part in model.Parts)
+                    root.Children.Add(MoneyRow(PaymentLabel(part.Method), Money.Format(part.Amount), contentWidth, 22, FontWeights.Normal));
+            }
             root.Children.Add(Rule(contentWidth, false, 8));
 
             root.Children.Add(Text(string.IsNullOrWhiteSpace(model.FooterMessage) ? "شكراً لزيارتكم" : model.FooterMessage,
@@ -262,7 +267,9 @@ namespace CafeCashier.Services
 
         public static string PaymentLabel(string method)
         {
-            return string.Equals(method, "transfer", StringComparison.OrdinalIgnoreCase) ? "تحويل" : "كاش";
+            if (string.Equals(method, "transfer", StringComparison.OrdinalIgnoreCase)) return "تحويل";
+            if (string.Equals(method, "mixed", StringComparison.OrdinalIgnoreCase)) return "تقسيم";
+            return "كاش";
         }
 
         // ---------------------------------------------------------------- probe
