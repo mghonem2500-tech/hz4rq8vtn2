@@ -14,6 +14,7 @@ namespace CafeCashier.Views
         public ExpensesView()
         {
             InitializeComponent();
+            MoneyButton.Bind(AmountBox, AddButton);
             foreach (var category in ExpenseCategories.All) CategoryBox.Items.Add(category);
             CategoryBox.SelectedIndex = 0;
             Loaded += (s, e) => Refresh();
