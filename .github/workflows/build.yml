@@ -32,9 +32,18 @@ jobs:
         run: |
           $v = (Get-Content version.json -Raw | ConvertFrom-Json).version
           Write-Host "version.json says $v"
-          gh release view "v$v" --json tagName 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) {
-            throw "release v$v already exists. Bump version.json before publishing, so no release is ever overwritten."
+          $url = "https://api.github.com/repos/${{ github.repository }}/releases/tags/v$v"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $status = 0
+          try {
+            Invoke-WebRequest -Uri $url -Headers $headers -Method Get -UseBasicParsing | Out-Null
+            $status = 200
+          } catch {
+            $response = $_.Exception.Response
+            if ($response -and $response.StatusCode) { $status = [int]$response.StatusCode } else { throw }
+          }
+          if ($status -ne 404) {
+            throw "release v$v already exists (HTTP $status). Bump version.json before publishing, so no release is ever overwritten."
           }
           Write-Host "tag v$v is free"
 
