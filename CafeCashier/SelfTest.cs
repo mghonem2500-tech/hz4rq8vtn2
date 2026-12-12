@@ -346,6 +346,10 @@ namespace CafeCashier
                         view.Refresh();
                         return view;
                     });
+                    RenderNav(dir, suffix, null, "closed");
+                    RenderNav(dir, suffix, "MenuSell", "sell");
+                    RenderNav(dir, suffix, "MenuMoney", "money");
+                    RenderSettingsTabs(dir, suffix);
 
                     var tables = new TablesView();
                     tables.Build();
@@ -769,6 +773,47 @@ namespace CafeCashier
             grid.Children.Add(box);
 
             return grid;
+        }
+
+        /// <summary>
+        /// The navigation at the size the shop actually runs: 1024x768, closed and with a section
+        /// open, so a bar that wraps, clips or covers the page shows up in the picture.
+        /// </summary>
+        private static void RenderNav(string dir, string suffix, string group, string label)
+        {
+            var shell = new MainWindow();
+            var dash = new DashboardView();
+            dash.Load();
+            shell.ContentHost.Content = dash;
+            shell.RenderShellChrome("dashboard");
+            var root = (FrameworkElement)shell.Content;
+            root.Measure(new Size(1024, 768));
+            root.Arrange(new Rect(0, 0, 1024, 768));
+            root.UpdateLayout();
+            shell.RenderShellChrome("dashboard");
+            if (!string.IsNullOrEmpty(group))
+            {
+                shell.OpenNavGroup(group);
+                root.UpdateLayout();
+            }
+            RenderElement(root, Path.Combine(dir, "60-1024-nav-" + label + suffix + ".png"), 1024, 768);
+        }
+
+        /// <summary>All seven settings tabs at 1024x768, so the tidying can be judged tab by tab.</summary>
+        private static void RenderSettingsTabs(string dir, string suffix)
+        {
+            for (var i = 0; i < 7; i++)
+            {
+                var view = new SettingsView();
+                view.LoadValues();
+                view.LoadPrinters();
+                view.SettingsTabs.SelectedIndex = i;
+                var root = (FrameworkElement)view.Content;
+                root.Measure(new Size(1024, 768));
+                root.Arrange(new Rect(0, 0, 1024, 768));
+                root.UpdateLayout();
+                RenderElement(root, Path.Combine(dir, "61-1024-settings-" + (i + 1) + suffix + ".png"), 1024, 768);
+            }
         }
 
         private static void RenderShell(string dir, string suffix, string permission, string name, Func<FrameworkElement> build)
