@@ -39,6 +39,13 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
+    <!-- ===== Hover =====
+         One hover shadow for every button in the program. A drop shadow on a static element is
+         drawn once and cached, so it costs nothing per frame, unlike a blur of the backdrop.
+         Disabled buttons never get it: a dead money button must not look pressable. -->
+    <DropShadowEffect x:Key="HoverShadow" Color="#000000" BlurRadius="14" ShadowDepth="2"
+                      Direction="270" Opacity="0.26" RenderingBias="Performance" />
+
     <!-- ===== Surfaces ===== -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
@@ -75,12 +82,14 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#FFDCB972" />
+                            <Setter TargetName="Bd" Property="Effect" Value="{StaticResource HoverShadow}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#FFB08D45" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                            <Setter TargetName="Bd" Property="Effect" Value="{x:Null}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -104,11 +113,13 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#FF262930" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrassDeepBrush}" />
+                            <Setter TargetName="Bd" Property="Effect" Value="{StaticResource HoverShadow}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                            <Setter TargetName="Bd" Property="Effect" Value="{x:Null}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
