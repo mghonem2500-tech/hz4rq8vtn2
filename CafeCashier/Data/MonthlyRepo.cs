@@ -12,6 +12,7 @@ namespace CafeCashier.Data
         public string Label { get; set; }      // كانون الأول 2026 style short label
         public decimal Sales { get; set; }
         public decimal Discounts { get; set; }
+        public decimal Tax { get; set; }
         public decimal Purchases { get; set; }
         public decimal Expenses { get; set; }
         public int Invoices { get; set; }
@@ -59,6 +60,8 @@ namespace CafeCashier.Data
                 "SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
             row.Discounts = Db.ScalarDecimal(
                 "SELECT COALESCE(SUM(discount), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
+            row.Tax = Db.ScalarDecimal(
+                "SELECT COALESCE(SUM(tax), 0) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
             row.Invoices = Db.ScalarInt(
                 "SELECT COUNT(DISTINCT sale_group_id) FROM sales WHERE business_date >= @p0 AND business_date <= @p1", from, to);
             row.Purchases = Db.ScalarDecimal(
@@ -142,6 +145,13 @@ namespace CafeCashier.Data
                           + discountShare.ToString("0.#", CultureInfo.InvariantCulture) + "% من قيمة البيع قبل الخصم.");
             }
 
+            if (month.Tax > 0m && month.Sales > 0m)
+            {
+                var taxShare = month.Tax * 100m / month.Sales;
+                lines.Add("الضريبة المحصلة كانت " + Money.FormatWithCurrency(month.Tax) + "، يعني "
+                          + taxShare.ToString("0.#", CultureInfo.InvariantCulture) + "% من المبيعات.");
+            }
+
             if (month.ClosedShifts > 0)
             {
                 if (Math.Abs(month.DrawerVariance) < 0.01m)
@@ -180,7 +190,7 @@ namespace CafeCashier.Data
         public static string ToCsv(IList<MonthRow> rows)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("الشهر,المبيعات,الخصومات,عدد الفواتير,المشتريات,المصروفات,الصافي,داخل الخزنة,خارج الخزنة,فرق الدرج,ورديات مقفولة");
+            sb.AppendLine("الشهر,المبيعات,الخصومات,الضريبة,عدد الفواتير,المشتريات,المصروفات,الصافي,داخل الخزنة,خارج الخزنة,فرق الدرج,ورديات مقفولة");
             foreach (var row in rows)
             {
                 sb.AppendLine(string.Join(",", new string[]
@@ -188,6 +198,7 @@ namespace CafeCashier.Data
                     Csv(row.Label),
                     Num(row.Sales),
                     Num(row.Discounts),
+                    Num(row.Tax),
                     row.Invoices.ToString(CultureInfo.InvariantCulture),
                     Num(row.Purchases),
                     Num(row.Expenses),
