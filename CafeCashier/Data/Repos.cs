@@ -587,6 +587,44 @@ namespace CafeCashier.Data
             return totals;
         }
 
+        /// <summary>
+        /// The paper a cashier hands over at the end of a shift: every figure the drawer was counted
+        /// against, and the difference, printed the same way a receipt is.
+        /// </summary>
+        public static ReceiptModel CloseSlip(Shift shift, decimal countedCash)
+        {
+            if (shift == null) return null;
+            var totals = Totals(shift);
+            var slip = new ReceiptModel
+            {
+                BusinessName = SettingsRepo.CafeName,
+                Title = "إغلاق وردية",
+                InvoiceNo = shift.StartTime.ToString("yyyy/MM/dd HH:mm") + " - " + DateTime.Now.ToString("HH:mm"),
+                ClosedAt = DateTime.Now,
+                Cashier = shift.CashierName,
+                TableName = "",
+                CustomerName = "",
+                PaymentMethod = "cash",
+                FooterMessage = "",
+                SummaryOnly = true,
+                Subtotal = countedCash,
+                Total = countedCash
+            };
+
+            slip.Lines.Add(new ReceiptLine { Name = "رصيد البداية", Quantity = 1m, Price = shift.StartCash, Total = shift.StartCash, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "المبيعات", Quantity = 1m, Price = totals.SalesTotal, Total = totals.SalesTotal, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "كاش", Quantity = 1m, Price = totals.CashSales, Total = totals.CashSales, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "تحويل", Quantity = 1m, Price = totals.TransferSales, Total = totals.TransferSales, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "الخصومات", Quantity = 1m, Price = totals.DiscountTotal, Total = totals.DiscountTotal, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "عدد الفواتير", Quantity = 1m, Price = totals.InvoiceCount, Total = totals.InvoiceCount, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "إيداع نقدي", Quantity = 1m, Price = totals.CashIn, Total = totals.CashIn, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "سحب نقدي", Quantity = 1m, Price = totals.CashOut, Total = totals.CashOut, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "المتوقع في الدرج", Quantity = 1m, Price = totals.ExpectedDrawer, Total = totals.ExpectedDrawer, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "المعدود", Quantity = 1m, Price = countedCash, Total = countedCash, Notes = "" });
+            slip.Lines.Add(new ReceiptLine { Name = "الفرق", Quantity = 1m, Price = countedCash - totals.ExpectedDrawer, Total = countedCash - totals.ExpectedDrawer, Notes = "" });
+            return slip;
+        }
+
         public static ShiftTotals Close(string shiftId, decimal countedCash)
         {
             var shift = Get(shiftId);
