@@ -72,7 +72,7 @@
                                 </StackPanel>
                             </Grid>
                             <TextBlock Text="المبيعات ساعة بساعة" Style="{StaticResource Muted}" FontSize="11" Margin="0,16,0,6" />
-                            <StackPanel x:Name="HourlyChart" Height="64" />
+                            <StackPanel x:Name="HourlyChart" Height="76" />
                         </StackPanel>
                     </Border>
 
