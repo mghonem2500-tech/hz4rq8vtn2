@@ -39,6 +39,9 @@
                         <TextBlock Text="الوردية الحالية" Style="{StaticResource H2}" Margin="0,0,0,4" />
                         <TextBlock x:Name="ActiveShiftText" Style="{StaticResource Muted}" Margin="0,0,0,16" />
 
+                        <TextBlock x:Name="PulseText" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6" Visibility="Collapsed" />
+
+                        <Border x:Name="DrawerPulse" CornerRadius="10" Padding="10,4" Background="Transparent">
                         <Grid x:Name="SummaryGrid">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -55,6 +58,7 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                         </Grid>
+                        </Border>
 
                         <Border Height="1" Background="{DynamicResource BorderBrush2}" Margin="0,14,0,14" />
 
