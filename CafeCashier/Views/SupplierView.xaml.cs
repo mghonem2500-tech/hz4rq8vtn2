@@ -17,6 +17,7 @@ namespace CafeCashier.Views
         public SupplierView()
         {
             InitializeComponent();
+            MoneyButton.Bind(PayBox, PayButton);
         }
 
         public void Load()
@@ -127,11 +128,6 @@ namespace CafeCashier.Views
                 ? "لا توجد فاتورة شراء لهذا المورد."
                 : "تفتح بنود فاتورة " + (string.IsNullOrWhiteSpace(lastPurchase[0].InvoiceNo) ? "بدون رقم" : lastPurchase[0].InvoiceNo)
                   + " وتحدد الكمية الراجعة من كل بند.";
-        }
-
-        private void PayBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            PayButton.IsEnabled = Money.Parse(PayBox.Text) > 0m;
         }
 
         private void Pay_Click(object sender, RoutedEventArgs e)
