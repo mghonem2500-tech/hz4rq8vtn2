@@ -182,7 +182,7 @@ namespace CafeCashier
                 NavMenuPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 var width = NavMenuPanel.DesiredSize.Width;
                 var origin = target.TranslatePoint(new Point(0, target.ActualHeight + 4), NavMenuLayer);
-                var left = origin.X + target.ActualWidth - width;
+                var left = origin.X - width; // in this right-to-left window the point is the button's right edge
                 if (left < 4) left = 4;
                 Canvas.SetLeft(NavMenuPanel, left);
                 Canvas.SetTop(NavMenuPanel, origin.Y);
