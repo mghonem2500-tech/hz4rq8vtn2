@@ -65,6 +65,8 @@
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                     <TextBlock Text="طلب شراء مقترح" Style="{StaticResource H2}" VerticalAlignment="Center" />
                     <TextBlock x:Name="SuggestHint" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                    <Button x:Name="SuggestOrderButton" Content="اعمل طلب شراء" Style="{StaticResource GhostButton}"
+                            Margin="14,0,0,0" Padding="14,5" VerticalAlignment="Center" Click="SuggestOrder_Click" />
                 </StackPanel>
                 <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="SuggestPanel" />
