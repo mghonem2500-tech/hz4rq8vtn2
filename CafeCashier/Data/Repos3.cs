@@ -323,7 +323,7 @@ namespace CafeCashier.Data
                         line.MaterialId, line.Qty, line.UnitCost))
                         cmd.ExecuteNonQuery();
 
-                    StockMoveRepo.Record(conn, line.MaterialId, line.MaterialName, line.Qty, "purchase", "توريد " + (invoiceNo ?? ""));
+                    StockMoveRepo.Record(conn, line.MaterialId, line.MaterialName, line.Qty, "purchase", "فاتورة " + (string.IsNullOrWhiteSpace(invoiceNo) ? "بدون رقم" : invoiceNo));
                 }
             });
 
