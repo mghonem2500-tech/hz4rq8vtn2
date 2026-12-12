@@ -141,6 +141,7 @@ namespace CafeCashier.Data
         public decimal Subtotal { get; set; }
         public decimal Total { get; set; }
         public decimal PaidEarlier { get; set; }
+        public bool SummaryOnly { get; set; }
 
         public ReceiptModel()
         {
