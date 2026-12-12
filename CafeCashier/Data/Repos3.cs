@@ -517,12 +517,12 @@ namespace CafeCashier.Data
 
         public static List<StockMove> Recent(int limit)
         {
-            return Db.Query("SELECT * FROM stock_moves ORDER BY created_at DESC LIMIT @p0", Map, limit <= 0 ? 200 : limit);
+            return Db.Query("SELECT * FROM stock_moves ORDER BY created_at DESC, rowid DESC LIMIT @p0", Map, limit <= 0 ? 200 : limit);
         }
 
         public static List<StockMove> ForDay(string businessDate)
         {
-            return Db.Query("SELECT * FROM stock_moves WHERE business_date = @p0 ORDER BY created_at DESC", Map, businessDate);
+            return Db.Query("SELECT * FROM stock_moves WHERE business_date = @p0 ORDER BY created_at DESC, rowid DESC", Map, businessDate);
         }
 
         /// <summary>One row per movement, with a byte-order mark so Excel opens the Arabic properly.</summary>
