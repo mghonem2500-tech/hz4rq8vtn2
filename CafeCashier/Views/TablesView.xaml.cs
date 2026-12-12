@@ -112,6 +112,18 @@ namespace CafeCashier.Views
                                + (late > 0 ? " · متأخر: " + late : "");
             SummaryText.Foreground = (Brush)FindResource(late > 0 ? "DangerBrush" : "MutedBrush");
 
+            if (statuses.Count == 0)
+            {
+                TablesGrid.Children.Clear();
+                TablesGrid.Children.Add(new TextBlock
+                {
+                    Text = "لا توجد ترابيزات بعد. أضفها من صفحة الأقسام.",
+                    Foreground = (Brush)FindResource("MutedBrush"),
+                    Margin = new Thickness(8)
+                });
+                return;
+            }
+
             var layout = LayoutFor(statuses.Count);
             var key = layout.Cols * 1000 + (int)Math.Round(layout.Scale * 100);
             if (key != _layoutKey || TablesGrid.Children.Count != statuses.Count)
