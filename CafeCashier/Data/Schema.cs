@@ -242,6 +242,7 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
 
             if (Count(conn, "SELECT COUNT(*) FROM cafe_tables") == 0) SeedTables(conn);
             if (Count(conn, "SELECT COUNT(*) FROM sections") == 0) SeedSections(conn);
+            NormalizeDefaultSection(conn);
             if (Count(conn, "SELECT COUNT(*) FROM items") == 0) SeedItems(conn);
             SeedSettings(conn);
 
@@ -330,7 +331,27 @@ CREATE INDEX IF NOT EXISTS ix_plines_purchase ON purchase_lines(purchase_id);
             }
         }
 
-        private static void SeedTables(SQLiteConnection conn)
+        /// <summary>
+        /// The first version of the program wrote the default section as "main". A shop reads its
+        /// sections in Arabic, so the one that came from the old default is renamed once.
+        /// </summary>
+        private static void NormalizeDefaultSection(SQLiteConnection conn)
+        {
+            if (Count(conn, "SELECT COUNT(*) FROM sections WHERE name = 'main'") == 0) return;
+            if (Count(conn, "SELECT COUNT(*) FROM sections WHERE name = 'الصالة'") > 0) return;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "UPDATE sections SET name = 'الصالة' WHERE name = 'main'";
+                cmd.ExecuteNonQuery();
+            }
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "UPDATE cafe_tables SET section = 'الصالة' WHERE section = 'main'";
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private static void SeedTables(SQLiteConnection conn)        private static void SeedTables(SQLiteConnection conn)
         {
             var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             for (int i = 1; i <= 20; i++)
