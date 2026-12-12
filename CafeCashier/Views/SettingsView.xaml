@@ -7,193 +7,318 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,14">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="الإعدادات" Style="{StaticResource H1}" />
             <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="14,0,0,5" />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <WrapPanel HorizontalAlignment="Left">
-                <StackPanel Width="330" Margin="6,0,6,12">
-                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="بيانات الكافيه" Style="{StaticResource H2}" Margin="0,0,0,14" />
+        <TabControl x:Name="SettingsTabs" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                    Padding="0" Margin="0,0,0,10">
 
-                            <TextBlock Text="اسم الكافيه" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="CafeNameBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+            <TabItem Header="النشاط">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="بيانات النشاط" Style="{StaticResource H2}" Margin="0,0,0,14" />
 
-                            <TextBlock Text="العملة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="CurrencyBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+                                    <TextBlock Text="اسم الكافيه" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="CafeNameBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
 
-                            <TextBlock Text="لوجو النشاط" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Border Width="52" Height="52" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" Margin="0,0,10,0" ClipToBounds="True">
-                                    <Image x:Name="LogoPreview" Stretch="Uniform" />
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6"
-                                            HorizontalAlignment="Right" Click="PickLogo_Click" />
-                                    <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="0,6,0,0"
-                                            Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Right" Click="ClearLogo_Click" />
+                                    <TextBlock Text="العملة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="CurrencyBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="رسالة أسفل الفاتورة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="FooterBox" Height="38" VerticalContentAlignment="Center" />
                                 </StackPanel>
-                            </Grid>
-
-                            <TextBlock Text="رسالة أسفل الفاتورة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="FooterBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-
-                            <TextBlock Text="المظهر" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <ComboBox x:Name="ThemeBox" Height="36" Margin="0,0,0,12">
-                                <ComboBoxItem Content="فاتح" />
-                                <ComboBoxItem Content="داكن" />
-                            </ComboBox>
-
-                            <TextBlock Text="يوم العمل" Style="{StaticResource H2}" Margin="0,4,0,8" />
-                            <TextBlock Text="من الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <ComboBox x:Name="DayStartBox" Height="36" Margin="0,0,0,8" />
-                            <TextBlock Text="لحد الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <ComboBox x:Name="DayEndBox" Height="36" Margin="0,0,0,8" />
-                            <TextBlock x:Name="DayWindowText" Text="" Style="{StaticResource Muted}" FontSize="12"
-                                       TextWrapping="Wrap" Margin="0,0,0,8" />
-                            <TextBlock Text="أي بيع أو مصروف خارج هذه الساعات يتحسب على يوم العمل المفتوح حالياً، مش يوم جديد. تغيير الساعات مبيغيّرش تواريخ الفواتير القديمة، بيأثر على التسجيل الجديد بس."
-                                       Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
-                            <Button Content="حفظ يوم العمل" Style="{StaticResource GhostButton}" Padding="14,7"
-                                    HorizontalAlignment="Right" Click="SaveDayWindow_Click" />
-
-                            <CheckBox x:Name="BackupCheck" Content="نسخة احتياطية تلقائية يومياً" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
-                            <CheckBox x:Name="NegativeStockCheck" Content="السماح بالبيع بدون رصيد في المخزون" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
-                            <CheckBox x:Name="LoyaltyCheck" Content="تشغيل نظام نقاط العملاء" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
-                        </StackPanel>
-                    </Border>
-
-                </StackPanel>
-
-                <StackPanel Width="330" Margin="6,0,6,12">
-                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="الطابعة وأسعار الإيجار" Style="{StaticResource H2}" Margin="0,0,0,14" />
-
-                            <TextBlock Text="طابعة الفواتير (80mm)" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
-                                <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
-                            </Grid>
-
-                            <TextBlock Text="سعر نصف ساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="Rate30Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-
-                            <TextBlock Text="سعر الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="Rate60Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-
-                            <TextBlock Text="سعر نصف الساعة للإيجار المفتوح" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="RateOpenBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="الإدخال باللمس" Style="{StaticResource H2}" Margin="0,0,0,8" />
-                            <TextBlock Text="لوحة أرقام ولوحة حروف تظهران فوق الشاشة عند لمس أي حقل، ويمكن سحبهما وتكبير حجمهما."
-                                       Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
-
-                            <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <ComboBox x:Name="TouchModeBox" Height="36" Margin="0,0,0,10">
-                                <ComboBoxItem Content="تلقائي (أجهزة اللمس فقط)" />
-                                <ComboBoxItem Content="مفعل دائماً" />
-                                <ComboBoxItem Content="متوقف" />
-                            </ComboBox>
-
-                            <CheckBox x:Name="TouchLockCheck" Content="قفل الحجم والموضع (لا يغيّرهما الكاشير)"
-                                      Foreground="{DynamicResource TextBrush}" Margin="0,4,0,8" />
-
-                            <TextBlock x:Name="TouchStateText" Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                       FontSize="12" Margin="0,0,0,8" Text="" />
-
-                            <WrapPanel>
-                                <Button Content="حفظ إعدادات اللمس" Style="{StaticResource PrimaryButton}" Padding="18,8"
-                                        Margin="0,0,8,8" Click="SaveTouch_Click" />
-                                <Button Content="إظهار لوحة الأرقام" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
-                                        Click="ShowNumpad_Click" />
-                                <Button Content="إظهار لوحة الحروف" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
-                                        Click="ShowKeyboard_Click" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-
-
-                    <Border Style="{StaticResource Card}" Padding="18">
-                        <StackPanel>
-                            <TextBlock Text="الصيانة" Style="{StaticResource H2}" Margin="0,0,0,12" />
-                            <WrapPanel>
-                                <Button Content="حفظ الإعدادات" Style="{StaticResource PrimaryButton}" Padding="24,10" Margin="0,0,8,8" Click="Save_Click" />
-                                <Button Content="نسخة احتياطية الآن" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="Backup_Click" />
-                                <Button Content="فحص التحديثات" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="CheckUpdate_Click" />
-                                <Button Content="فتح مجلد البيانات" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenData_Click" />
-                            </WrapPanel>
-                            <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" Margin="0,8,0,0" Text="" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <StackPanel Width="330" Margin="6,0,6,12">
-                    <Border Style="{StaticResource Card}" Padding="18">
-                        <StackPanel>
-                            <TextBlock Text="الشبكة والهواتف" Style="{StaticResource H2}" Margin="0,0,0,10" />
-                            <TextBlock Text="شغّل الخادم على هذا الجهاز، ثم افتح العنوان الظاهر من متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل."
-                                       Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" />
-
-                            <CheckBox x:Name="ServerCheck" Content="تشغيل الخادم لهذه الشبكة" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" />
-
-                            <TextBlock Text="المنفذ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                            <TextBox x:Name="PortBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,10" />
-
-                            <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush2}"
-                                    BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                        <TextBlock Text="العنوان على الشبكة" Style="{StaticResource Muted}" FontSize="12" />
-                                        <TextBlock x:Name="NetAddressText" Text="" FontSize="17" FontWeight="Bold"
-                                                   Foreground="{DynamicResource TextBrush}" Margin="0,4,0,8" TextWrapping="Wrap" />
-                                        <TextBlock Text="افتح هذا العنوان في متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل، أو امسح الكود المجاور."
-                                                   Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                        <TextBlock Text="رمز الدخول للهاتف" Style="{StaticResource Muted}" FontSize="12" />
-                                        <TextBlock x:Name="NetTokenText" Text="" FontSize="18" FontWeight="Bold"
-                                                   Foreground="{DynamicResource BrassBrush}" Margin="0,2,0,0" />
-                                    </StackPanel>
-                                    <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="6" VerticalAlignment="Top">
-                                        <Image x:Name="QrImage" Width="112" Height="112" Stretch="Uniform" />
-                                    </Border>
-                                </Grid>
                             </Border>
-
-                            <TextBlock Text="أول مرة تشغّل الخادم قد تظهر رسالة من ويندوز تطلب السماح بالشبكة — اختر السماح."
-                                       Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
-
-                            <WrapPanel>
-                                <Button Content="تشغيل / إيقاف الخادم" Style="{StaticResource PrimaryButton}" Padding="18,8" Margin="0,0,8,8" Click="SaveNetwork_Click" />
-                                <Button Content="نسخ العنوان" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="CopyAddress_Click" />
-                                <Button Content="فتح في المتصفح" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenBrowser_Click" />
-                            </WrapPanel>
-                            <TextBlock x:Name="DevicesText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8" Text="" />
-                            <Button Content="قطع كل الأجهزة المربوطة" Style="{StaticResource GhostButton}" Padding="14,6" HorizontalAlignment="Right" Margin="0,0,0,6" Click="RevokeDevices_Click" />
-                            <TextBlock x:Name="NetStatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" Text="" />
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-            </WrapPanel>
-        </ScrollViewer>
+
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="لوجو النشاط" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                                    <TextBlock Text="الصورة تظهر في أعلى البرنامج وعلى الفاتورة."
+                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="72" Height="72" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}"
+                                                BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" Margin="0,0,12,0" ClipToBounds="True">
+                                            <Image x:Name="LogoPreview" Stretch="Uniform" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6"
+                                                    HorizontalAlignment="Right" Click="PickLogo_Click" />
+                                            <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="0,6,0,0"
+                                                    Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Right" Click="ClearLogo_Click" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="الطباعة">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="طابعة الفواتير" Style="{StaticResource H2}" Margin="0,0,0,14" />
+
+                                    <TextBlock Text="الطابعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="PrinterCombo" Height="36" Grid.Column="0" />
+                                        <Button Content="تحديث" Style="{StaticResource GhostButton}" Grid.Column="1" Margin="8,0,0,0" Padding="12,6" Click="RefreshPrinters_Click" />
+                                    </Grid>
+
+                                    <TextBlock Text="عرض الورق" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <ComboBox x:Name="PaperWidthBox" Height="36" Margin="0,0,0,12">
+                                        <ComboBoxItem Content="80 مم" />
+                                        <ComboBoxItem Content="58 مم" />
+                                    </ComboBox>
+
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="تجربة الطباعة" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                                    <TextBlock Text="اطبع فاتورة تجريبية على الطابعة المختارة قبل ما تبدأ الشغل، واتأكد إن العربي طالع صح."
+                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
+                                    <Button Content="طباعة فاتورة تجريبية" Style="{StaticResource GhostButton}" Padding="16,8"
+                                            HorizontalAlignment="Right" Click="TestPrint_Click" />
+                                    <TextBlock x:Name="PrintStateText" Style="{StaticResource Muted}" FontSize="12"
+                                               TextWrapping="Wrap" Margin="0,10,0,0" Text="" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="البيع">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="أسعار الإيجار" Style="{StaticResource H2}" Margin="0,0,0,14" />
+
+                                    <TextBlock Text="سعر نصف ساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="Rate30Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="سعر الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="Rate60Box" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
+
+                                    <TextBlock Text="سعر نصف الساعة للإيجار المفتوح" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="RateOpenBox" Height="38" VerticalContentAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="قواعد البيع" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                                    <CheckBox x:Name="NegativeStockCheck" Content="السماح بالبيع بدون رصيد في المخزون"
+                                              Foreground="{DynamicResource TextBrush}" Margin="0,2,0,10" />
+                                    <CheckBox x:Name="LoyaltyCheck" Content="تشغيل نظام نقاط العملاء"
+                                              Foreground="{DynamicResource TextBrush}" Margin="0,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="يوم العمل والوردية">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="يوم العمل" Style="{StaticResource H2}" Margin="0,0,0,14" />
+
+                                    <TextBlock Text="من الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <ComboBox x:Name="DayStartBox" Height="36" Margin="0,0,0,8" />
+                                    <TextBlock Text="لحد الساعة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <ComboBox x:Name="DayEndBox" Height="36" Margin="0,0,0,8" />
+                                    <TextBlock x:Name="DayWindowText" Text="" Style="{StaticResource Muted}" FontSize="12"
+                                               TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <TextBlock Text="أي بيع أو مصروف خارج هذه الساعات يتحسب على يوم العمل المفتوح حالياً، مش يوم جديد. تغيير الساعات مبيغيّرش تواريخ الفواتير القديمة، بيأثر على التسجيل الجديد بس."
+                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                    <Button Content="حفظ يوم العمل" Style="{StaticResource GhostButton}" Padding="14,7"
+                                            HorizontalAlignment="Right" Click="SaveDayWindow_Click" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="الوردية والنسخ" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                                    <CheckBox x:Name="BackupCheck" Content="نسخة احتياطية تلقائية يومياً"
+                                              Foreground="{DynamicResource TextBrush}" Margin="0,2,0,10" />
+                                    <TextBlock Text="الوردية تُفتح وتُقفل من صفحة الوردية، والنسخة اليومية تُحفظ في مجلد backups داخل مجلد البيانات."
+                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="الشبكة والأجهزة">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="480" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="الشبكة والهواتف" Style="{StaticResource H2}" Margin="0,0,0,10" />
+                                    <TextBlock Text="شغّل الخادم على هذا الجهاز، ثم افتح العنوان الظاهر من متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل."
+                                               Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                                    <CheckBox x:Name="ServerCheck" Content="تشغيل الخادم لهذه الشبكة" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" />
+
+                                    <TextBlock Text="المنفذ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <TextBox x:Name="PortBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,10" />
+
+                                    <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush2}"
+                                            BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                                <TextBlock Text="العنوان على الشبكة" Style="{StaticResource Muted}" FontSize="12" />
+                                                <TextBlock x:Name="NetAddressText" Text="" FontSize="17" FontWeight="Bold"
+                                                           Foreground="{DynamicResource TextBrush}" Margin="0,4,0,8" TextWrapping="Wrap" />
+                                                <TextBlock Text="افتح هذا العنوان في متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل، أو امسح الكود المجاور."
+                                                           Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                                <TextBlock Text="رمز الدخول للهاتف" Style="{StaticResource Muted}" FontSize="12" />
+                                                <TextBlock x:Name="NetTokenText" Text="" FontSize="18" FontWeight="Bold"
+                                                           Foreground="{DynamicResource BrassBrush}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="6" VerticalAlignment="Top">
+                                                <Image x:Name="QrImage" Width="112" Height="112" Stretch="Uniform" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+
+                                    <TextBlock Text="أول مرة تشغّل الخادم قد تظهر رسالة من ويندوز تطلب السماح بالشبكة — اختر السماح."
+                                               Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                    <WrapPanel>
+                                        <Button Content="تشغيل / إيقاف الخادم" Style="{StaticResource PrimaryButton}" Padding="18,8" Margin="0,0,8,8" Click="SaveNetwork_Click" />
+                                        <Button Content="نسخ العنوان" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="CopyAddress_Click" />
+                                        <Button Content="فتح في المتصفح" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Click="OpenBrowser_Click" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="DevicesText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8" Text="" />
+                                    <Button Content="قطع كل الأجهزة المربوطة" Style="{StaticResource GhostButton}" Padding="14,6" HorizontalAlignment="Right" Margin="0,0,0,6" Click="RevokeDevices_Click" />
+                                    <TextBlock x:Name="NetStatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" Text="" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="البيانات">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="النسخ والملفات" Style="{StaticResource H2}" Margin="0,0,0,12" />
+                                    <Button Content="نسخة احتياطية الآن" Style="{StaticResource GhostButton}" Margin="0,0,0,8"
+                                            HorizontalAlignment="Right" Padding="16,8" Click="Backup_Click" />
+                                    <Button Content="فتح مجلد البيانات" Style="{StaticResource GhostButton}" Margin="0,0,0,8"
+                                            HorizontalAlignment="Right" Padding="16,8" Click="OpenData_Click" />
+                                    <Button Content="فحص التحديثات" Style="{StaticResource GhostButton}"
+                                            HorizontalAlignment="Right" Padding="16,8" Click="CheckUpdate_Click" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="المظهر والبرنامج">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,10,0,0">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="المظهر" Style="{StaticResource H2}" Margin="0,0,0,14" />
+                                    <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <ComboBox x:Name="ThemeBox" Height="36">
+                                        <ComboBoxItem Content="فاتح" />
+                                        <ComboBoxItem Content="داكن" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Width="340" Margin="6,0,6,12">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="الإدخال باللمس" Style="{StaticResource H2}" Margin="0,0,0,8" />
+                                    <TextBlock Text="لوحة أرقام ولوحة حروف تظهران فوق الشاشة عند لمس أي حقل، ويمكن سحبهما وتكبير حجمهما."
+                                               Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                    <TextBlock Text="الوضع" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                                    <ComboBox x:Name="TouchModeBox" Height="36" Margin="0,0,0,10">
+                                        <ComboBoxItem Content="تلقائي (أجهزة اللمس فقط)" />
+                                        <ComboBoxItem Content="مفعل دائماً" />
+                                        <ComboBoxItem Content="متوقف" />
+                                    </ComboBox>
+
+                                    <CheckBox x:Name="TouchLockCheck" Content="قفل الحجم والموضع (لا يغيّرهما الكاشير)"
+                                              Foreground="{DynamicResource TextBrush}" Margin="0,4,0,8" />
+
+                                    <TextBlock x:Name="TouchStateText" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                               FontSize="12" Margin="0,0,0,8" Text="" />
+
+                                    <WrapPanel>
+                                        <Button Content="حفظ إعدادات اللمس" Style="{StaticResource GhostButton}" Padding="18,8"
+                                                Margin="0,0,8,8" Click="SaveTouch_Click" />
+                                        <Button Content="إظهار لوحة الأرقام" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                                Click="ShowNumpad_Click" />
+                                        <Button Content="إظهار لوحة الحروف" Style="{StaticResource GhostButton}" Margin="0,0,8,8"
+                                                Click="ShowKeyboard_Click" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </WrapPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" VerticalAlignment="Center" Text="" />
+            <Button Grid.Column="1" Content="حفظ الإعدادات" Style="{StaticResource PrimaryButton}" Padding="24,10" Click="Save_Click" />
+        </Grid>
     </Grid>
 </UserControl>
