@@ -296,6 +296,7 @@ namespace CafeCashier
             NavTreasury.Visibility = Visible(Session.Can(Permissions.Treasury));
             NavExpenses.Visibility = Visible(Session.Can(Permissions.Expenses));
             NavStaff.Visibility = Visible(Session.Can(Permissions.Staff));
+            NavConsumption.Visibility = Visible(Session.Can(Permissions.Staff));
             NavSettings.Visibility = Visible(Session.Can(Permissions.Settings));
             HideEmptyGroups();
         }
@@ -468,6 +469,16 @@ namespace CafeCashier
         }
 
         private void NavStaff_Click(object sender, RoutedEventArgs e) { ShowStaff(); }
+
+        public void ShowConsumption()
+        {
+            var view = new ConsumptionView();
+            ContentHost.Content = view;
+            SetActive(Permissions.Staff);
+            RefreshHeader();
+        }
+
+        private void NavConsumption_Click(object sender, RoutedEventArgs e) { ShowConsumption(); }
 
         private void NavPos_Click(object sender, RoutedEventArgs e)
         {
