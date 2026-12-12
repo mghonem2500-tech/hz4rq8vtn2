@@ -350,6 +350,8 @@ namespace CafeCashier
                     RenderNav(dir, suffix, "MenuSell", "sell");
                     RenderNav(dir, suffix, "MenuMoney", "money");
                     RenderSettingsTabs(dir, suffix);
+                    RenderSupplierTabs(dir, suffix);
+                    RenderPurchaseTabs(dir, suffix);
 
                     var tables = new TablesView();
                     tables.Build();
@@ -800,6 +802,29 @@ namespace CafeCashier
         }
 
         /// <summary>All seven settings tabs at 1024x768, so the tidying can be judged tab by tab.</summary>
+        private static void RenderSupplierTabs(string dir, string suffix)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var view = new SupplierView();
+                view.Load();
+                view.SelectFirstForRender();
+                view.SupplierTabs.SelectedIndex = i;
+                RenderElement(view, Path.Combine(dir, "62-1024-supplier-" + (i + 1) + suffix + ".png"), 1024, 768);
+            }
+        }
+
+        private static void RenderPurchaseTabs(string dir, string suffix)
+        {
+            for (var i = 0; i < 7; i++)
+            {
+                var view = new PurchasesView();
+                view.Refresh();
+                view.PurchaseTabs.SelectedIndex = i;
+                RenderElement(view, Path.Combine(dir, "63-1024-purchase-" + (i + 1) + suffix + ".png"), 1024, 768);
+            }
+        }
+
         private static void RenderSettingsTabs(string dir, string suffix)
         {
             for (var i = 0; i < 7; i++)
@@ -1260,6 +1285,57 @@ namespace CafeCashier
             foreach (var row in suggested) if (row.Stock > row.LowStock) healthy = false;
             Check("a suggested order skips materials above their threshold", healthy);
             Db.Exec("UPDATE materials SET low_stock = 0 WHERE id = @p0", material.Id);
+
+            CheckPaymentChain();
+        }
+
+        /// <summary>
+        /// The money chain around a supplier payment, on a clean database: paying records the payment,
+        /// takes the money out of the main treasury and writes the admin expense linked to it, all in
+        /// one action; deleting that expense reverses all three and says what it reversed. Every
+        /// record is compared against its own starting value, so nothing can pass by coincidence.
+        /// </summary>
+        private static void CheckPaymentChain()
+        {
+            var supplier = SupplierRepo.Add("مورد سلسلة الدفع", "0100 999 8877", "");
+            var debtBefore = SupplierAccountRepo.Balance(supplier);
+            var treasuryBefore = TreasuryRepo.Balance();
+            var expensesBefore = Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM expenses");
+            var expenseRowsBefore = Db.ScalarInt("SELECT COUNT(*) FROM expenses");
+            var paymentRowsBefore = Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments");
+            var moveRowsBefore = Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves");
+
+            var paymentId = SupplierAccountRepo.Pay(supplier, 120m, "cash", "دفعة اختبار السلسلة");
+            Check("a payment writes the payment, the treasury move and the expense",
+                Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments WHERE id = @p0", paymentId) == 1
+                && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0", paymentId) == 1
+                && Db.ScalarInt("SELECT COUNT(*) FROM expenses WHERE supplier_payment_id = @p0", paymentId) == 1);
+            CheckMoney("the payment lowers what we owe", debtBefore - SupplierAccountRepo.Balance(supplier), 120m);
+            CheckMoney("the payment leaves the main treasury", treasuryBefore - TreasuryRepo.Balance(), 120m);
+            CheckMoney("the payment adds one admin expense",
+                Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM expenses") - expensesBefore, 120m);
+
+            var expenseId = Db.ScalarString("SELECT id FROM expenses WHERE supplier_payment_id = @p0", paymentId);
+            var said = ExpenseRepo.Delete(expenseId, "اختبار");
+            Check("the delete says what it reversed", said.Contains("عُكست دفعة المورد"));
+            CheckMoney("deleting the expense puts the debt back", SupplierAccountRepo.Balance(supplier), debtBefore);
+            CheckMoney("deleting the expense puts the money back in the treasury", TreasuryRepo.Balance(), treasuryBefore);
+            CheckMoney("deleting the expense takes the expense out", Db.ScalarDecimal("SELECT COALESCE(SUM(amount), 0) FROM expenses"), expensesBefore);
+            Check("deleting the expense removes the payment and its treasury move",
+                Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments WHERE id = @p0", paymentId) == 0
+                && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves WHERE payment_id = @p0", paymentId) == 0
+                && Db.ScalarInt("SELECT COUNT(*) FROM expenses WHERE id = @p0", expenseId) == 0);
+            Check("nothing is left half-way: every row count is back to the start",
+                Db.ScalarInt("SELECT COUNT(*) FROM supplier_payments") == paymentRowsBefore
+                && Db.ScalarInt("SELECT COUNT(*) FROM treasury_moves") == moveRowsBefore
+                && Db.ScalarInt("SELECT COUNT(*) FROM expenses") == expenseRowsBefore);
+            Check("the reversal is written in the log", AuditRepo.Recent("expenses", 5).Any(a => a.Details.Contains("عُكست")));
+
+            var plain = ExpenseRepo.Add("صيانة", "مصروف للحذف", 40m, null);
+            var plainSaid = ExpenseRepo.Delete(plain, "اختبار");
+            Check("a plain expense deletes on its own", Db.ScalarInt("SELECT COUNT(*) FROM expenses WHERE id = @p0", plain) == 0);
+            Check("a plain expense delete does not claim a reversal", !plainSaid.Contains("عُكست"));
+            CheckMoney("a plain expense delete leaves the treasury alone", TreasuryRepo.Balance(), treasuryBefore);
         }
 
         /// <summary>
