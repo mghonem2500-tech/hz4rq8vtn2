@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using CafeCashier.Data;
 using CafeCashier.Services;
 using CafeCashier.Views;
@@ -16,6 +19,52 @@ namespace CafeCashier
         {
             InitializeComponent();
             Loaded += MainWindow_Loaded;
+            PreviewKeyDown += MainWindow_PreviewKeyDown;
+        }
+
+        /// <summary>Two shortcuts and no more, so nothing collides: F2 to the search box, F9 to settle.</summary>
+        private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.F2)
+            {
+                if (FocusSearchBox()) e.Handled = true;
+            }
+            else if (e.Key == Key.F9)
+            {
+                if (!Session.Can(Permissions.Tables)) return;
+                var pos = ContentHost.Content as PosView;
+                if (pos == null)
+                {
+                    ShowPos();
+                    pos = ContentHost.Content as PosView;
+                }
+                if (pos != null && pos.BeginSettle()) e.Handled = true;
+            }
+        }
+
+        /// <summary>Puts the cursor in the screen's search box, when the screen has one.</summary>
+        private bool FocusSearchBox()
+        {
+            var box = FindSearchBox(ContentHost.Content as DependencyObject);
+            if (box == null) return false;
+            box.Focus();
+            box.SelectAll();
+            return true;
+        }
+
+        private static TextBox FindSearchBox(DependencyObject root)
+        {
+            if (root == null) return null;
+            var count = VisualTreeHelper.GetChildrenCount(root);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                var box = child as TextBox;
+                if (box != null && box.Name == "SearchBox") return box;
+                var found = FindSearchBox(child);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
