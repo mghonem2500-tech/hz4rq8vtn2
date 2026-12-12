@@ -150,7 +150,7 @@ namespace CafeCashier.Data
             var customer = Get(customerId);
             if (customer == null) throw new InvalidOperationException("العميل مش موجود.");
             if (points > customer.Points)
-                throw new InvalidOperationException("عنده " + ArabicWords.Points(customer.Points) + " بس.");
+                throw new InvalidOperationException("رصيده " + ArabicWords.Points(customer.Points) + " فقط.");
 
             Move(customerId, -points, string.IsNullOrWhiteSpace(reason) ? "استخدام نقاط" : reason, saleGroupId);
         }
