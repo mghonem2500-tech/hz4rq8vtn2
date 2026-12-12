@@ -358,6 +358,7 @@ namespace CafeCashier
                     RenderTreasuryTabs(dir, suffix);
                     RenderStaffTabs(dir, suffix);
                     RenderConsumption(dir, suffix);
+                    RenderStockLog(dir, suffix);
                     RenderQuickCount(dir, suffix);
                     RenderInventoryTabs(dir, suffix);
                     RenderItemTabs(dir, suffix);
@@ -903,6 +904,13 @@ namespace CafeCashier
             var view = new ConsumptionView();
             view.Refresh();
             RenderElement(view, Path.Combine(dir, "66-1024-consumption" + suffix + ".png"), 1024, 768);
+        }
+
+        private static void RenderStockLog(string dir, string suffix)
+        {
+            var view = new StockLogView();
+            view.Refresh();
+            RenderElement(view, Path.Combine(dir, "72-1024-stocklog" + suffix + ".png"), 1024, 768);
         }
 
         private static void RenderQuickCount(string dir, string suffix)
