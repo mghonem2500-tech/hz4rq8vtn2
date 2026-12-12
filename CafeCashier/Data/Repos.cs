@@ -593,6 +593,16 @@ namespace CafeCashier.Data
             };
         }
 
+        /// <summary>The rentals that are past their booked time right now, latest start last.</summary>
+        public static List<Rental> Overtime()
+        {
+            var rows = Db.Query("SELECT * FROM rentals WHERE status = 'active' ORDER BY start_time", Map);
+            var late = new List<Rental>();
+            var now = DateTime.Now;
+            foreach (var rental in rows) if (RentalMath.Overtime(rental, now) > TimeSpan.Zero) late.Add(rental);
+            return late;
+        }
+
         public static Rental Active(string tableId)
         {
             return Db.QuerySingle("SELECT * FROM rentals WHERE table_id = @p0 AND status = 'active' ORDER BY start_time DESC LIMIT 1", Map, tableId);
