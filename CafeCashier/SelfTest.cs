@@ -1135,6 +1135,17 @@ namespace CafeCashier
             TableRepo.ActivateTable(id);
             Check("a table can come back to the floor", TableRepo.All().Exists(t => t.Id == id));
 
+            // Moving a table to another section is an edit, not a delete: its sales come with it.
+            TableRepo.AddSection("قسم آخر");
+            var salesOnTable = Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", id);
+            var current = TableRepo.Get(id);
+            TableRepo.UpdateTable(id, current.Name, "قسم آخر", current.Capacity, current.SortOrder);
+            Check("a table can move to another section", TableRepo.Get(id).Section == "قسم آخر");
+            Check("moving a table keeps its sales", Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", id) == salesOnTable);
+            TableRepo.UpdateTable(id, current.Name, "قسم تست 2", current.Capacity, current.SortOrder);
+            TableRepo.DeleteSection("قسم آخر");
+            Check("the empty section left by the move can be deleted", !TableRepo.Sections().Contains("قسم آخر"));
+
             TableRepo.DeactivateTable(id);
             TableRepo.DeleteSection("قسم تست 2");
             Check("an empty section can be deleted", !TableRepo.Sections().Contains("قسم تست 2"));
