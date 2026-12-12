@@ -653,6 +653,19 @@ namespace CafeCashier.Views
             }
 
             var paid = Money.Parse(PaidBox.Text);
+            var total = _lines.Sum(l => l.LineTotal);
+            if (paid < 0m)
+            {
+                Messages.Warn("المدفوع", "المدفوع لا يكون بالسالب.");
+                return;
+            }
+            if (paid > total)
+            {
+                Messages.Warn("المدفوع", "المدفوع أكبر من إجمالي الفاتورة " + Money.FormatWithCurrency(total) + ".");
+                return;
+            }
+
+            // a paid amount here becomes a real payment: treasury and expense move with it
             var id = PurchaseRepo.Add(supplier.Id, InvoiceBox.Text, paid, "", _lines);
 
             _lines.Clear();
