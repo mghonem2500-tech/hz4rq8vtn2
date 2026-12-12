@@ -184,7 +184,13 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP "selftest.log"
           $exe = Join-Path (Get-Location) "CafeCashier/bin/Release/net48/CafeCashier.exe"
           $p = Start-Process -FilePath $exe -ArgumentList "--selftest `"$log`"" -Wait -PassThru
-          if (Test-Path $log) { Get-Content $log | Write-Host }
+          if (Test-Path $log) {
+            Get-Content $log | Where-Object { $_ -notlike 'PASS *' } | Write-Host
+            $failed = Get-Content $log | Where-Object { $_ -like 'FAIL *' }
+            Write-Host "----- failed checks -----"
+            if ($failed) { $failed | Write-Host } else { Write-Host "(none)" }
+            Write-Host "----- end -----"
+          }
           if ($p.ExitCode -ne 0) { throw "self test failed (exit $($p.ExitCode))" }
 
       - name: Render screens
