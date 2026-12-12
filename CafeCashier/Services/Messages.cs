@@ -50,7 +50,13 @@ namespace CafeCashier.Services
         private static void Show(DialogKind kind, string title, string text)
         {
             try { AppDialog.Ask(Owner(), kind, title, text, AckText, "إلغاء", false); }
-            catch { }
+            catch (Exception ex)
+            {
+                // a dialog that cannot be built must never swallow the message it was carrying
+                CafeCashier.App.Log("themed dialog failed: " + ex);
+                try { MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Information); }
+                catch { }
+            }
         }
 
         private static Window Owner()
