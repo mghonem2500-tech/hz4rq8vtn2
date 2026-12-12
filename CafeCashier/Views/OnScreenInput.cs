@@ -62,6 +62,7 @@ namespace CafeCashier.Views
             _target = target;
             _which = kind == PadKind.Number ? "numpad" : "keyboard";
             _scale = kind == PadKind.Number ? TouchSettings.NumpadScale : TouchSettings.KeyboardScale;
+            _scale = Math.Min(_scale, TouchSettings.MaxScale(kind == PadKind.Number));
             _latin = SettingsRepo.Get("touch_keyboard_latin", "0") == "1";
 
             WindowStyle = WindowStyle.None;
@@ -75,6 +76,26 @@ namespace CafeCashier.Views
 
             Build();
             PlaceAwayFromTarget();
+
+            // A different monitor or a DPI change moves the ceiling under us: re-fit and keep
+            // the pad where it was, rather than leaving half of it off the screen.
+            SystemParameters.StaticPropertyChanged += (s2, e2) =>
+            {
+                try
+                {
+                    var max = TouchSettings.MaxScale(_kind == PadKind.Number);
+                    if (_scale <= max) return;
+                    _scale = max;
+                    var left = Left;
+                    var top = Top;
+                    Content = null;
+                    Build();
+                    UpdateLayout();
+                    Left = left;
+                    Top = top;
+                }
+                catch { }
+            };
         }
 
         private Brush Res(string key, Color fallback)
@@ -201,7 +222,8 @@ namespace CafeCashier.Views
         private void Resize(double delta)
         {
             if (TouchSettings.Locked) return;
-            _scale = Math.Min(1.8, Math.Max(0.8, _scale + delta));
+            var ceiling = TouchSettings.MaxScale(_kind == PadKind.Number);
+            _scale = Math.Min(ceiling, Math.Max(0.8, _scale + delta));
             if (_kind == PadKind.Number) TouchSettings.NumpadScale = _scale;
             else TouchSettings.KeyboardScale = _scale;
 
