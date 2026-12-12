@@ -412,6 +412,11 @@ namespace CafeCashier
                 SavePng(ReceiptRenderer.Render(receipt), Path.Combine(dir, "07-receipt.png"));
                 SavePng(ReceiptRenderer.RenderProbe(), Path.Combine(dir, "08-probe.png"));
                 SavePng(ReceiptRenderer.Render(BuildStressReceipt()), Path.Combine(dir, "09-test-receipt.png"));
+                var taxed = BuildStressReceipt();
+                taxed.TaxRate = 14m;
+                taxed.Tax = Math.Round((taxed.Subtotal - taxed.Discount) * 0.14m, 2);
+                taxed.Total = taxed.Subtotal - taxed.Discount + taxed.Tax;
+                SavePng(ReceiptRenderer.Render(taxed), Path.Combine(dir, "10-receipt-tax.png"));
 
                 Line("rendered to " + dir);
                 File.WriteAllText(Path.Combine(dir, "render.log"), Log.ToString(), Encoding.UTF8);
@@ -1955,6 +1960,13 @@ namespace CafeCashier
                 v.LoadValues();
                 v.LoadPrinters();
                 v.ShowTabForRender(1);
+                return v;
+            }, 1024, 768);
+            RenderAtSize(dir, suffix, "63-1024-settings-sales", delegate
+            {
+                var v = new SettingsView();
+                v.LoadValues();
+                v.ShowTabForRender(2);
                 return v;
             }, 1024, 768);
             RenderAtSize(dir, suffix, "62-1024-settings-appearance", delegate
