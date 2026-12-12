@@ -358,6 +358,37 @@ namespace CafeCashier.Data
         }
     }
 
+    public class KitchenTicket
+    {
+        public string TableId { get; set; }
+        public string TableName { get; set; }
+        public List<KitchenLine> Lines { get; set; }
+        public string State { get; set; }
+        public DateTime OpenedAt { get; set; }
+
+        public int AgeMinutes
+        {
+            get { return (int)Math.Max(0, (DateTime.Now - OpenedAt).TotalMinutes); }
+        }
+
+        public string StateLabel
+        {
+            get
+            {
+                if (State == "preparing") return "تحت التحضير";
+                if (State == "ready") return "جاهز";
+                if (State == "served") return "تم التسليم";
+                return "جديد";
+            }
+        }
+
+        public KitchenTicket()
+        {
+            Lines = new List<KitchenLine>();
+            State = "new";
+        }
+    }
+
     /// <summary>
     /// The kitchen's view of the open order lines: what is waiting, what is being made and what is
     /// ready to carry out. Marking a line never touches money or stock; it only moves the line along.
@@ -394,6 +425,64 @@ namespace CafeCashier.Data
         public static int NewCount()
         {
             return Db.ScalarInt("SELECT COUNT(*) FROM order_lines WHERE COALESCE(state, 'new') = 'new'");
+        }
+
+        /// <summary>
+        /// One ticket per table: everything still open on that table, oldest first. The kitchen works
+        /// per ticket, not per line, so one tap moves the whole order on.
+        /// </summary>
+        public static List<KitchenTicket> Tickets()
+        {
+            var lines = Open();
+            var order = new List<string>();
+            var grouped = new Dictionary<string, List<KitchenLine>>();
+            foreach (var line in lines)
+            {
+                var key = string.IsNullOrEmpty(line.TableId) ? "?" : line.TableId;
+                List<KitchenLine> bucket;
+                if (!grouped.TryGetValue(key, out bucket))
+                {
+                    bucket = new List<KitchenLine>();
+                    grouped[key] = bucket;
+                    order.Add(key);
+                }
+                bucket.Add(line);
+            }
+
+            var tickets = new List<KitchenTicket>();
+            foreach (var key in order)
+            {
+                var bucket = grouped[key];
+                var ticket = new KitchenTicket
+                {
+                    TableId = key,
+                    TableName = string.IsNullOrEmpty(bucket[0].TableName) ? "بدون ترابيزة" : bucket[0].TableName,
+                    Lines = bucket,
+                    OpenedAt = bucket[0].CreatedAt
+                };
+                // The ticket is only as far along as its slowest line.
+                var rank = 3;
+                foreach (var line in bucket)
+                {
+                    var r = Array.IndexOf(States, string.IsNullOrEmpty(line.State) ? "new" : line.State);
+                    if (r >= 0 && r < rank) rank = r;
+                }
+                ticket.State = States[rank];
+                tickets.Add(ticket);
+            }
+
+            // Newest ticket on top: a fresh order lands where the cook is already looking.
+            tickets.Sort(delegate (KitchenTicket a, KitchenTicket b) { return b.OpenedAt.CompareTo(a.OpenedAt); });
+            return tickets;
+        }
+
+        /// <summary>Moves every line of a ticket to the next state in one go.</summary>
+        public static void AdvanceTicket(string tableId, string toState)
+        {
+            if (string.IsNullOrEmpty(tableId)) throw new InvalidOperationException("اختر طلباً أولاً");
+            if (Array.IndexOf(States, toState) < 0) throw new InvalidOperationException("حالة غير معروفة: " + toState);
+            Db.Exec("UPDATE order_lines SET state = @p0, state_at = @p1 WHERE table_id = @p2 AND COALESCE(state, 'new') <> 'served'",
+                toState, DateTime.Now, tableId);
         }
 
         public static void SetState(string lineId, string state)
