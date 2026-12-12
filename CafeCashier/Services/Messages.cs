@@ -15,6 +15,9 @@ namespace CafeCashier.Services
     /// </summary>
     public static class Messages
     {
+        /// <summary>The word on a dialog that only acknowledges something, never a decision.</summary>
+        public const string AckText = "تمام";
+
         public static void Success(string title, string text) { Show(DialogKind.Success, title, text); }
         public static void Error(string title, string text) { Show(DialogKind.Error, title, text); }
         public static void Warn(string title, string text) { Show(DialogKind.Warning, title, text); }
@@ -30,14 +33,23 @@ namespace CafeCashier.Services
             return Ask(title, text, "تأكيد", "إلغاء");
         }
 
+        /// <summary>
+        /// The words of a delete question, kept in one place so a test can check that a deletion
+        /// never talks about saving.
+        /// </summary>
+        public static string DeleteQuestion(string what)
+        {
+            return "حذف " + what + " نهائياً؟ لا يمكن الرجوع بعد الحذف.";
+        }
+
         public static bool ConfirmDelete(string what)
         {
-            return Ask("تأكيد الحذف", "حذف " + what + " نهائياً؟", "حذف", "إلغاء");
+            return Ask("تأكيد الحذف", DeleteQuestion(what), "حذف", "إلغاء");
         }
 
         private static void Show(DialogKind kind, string title, string text)
         {
-            try { AppDialog.Ask(Owner(), kind, title, text, "تم", "إلغاء", false); }
+            try { AppDialog.Ask(Owner(), kind, title, text, AckText, "إلغاء", false); }
             catch { }
         }
 
