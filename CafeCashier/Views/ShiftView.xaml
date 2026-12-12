@@ -64,7 +64,7 @@
 
                         <TextBlock Text="إغلاق الوردية" Style="{StaticResource H2}" Margin="0,0,0,10" />
                         <TextBlock Text="النقدية المعدودة فعلياً في الدرج" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                        <TextBox x:Name="CountedBox" Height="40" VerticalContentAlignment="Center" Text="0" Margin="0,0,0,8" TextChanged="CountedBox_TextChanged" />
+                        <TextBox x:Name="CountedBox" Height="40" VerticalContentAlignment="Center" Tag="num" Margin="0,0,0,8" TextChanged="CountedBox_TextChanged" />
                         <TextBlock x:Name="DifferenceText" Style="{StaticResource Muted}" Margin="0,0,0,14" Text="" />
                         <Button Content="إغلاق الوردية" Style="{StaticResource PrimaryButton}" Padding="30,12" HorizontalAlignment="Left" Click="CloseShift_Click" />
                     </StackPanel>
@@ -76,18 +76,27 @@
                     <TextBlock Text="حركة الخزنة" Style="{StaticResource H2}" Margin="0,0,0,4" />
                     <TextBlock Text="إيداع أو سحب نقدي من الدرج مع تسجيل السبب." Style="{StaticResource Muted}" Margin="0,0,0,16" />
 
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="السبب" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="1" Text="المبلغ" Style="{StaticResource Muted}" FontSize="12" />
+                    </Grid>
+
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="140" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="MoveReasonBox" Grid.Column="0" Height="40" VerticalContentAlignment="Center" Margin="0,0,10,0" />
-                        <TextBox x:Name="MoveAmountBox" Grid.Column="1" Height="40" VerticalContentAlignment="Center" Text="0" />
+                        <TextBox x:Name="MoveReasonBox" Grid.Column="0" Height="40" VerticalContentAlignment="Center" Margin="0,0,10,0" Tag="text" />
+                        <TextBox x:Name="MoveAmountBox" Grid.Column="1" Height="40" VerticalContentAlignment="Center" Tag="num" TextChanged="MoveAmountBox_TextChanged" />
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-                        <Button Content="إيداع نقدي" Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="CashIn_Click" />
-                        <Button Content="سحب نقدي" Style="{StaticResource GhostButton}" Click="CashOut_Click" />
+                        <Button x:Name="CashInButton" Content="إيداع نقدي" Style="{StaticResource GhostButton}" Margin="0,0,8,0" IsEnabled="False" Click="CashIn_Click" />
+                        <Button x:Name="CashOutButton" Content="سحب نقدي" Style="{StaticResource GhostButton}" IsEnabled="False" Click="CashOut_Click" />
                     </StackPanel>
 
                     <TextBlock Text="الحركات المسجلة" Style="{StaticResource Muted}" Margin="0,0,0,8" />
