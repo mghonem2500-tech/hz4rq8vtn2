@@ -305,6 +305,8 @@ namespace CafeCashier.Views
             SettleTargetText.Text = string.IsNullOrEmpty(tableName) ? "بيع مباشر بدون ترابيزة" : "إغلاق " + tableName;
         }
 
+        private DateTime _tableOpenedAt = DateTime.Now;
+
         private List<OrderLine> CurrentLines()
         {
             if (_mode == DirectMode) return _counterCart;
@@ -371,6 +373,7 @@ namespace CafeCashier.Views
         private void Table_Click(object sender, RoutedEventArgs e)
         {
             var id = (sender as Button).Tag as string;
+            if (!string.Equals(id, _tableId, StringComparison.Ordinal)) _tableOpenedAt = DateTime.Now;
             _tableId = id;
             _shownTotal = string.IsNullOrEmpty(id) ? 0m : OrderRepo.Total(id);
             RefreshTables();
@@ -385,6 +388,7 @@ namespace CafeCashier.Views
             var first = TableRepo.Statuses().FirstOrDefault(t => t.IsOccupied && t.OrderCount > 0);
             if (first != null)
             {
+                _tableOpenedAt = DateTime.Now;
                 _tableId = first.Table.Id;
                 _shownTotal = OrderRepo.Total(_tableId);
             }
@@ -596,9 +600,13 @@ namespace CafeCashier.Views
         {
             if (_mode == TableMode && !string.IsNullOrEmpty(_tableId))
             {
-                if (!Messages.Confirm("إلغاء الفاتورة", "إلغاء كل أصناف الترابيزة؟")) return;
-                OrderRepo.Clear(_tableId);
-                _shownTotal = 0m;
+                var table = TableRepo.Get(_tableId);
+                var name = table != null ? table.Name : "الترابيزة";
+                if (!Messages.Confirm("إلغاء الأصناف اللي اتضافت",
+                        "هيشيل الأصناف اللي اتضافت على " + name + " بعد ما فتحتها. اللي كان عليها قبل كده هيفضل زي ما هو.",
+                        "شيل اللي اتضاف", "رجوع")) return;
+                OrderRepo.ClearAddedSince(_tableId, _tableOpenedAt);
+                _shownTotal = OrderRepo.Total(_tableId);
             }
             else if (_mode == DirectMode)
             {
