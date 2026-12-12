@@ -360,6 +360,7 @@ namespace CafeCashier
                     RenderConsumption(dir, suffix);
                     RenderLogs(dir, suffix);
                     RenderStockLog(dir, suffix);
+                    RenderSales(dir, suffix);
                     RenderQuickCount(dir, suffix);
                     RenderInventoryTabs(dir, suffix);
                     RenderItemTabs(dir, suffix);
@@ -921,6 +922,17 @@ namespace CafeCashier
             var view = new StockLogView();
             view.Refresh();
             RenderElement(view, Path.Combine(dir, "72-1024-stocklog" + suffix + ".png"), 1024, 768);
+        }
+
+        private static void RenderSales(string dir, string suffix)
+        {
+            var view = new SalesView();
+            view.Refresh();
+            var today = BusinessDate.Key();
+            var pageTotal = SalesBook.Invoices(today, today).Sum(i => i.Total);
+            var rawTotal = Db.ScalarDecimal("SELECT COALESCE(SUM(line_total - discount + tax_added), 0) FROM sales WHERE business_date = @p0", today);
+            Check("the sales page total equals the sales rows it groups", pageTotal == rawTotal);
+            RenderElement(view, Path.Combine(dir, "74-1024-sales" + suffix + ".png"), 1024, 768);
         }
 
         private static void RenderQuickCount(string dir, string suffix)
