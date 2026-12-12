@@ -27,6 +27,24 @@
                             <TextBlock Text="العملة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                             <TextBox x:Name="CurrencyBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
 
+                            <TextBlock Text="لوجو النشاط" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="52" Height="52" CornerRadius="12" Background="{DynamicResource SurfaceAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" Margin="0,0,10,0" ClipToBounds="True">
+                                    <Image x:Name="LogoPreview" Stretch="Uniform" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <Button Content="اختيار صورة" Style="{StaticResource GhostButton}" Padding="12,6"
+                                            HorizontalAlignment="Right" Click="PickLogo_Click" />
+                                    <Button Content="مسح اللوجو" Style="{StaticResource GhostButton}" Padding="12,6" Margin="0,6,0,0"
+                                            Foreground="{DynamicResource DangerBrush}" HorizontalAlignment="Right" Click="ClearLogo_Click" />
+                                </StackPanel>
+                            </Grid>
+
                             <TextBlock Text="رسالة أسفل الفاتورة" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                             <TextBox x:Name="FooterBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,12" />
 
@@ -50,6 +68,7 @@
 
                             <CheckBox x:Name="BackupCheck" Content="نسخة احتياطية تلقائية يومياً" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
                             <CheckBox x:Name="NegativeStockCheck" Content="السماح بالبيع بدون رصيد في المخزون" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
+                            <CheckBox x:Name="LoyaltyCheck" Content="تشغيل نظام نقاط العملاء" Foreground="{DynamicResource TextBrush}" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
 
