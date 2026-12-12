@@ -93,16 +93,28 @@ namespace CafeCashier.Data
                         else throw new InvalidOperationException("دفعة المورد المرتبطة بهذا المصروف غير موجودة، لم يتم حذف شيء.");
                     }
 
-                    var moves = 0;
-                    using (var cmd = Db.Cmd(conn, "DELETE FROM treasury_moves WHERE payment_id = @p0", row.SupplierPaymentId))
-                        moves = cmd.ExecuteNonQuery();
-                    if (moves != 1) throw new InvalidOperationException("حركة الخزنة المرتبطة بهذه الدفعة غير موجودة، لم يتم حذف شيء.");
+                    // history stays append-only: the outflow line stays where it is and a reversing
+                    // inflow line is added, so a closed shift's figures never change underneath him
+                    string originalMove = null;
+                    using (var cmd = Db.Cmd(conn, "SELECT id FROM treasury_moves WHERE payment_id = @p0 AND kind = 'out' ORDER BY created_at LIMIT 1", row.SupplierPaymentId))
+                    using (var reader = cmd.ExecuteReader())
+                        if (reader.Read()) originalMove = Db.S(reader, "id");
+                    if (originalMove == null) throw new InvalidOperationException("حركة الخزنة المرتبطة بهذه الدفعة غير موجودة، لم يتم حذف شيء.");
+
+                    var supplier = supplierId == null ? null : SupplierRepo.Get(supplierId);
+                    var supplierName = supplier == null ? "" : supplier.Name;
+                    using (var cmd = Db.Cmd(conn, @"INSERT INTO treasury_moves(id, kind, amount, reason, business_date, created_at, payment_id, reversal_of)
+                                                    VALUES(@p0, 'in', @p1, @p2, @p3, @p4, @p5, @p6)",
+                        "trs_" + Guid.NewGuid().ToString("N").Substring(0, 12), paid,
+                        "عكس دفعة مورد " + supplierName + " — إرجاع المبلغ إلى الخزنة",
+                        BusinessDate.Key(), DateTime.Now, row.SupplierPaymentId, originalMove))
+                        cmd.ExecuteNonQuery();
+
                     using (var cmd = Db.Cmd(conn, "DELETE FROM supplier_payments WHERE id = @p0", row.SupplierPaymentId))
                         cmd.ExecuteNonQuery();
 
-                    var supplier = supplierId == null ? null : SupplierRepo.Get(supplierId);
-                    said += " وعُكست دفعة المورد " + (supplier == null ? "" : supplier.Name + " ") + "بمبلغ " + Money.Format(paid)
-                          + "، وعاد المبلغ إلى الخزنة الرئيسية، وزادت مديونية المورد بنفس المبلغ";
+                    said += " وعُكست دفعة المورد " + supplierName + " بمبلغ " + Money.Format(paid)
+                          + "، وأُضيفت حركة إرجاع للمبلغ في الخزنة الرئيسية وبقيت حركة الصرف الأصلية، وزادت مديونية المورد بنفس المبلغ";
                 }
 
                 using (var cmd = Db.Cmd(conn, "DELETE FROM expenses WHERE id = @p0", expenseId))
