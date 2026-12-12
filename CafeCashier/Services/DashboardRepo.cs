@@ -34,11 +34,13 @@ namespace CafeCashier.Services
             public int LongestTableMinutes { get; set; }
             public int RentalsRunning { get; set; }
             public int RentalAccrued { get; set; }
+            public int OldestRentalMinutes { get; set; }
 
             public List<NameQty> TopByQuantity { get; set; }
             public List<NameQty> TopByValue { get; set; }
             public List<NameQty> SlowMovers { get; set; }
             public List<NameQty> BestHours { get; set; }
+            public List<NameQty> Hourly { get; set; }
 
             public List<NameQty> LowStock { get; set; }
             public List<NameQty> OutOfStock { get; set; }
@@ -56,6 +58,7 @@ namespace CafeCashier.Services
                 TopByValue = new List<NameQty>();
                 SlowMovers = new List<NameQty>();
                 BestHours = new List<NameQty>();
+                Hourly = new List<NameQty>();
                 LowStock = new List<NameQty>();
                 OutOfStock = new List<NameQty>();
                 RunningOut = new List<string>();
@@ -126,7 +129,9 @@ namespace CafeCashier.Services
                     if (status.ActiveRental != null)
                     {
                         snapshot.RentalsRunning++;
-                        snapshot.RentalAccrued += (int)Math.Max(0, (DateTime.Now - status.ActiveRental.StartTime).TotalMinutes);
+                        var running = (int)Math.Max(0, (DateTime.Now - status.ActiveRental.StartTime).TotalMinutes);
+                        snapshot.RentalAccrued += running;
+                        if (running > snapshot.OldestRentalMinutes) snapshot.OldestRentalMinutes = running;
                     }
                 }
             }
@@ -157,11 +162,18 @@ namespace CafeCashier.Services
                     DateTime.Now.AddDays(-7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                 snapshot.SlowMovers = slow;
 
+                // the whole day, hour by hour, so the chart and the "strongest hour" line come from
+                // one series and cannot disagree
                 var hours = Db.Query(@"SELECT substr(closed_at, 12, 2) AS hr, SUM(line_total - discount) AS total
                                        FROM sales WHERE business_date = @p0
-                                       GROUP BY hr ORDER BY total DESC LIMIT 3",
+                                       GROUP BY hr ORDER BY hr",
                     r => new NameQty { Name = Db.S(r, "hr"), Value = Db.D(r, "total") }, today);
-                snapshot.BestHours = hours;
+                snapshot.Hourly = hours;
+
+                var ranked = new List<NameQty>(hours);
+                ranked.Sort(delegate (NameQty a, NameQty b) { return b.Value.CompareTo(a.Value); });
+                if (ranked.Count > 3) ranked = ranked.GetRange(0, 3);
+                snapshot.BestHours = ranked;
             }
             catch { }
 
@@ -229,6 +241,17 @@ namespace CafeCashier.Services
             return snapshot;
         }
 
+        /// <summary>
+        /// An hour as a cashier says it: 2 صباحاً, 1 بعد الظهر, 11 بالليل.
+        /// </summary>
+        public static string HourLabel(int hour)
+        {
+            var suffix = hour < 12 ? "صباحاً" : (hour < 18 ? "بعد الظهر" : "بالليل");
+            var shown = hour % 12;
+            if (shown == 0) shown = 12;
+            return "الساعة " + shown.ToString(CultureInfo.InvariantCulture) + " " + suffix;
+        }
+
         private static void BuildInsights(Snapshot s)
         {
             var money = CultureInfo.InvariantCulture;
@@ -260,12 +283,11 @@ namespace CafeCashier.Services
 
             if (s.BestHours.Count > 0)
             {
-                var hour = s.BestHours[0].Name;
                 int parsed;
-                if (int.TryParse(hour, out parsed))
+                if (int.TryParse(s.BestHours[0].Name, out parsed))
                 {
-                    s.Insights.Add("أقوى ساعة في اليوم لحد الآن هي الساعة "
-                        + parsed.ToString(money) + " بمبيعات " + Money.Format(s.BestHours[0].Value) + " جنيه.");
+                    s.Insights.Add("أقوى ساعة في اليوم لحد الآن هي " + HourLabel(parsed)
+                        + " بمبيعات " + Money.Format(s.BestHours[0].Value) + " جنيه.");
                 }
             }
 
@@ -302,8 +324,17 @@ namespace CafeCashier.Services
 
             if (s.RentalsRunning > 0)
             {
-                s.Insights.Add("فيه " + s.RentalsRunning.ToString(money) + " إيجار شغال الآن بمتوسط "
-                    + (s.RentalAccrued / Math.Max(1, s.RentalsRunning)).ToString(money) + " دقيقة.");
+                var average = s.RentalAccrued / Math.Max(1, s.RentalsRunning);
+                if (average < 1)
+                {
+                    s.Insights.Add("فيه " + s.RentalsRunning.ToString(money) + " إيجار شغال الآن، أقدمهم ابتدى من "
+                        + Math.Max(1, s.OldestRentalMinutes).ToString(money) + " دقيقة.");
+                }
+                else
+                {
+                    s.Insights.Add("فيه " + s.RentalsRunning.ToString(money) + " إيجار شغال الآن بمتوسط "
+                        + average.ToString(money) + " دقيقة.");
+                }
             }
 
             if (!s.ShiftOpen)
