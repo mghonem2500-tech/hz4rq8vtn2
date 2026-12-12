@@ -14,7 +14,11 @@
     <Color x:Key="DangerColor">#FFB23C2A</Color>
     <Color x:Key="InfoColor">#FF2F6690</Color>
 
-    <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgColor}" />
+    <!-- The page itself is a faint gradient, so a translucent card has something to be glass over. -->
+    <LinearGradientBrush x:Key="BgBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFF9F5EE" Offset="0" />
+        <GradientStop Color="#FFF1EADB" Offset="1" />
+    </LinearGradientBrush>
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
     <SolidColorBrush x:Key="BorderBrush2" Color="{StaticResource BorderColor}" />
@@ -35,21 +39,23 @@
 
 
     <!-- ===== Glass =====
-         A translucent surface, a soft brass edge and a single highlight line. No blur: these are
-         plain brushes, so the glass look costs the same as a flat one. -->
-    <SolidColorBrush x:Key="GlassCardBrush" Color="#CCFFFFFF" />
-    <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#66B98A2E" Offset="0" />
-        <GradientStop Color="#00B98A2E" Offset="0.55" />
-        <GradientStop Color="#66B98A2E" Offset="1" />
+         A translucent, top-lit surface: the fill itself runs from a bright sheen at the top edge
+         down to the body tint, so the highlight is part of the brush instead of an extra element.
+         A brass hairline edge with a brighter top stop. No blur anywhere: these are plain brushes,
+         so the glass look costs exactly what a flat one costs. -->
+    <LinearGradientBrush x:Key="GlassCardBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#59FFFFFF" Offset="0" />
+        <GradientStop Color="#B8FFFFFF" Offset="0.18" />
+        <GradientStop Color="#B8FFFFFF" Offset="1" />
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="SheenBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#33FFFFFF" Offset="0" />
-        <GradientStop Color="#00FFFFFF" Offset="1" />
+    <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#B3B98A2E" Offset="0" />
+        <GradientStop Color="#4DB98A2E" Offset="1" />
     </LinearGradientBrush>
+    <SolidColorBrush x:Key="SheenBrush" Color="#59FFFFFF" />
     <SolidColorBrush x:Key="TransparentBrush" Color="#00000000" />
 
-    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFFFF" />
+<SolidColorBrush x:Key="CardBrush" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="CardEdgeBrush" Color="{StaticResource BorderColor}" />
 
 </ResourceDictionary>
