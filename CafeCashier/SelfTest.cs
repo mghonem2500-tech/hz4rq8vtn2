@@ -909,16 +909,27 @@ namespace CafeCashier
 
             Check("pads carry digits", arabic.Contains("0") && arabic.Contains("9") && latin.Contains("0") && latin.Contains("9"));
 
+            // A real field has the caret at the end while the pad is open, so the check types the
+            // same way: after every key the caret sits behind the last character.
             var box = new TextBox();
             var pad = new OnScreenInput(OnScreenInput.PadKind.Text, box);
-            foreach (var c in "طاولة") pad.TypeForTest(c.ToString());
+            foreach (var c in "طاولة")
+            {
+                box.CaretIndex = box.Text.Length;
+                pad.TypeForTest(c.ToString());
+            }
             Check("pad types a whole word", box.Text == "طاولة", "got=" + box.Text);
+            box.CaretIndex = box.Text.Length;
             pad.TypeForTest("⌫");
             Check("pad backspace works", box.Text == "طاول", "got=" + box.Text);
 
             var digits = new TextBox();
             var numpad = new OnScreenInput(OnScreenInput.PadKind.Number, digits);
-            foreach (var c in "1250") numpad.TypeForTest(c.ToString());
+            foreach (var c in "1250")
+            {
+                digits.CaretIndex = digits.Text.Length;
+                numpad.TypeForTest(c.ToString());
+            }
             Check("numpad types digits", digits.Text == "1250", "got=" + digits.Text);
         }
 
