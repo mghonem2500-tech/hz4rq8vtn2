@@ -104,7 +104,7 @@ namespace CafeCashier.Data
 
             if (month.Invoices == 0 && month.Sales == 0m)
             {
-                lines.Add("الشهر ده مفيهوش مبيعات متسجلة، فمفيش حاجة أقولها عنه.");
+                lines.Add("لا توجد مبيعات مسجلة لهذا الشهر، فلا شيء يُقال عنه.");
                 return lines;
             }
 
@@ -119,13 +119,13 @@ namespace CafeCashier.Data
                 var percent = Math.Abs(change) * 100m / previous.Sales;
                 lines.Add(change >= 0m
                     ? "المبيعات زادت عن " + previous.Label + " بـ " + Money.FormatWithCurrency(change)
-                      + "، يعني " + percent.ToString("0.#", CultureInfo.InvariantCulture) + "% أكتر."
+                      + "، يعني " + percent.ToString("0.#", CultureInfo.InvariantCulture) + "% أكثر."
                     : "المبيعات قلت عن " + previous.Label + " بـ " + Money.FormatWithCurrency(-change)
                       + "، يعني " + percent.ToString("0.#", CultureInfo.InvariantCulture) + "% أقل.");
             }
             else if (previous != null && previous.Sales == 0m && month.Sales > 0m)
             {
-                lines.Add("الشهر اللي فات (" + previous.Label + ") ماكانش فيه مبيعات، فمفيش مقارنة تتقال.");
+                lines.Add("الشهر اللي فات (" + previous.Label + ") لم تكن هناك مبيعات، فلا توجد مقارنة.");
             }
 
             var spent = month.Purchases + month.Expenses;
@@ -136,7 +136,7 @@ namespace CafeCashier.Data
 
             lines.Add(month.Gross >= 0m
                 ? "فضل بعد المشتريات والمصروفات " + Money.FormatWithCurrency(month.Gross) + "."
-                : "الصافي بالسالب " + Money.FormatWithCurrency(-month.Gross) + "، يعني الشهر صرف أكتر ما دخل.");
+                : "الصافي بالسالب " + Money.FormatWithCurrency(-month.Gross) + "، أي أن مصروف الشهر أكثر مما دخل.");
 
             if (month.Discounts > 0m && month.Sales > 0m)
             {
@@ -163,7 +163,7 @@ namespace CafeCashier.Data
             }
             else
             {
-                lines.Add("مفيش وردية مقفولة الشهر ده، فالدرج لسه مااتحاسبش عليه.");
+                lines.Add("لا توجد وردية مقفولة هذا الشهر، ولم تتم تسوية الدرج بعد.");
             }
 
             return lines;
