@@ -37,6 +37,10 @@
                                 </svc:ResponsivePanel>
                                 <TextBlock Text="رسالة أسفل الفاتورة" Style="{StaticResource Muted}" Margin="0,16,0,6" />
                                 <TextBox x:Name="FooterBox" Height="38" VerticalContentAlignment="Center" />
+                                <TextBlock Text="سطر تحت رسالة الشكر" Style="{StaticResource Muted}" Margin="0,16,0,6" />
+                                <TextBox x:Name="VendorLineBox" Height="38" VerticalContentAlignment="Center" />
+                                <CheckBox x:Name="VendorLineCheck" Content="اطبع السطر ده في آخر الفاتورة"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
 
