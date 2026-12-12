@@ -274,6 +274,7 @@ namespace CafeCashier
                 CheckKitchen(shift);
                 CheckSupplierAccount(shift);
                 CheckLiquidity();
+                CheckPayroll();
                 CheckCashTransfer(shift);
                 CheckMonthlyReport(shift);
                 CheckLineRemove(shift);
@@ -354,6 +355,7 @@ namespace CafeCashier
                     RenderSupplierTabs(dir, suffix);
                     RenderPurchaseTabs(dir, suffix);
                     RenderTreasuryTabs(dir, suffix);
+                    RenderStaffTabs(dir, suffix);
 
                     var tables = new TablesView();
                     tables.Build();
@@ -804,6 +806,32 @@ namespace CafeCashier
         }
 
         /// <summary>All seven settings tabs at 1024x768, so the tidying can be judged tab by tab.</summary>
+        /// <summary>
+        /// A salary and an advance are money handed over: each writes its payroll row and its outflow
+        /// from the main treasury in one transaction, and both are findable in the payroll log.
+        /// </summary>
+        private static void CheckPayroll()
+        {
+            var user = UserRepo.All(false).FirstOrDefault();
+            Check("a payroll run needs an employee", user != null);
+            if (user == null) return;
+
+            var treasuryBefore = TreasuryRepo.Balance();
+            var salaryId = PayrollRepo.Add(user.Id, "salary", 200m, "راتب اختبار");
+            CheckMoney("a salary leaves the main treasury", treasuryBefore - TreasuryRepo.Balance(), 200m);
+            Check("a salary is in the payroll log", PayrollRepo.Recent(10).Any(p => p.Id == salaryId));
+            Check("a salary is written in the audit log", AuditRepo.Recent("staff", 5).Any(a => a.Action == "salary"));
+
+            PayrollRepo.Add(user.Id, "advance", 50m, "سلفة اختبار");
+            CheckMoney("an advance leaves the main treasury too", treasuryBefore - TreasuryRepo.Balance(), 250m);
+
+            var refused = false;
+            try { PayrollRepo.Add(user.Id, "salary", 0m, "اختبار"); }
+            catch (InvalidOperationException) { refused = true; }
+            Check("a payroll run of nothing is refused", refused);
+            CheckMoney("a refused payroll run moves nothing", treasuryBefore - TreasuryRepo.Balance(), 250m);
+        }
+
         private static void RenderSupplierTabs(string dir, string suffix)        {
             for (var i = 0; i < 3; i++)
             {
@@ -823,6 +851,17 @@ namespace CafeCashier
                 view.Refresh();
                 view.PurchaseTabs.SelectedIndex = i;
                 RenderElement(view, Path.Combine(dir, "63-1024-purchase-" + (i + 1) + suffix + ".png"), 1024, 768);
+            }
+        }
+
+        private static void RenderStaffTabs(string dir, string suffix)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var view = new StaffView();
+                view.Refresh();
+                view.StaffTabs.SelectedIndex = i;
+                RenderElement(view, Path.Combine(dir, "65-1024-staff-" + (i + 1) + suffix + ".png"), 1024, 768);
             }
         }
 
