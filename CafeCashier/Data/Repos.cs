@@ -148,7 +148,7 @@ namespace CafeCashier.Data
             {
                 var detail = stopped > 0
                     ? active + " شغالة و" + stopped + " موقوفة"
-                    : active + " ترابيزة";
+                    : ArabicWords.Tables(active);
                 throw new InvalidOperationException("القسم فيه " + detail + ". انقلها لقسم آخر من زرار تعديل الترابيزة الأول.");
             }
             Db.Exec("DELETE FROM sections WHERE name = @p0", name);
