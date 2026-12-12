@@ -1734,6 +1734,9 @@ namespace CafeCashier
             if (active == null) active = ShiftRepo.Open("تحويل اختبار", 0m);
             ShiftRepo.AddMove(active.ShiftId, "in", 500m, "رصيد اختبار");
 
+            // the treasury must be able to hand money back for this test to mean anything
+            if (TreasuryRepo.Balance() < 500m) TreasuryRepo.Add("in", 500m - TreasuryRepo.Balance(), "رأس مال اختبار");
+
             var drawerBefore = ShiftRepo.Totals(active).ExpectedDrawer;
             var treasuryBefore = TreasuryRepo.Balance();
 
