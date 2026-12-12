@@ -285,6 +285,24 @@ CREATE TABLE IF NOT EXISTS manager_receipts (
     user_name TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS consumption_limits (
+    user_id TEXT PRIMARY KEY,
+    daily_limit REAL NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS consumption (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    material_id TEXT,
+    material_name TEXT,
+    qty REAL NOT NULL DEFAULT 0,
+    unit TEXT,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    total REAL NOT NULL DEFAULT 0,
+    business_date TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id TEXT PRIMARY KEY,
     at TEXT NOT NULL,
