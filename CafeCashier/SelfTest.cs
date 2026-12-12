@@ -428,6 +428,8 @@ namespace CafeCashier
             login.Prepare();
             RenderWindowContent(login, 820, 500, Path.Combine(dir, "31-login-" + suffix + ".png"));
 
+            RenderDialogs(dir, suffix);
+
             var numpad = new OnScreenInput(OnScreenInput.PadKind.Number, null);
             var numpadRoot = numpad.Content as FrameworkElement;
             if (numpadRoot != null)
@@ -1082,6 +1084,26 @@ namespace CafeCashier
             var view = build();
             RenderElement(view, Path.Combine(dir, name + suffix + ".png"), width, height);
             File.AppendAllText(Path.Combine(dir, "render.log"), "PASS size render " + name + suffix + " at " + width + "x" + height + Environment.NewLine);
+        }
+
+        private static void RenderDialogs(string dir, string suffix)
+        {
+            var kinds = new[]
+            {
+                new object[] { DialogKind.Success, "تم الحفظ", "تم حفظ الفاتورة وإضافتها إلى حساب اليوم.", false, "50-dialog-success" },
+                new object[] { DialogKind.Error, "تعذر الحفظ", "الترابيزة اتغيرت من جهاز آخر. حدّث الشاشة ثم أعد المحاولة.", false, "51-dialog-error" },
+                new object[] { DialogKind.Question, "تأكيد الحذف", "حذف الصنف نهائياً؟ لا يمكن الرجوع بعد الحفظ.", true, "52-dialog-question" }
+            };
+
+            foreach (var kind in kinds)
+            {
+                var dialog = new AppDialog();
+                dialog.PrepareForRender((DialogKind)kind[0], (string)kind[1], (string)kind[2], (bool)kind[3]);
+                var root = dialog.Content as FrameworkElement;
+                if (root == null) continue;
+                dialog.Content = null;
+                RenderElement(root, Path.Combine(dir, (string)kind[4] + suffix + ".png"), 1024, 768);
+            }
         }
 
         private static void RenderNatural(FrameworkElement element, string path)
