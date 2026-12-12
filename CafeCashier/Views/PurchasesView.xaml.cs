@@ -62,6 +62,7 @@ namespace CafeCashier.Views
         private void BuildSupplierRows(List<Supplier> suppliers)
         {
             SupplierPanel.Children.Clear();
+            SupplierTitle.Text = suppliers.Count == 0 ? "الموردون" : "الموردون · " + suppliers.Count.ToString();
             if (suppliers.Count == 0)
             {
                 SupplierPanel.Children.Add(new TextBlock
