@@ -36,6 +36,9 @@ namespace CafeCashier.Services
         public long Size;
         public string Sha256;
 
+        /// <summary>The release folder this offer was read from, so the setup comes from the same place.</summary>
+        public string BaseUrl;
+
         public string PageUrl
         {
             get { return "https://github.com/" + AutoUpdate.Owner + "/" + AutoUpdate.Repo + "/releases/tag/v" + Version; }
@@ -43,7 +46,7 @@ namespace CafeCashier.Services
 
         public string DownloadUrl
         {
-            get { return "https://github.com/" + AutoUpdate.Owner + "/" + AutoUpdate.Repo + "/releases/latest/download/" + SetupName; }
+            get { return BaseUrl + SetupName; }
         }
     }
 
@@ -70,6 +73,9 @@ namespace CafeCashier.Services
 
         /// <summary>Set only by the build's own test switch: install without waiting for a quiet moment.</summary>
         public static bool Force { get; set; }
+
+        /// <summary>Set only by the build's own test switch, to read a release that is not yet the latest.</summary>
+        public static string ManifestOverride { get; set; }
 
         /// <summary>Set only by the build's own test switch: take the offer without a dialog.</summary>
         public static bool AutoAccept { get; set; }
@@ -149,12 +155,18 @@ namespace CafeCashier.Services
 
         public static UpdateOffer FetchOffer()
         {
+            var manifestUrl = string.IsNullOrEmpty(ManifestOverride) ? ManifestUrl : ManifestOverride;
+            var trusted = "https://github.com/" + Owner + "/" + Repo + "/releases/";
+            if (!manifestUrl.StartsWith(trusted, StringComparison.OrdinalIgnoreCase)) return null;
+            var cut = manifestUrl.LastIndexOf('/');
+            if (cut <= trusted.Length) return null;
+
             string json;
             using (var client = new HttpClient())
             {
                 client.Timeout = TimeSpan.FromSeconds(12);
                 client.DefaultRequestHeaders.Add("User-Agent", "CafeCashier/" + CurrentVersion);
-                json = client.GetStringAsync(ManifestUrl).GetAwaiter().GetResult();
+                json = client.GetStringAsync(manifestUrl).GetAwaiter().GetResult();
             }
             if (string.IsNullOrWhiteSpace(json)) return null;
 
@@ -167,7 +179,14 @@ namespace CafeCashier.Services
             long size;
             if (!long.TryParse(sizeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out size)) return null;
 
-            var offer = new UpdateOffer { Version = version.Trim().TrimStart('v', 'V'), SetupName = setup.Trim(), Size = size, Sha256 = sha.Trim().ToLowerInvariant() };
+            var offer = new UpdateOffer
+            {
+                Version = version.Trim().TrimStart('v', 'V'),
+                SetupName = setup.Trim(),
+                Size = size,
+                Sha256 = sha.Trim().ToLowerInvariant(),
+                BaseUrl = manifestUrl.Substring(0, cut + 1)
+            };
 
             // The file has to be the one this version's release names, and nothing else: a manifest
             // that points anywhere else, or at a file too small or too large to be the program, is
