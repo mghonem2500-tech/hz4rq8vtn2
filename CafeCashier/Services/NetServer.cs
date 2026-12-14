@@ -526,7 +526,10 @@ namespace CafeCashier.Services
                     var frame = "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
                         "<title>frame</title><style>html,body{margin:0;padding:0;background:#0d0d0f}" +
                         "iframe{display:block;width:" + frameWidth + "px;height:" + frameHeight + "px;border:0}</style></head>" +
-                        "<body><iframe src=\"" + inner.Replace("&", "&amp;").Replace("\"", "&quot;") + "\"></iframe></body></html>";
+                        "<body><iframe id=\"till\" src=\"" + inner.Replace("&", "&amp;").Replace("\"", "&quot;") + "\"></iframe>" +
+                        "<script>setTimeout(function(){try{var w=document.getElementById('till').contentWindow;" +
+                        "document.title='frame w='+w.innerWidth+' doc='+w.document.documentElement.scrollWidth;}catch(e){document.title='frame blocked';}},1500);</script>" +
+                        "</body></html>";
                     WriteText(ctx, 200, "text/html; charset=utf-8", frame);
                     return;
                 }
