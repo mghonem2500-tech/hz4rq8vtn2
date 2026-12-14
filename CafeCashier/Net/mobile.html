@@ -149,6 +149,11 @@
     color:var(--muted);font-size:11.5px}
   #tabbar button .ic{font-size:19px;line-height:1}
   #tabbar button.on{color:var(--brassdeep);background:var(--surface2);font-weight:700}
+  #tab-pos{position:relative}
+  #tabPosBadge{display:none;position:absolute;top:4px;inset-inline-end:10px;min-width:18px;height:18px;
+    border-radius:999px;background:var(--brass);color:#fff;font-size:11px;font-weight:700;
+    align-items:center;justify-content:center;padding:0 5px;line-height:1}
+  #tabPosBadge.show{display:flex}
   html[data-theme="dark"] #tabbar button.on{color:var(--brass2)}
   @media (min-width:900px){ #tabbar{position:static;max-width:1240px;margin:0 auto 18px;border:1px solid var(--line);
     border-radius:16px;box-shadow:var(--shadow)} body{padding-bottom:20px} #tabbar button{flex-direction:row;gap:8px;font-size:13.5px;padding:11px} }
@@ -223,7 +228,7 @@
   #cartBar .cb-sum b{font-size:17px;color:var(--brassdeep);font-variant-numeric:tabular-nums}
   html[data-theme="dark"] #cartBar .cb-sum b{color:var(--brass2)}
   @media (max-width:899px){
-    #cartBar{display:flex}
+    #cartBar.on{display:flex}
     #cart{position:fixed;inset:0;z-index:60;display:none;overflow:auto;border-radius:0;margin:0;
       padding:14px 14px calc(96px + env(safe-area-inset-bottom));border:0}
     #cart.open{display:block}
@@ -397,7 +402,7 @@
 
 <nav id="tabbar">
   <button id="tab-tables" class="on" onclick="go('tables')"><span class="ic">▦</span><span>الطاولات</span></button>
-  <button id="tab-pos" onclick="go('pos')"><span class="ic">🧾</span><span>نقطة البيع</span></button>
+  <button id="tab-pos" onclick="go('pos')"><span class="ic">🧾</span><span>نقطة البيع</span><span id="tabPosBadge"></span></button>
 </nav>
 
 <div class="toast"><div class="t" id="toast"></div></div>
@@ -531,6 +536,7 @@ function loadMe(){
 function go(tab){
   toggleCart(false);
   S.tab = tab;
+  updateCartBar();
   $('screen-tables').classList.toggle('hidden', tab !== 'tables');
   $('screen-pos').classList.toggle('hidden', tab !== 'pos');
   $('tab-tables').classList.toggle('on', tab === 'tables');
@@ -813,6 +819,18 @@ function cartCount(){ return S.cart.reduce(function(n, l){ return n + l.qty; }, 
 
 function toggleCart(open){ $('cart').classList.toggle('open', open); }
 
+/* the bill belongs to the till: a bar there, and only a count on the tab elsewhere */
+function updateCartBar(){
+  var count = cartCount();
+  var onPos = S.tab === 'pos';
+  $('cartBar').classList.toggle('on', onPos);
+  $('cbCount').textContent = count ? (count === 1 ? 'صنف واحد' : count + ' أصناف') : 'الفاتورة فاضية';
+  $('cbTotal').textContent = money(cartTotal());
+  var badge = $('tabPosBadge');
+  badge.textContent = count ? String(count) : '';
+  badge.classList.toggle('show', count > 0);
+}
+
 function renderCart(){
   if (!S.cart.length){
     $('cartLines').innerHTML = '<div class="empty" style="padding:22px 6px">الفاتورة فاضية.<br>اضغط صنف لإضافته.</div>';
@@ -828,9 +846,7 @@ function renderCart(){
     }).join('');
   }
   $('cartTotal').textContent = money(cartTotal());
-  var count = cartCount();
-  $('cbCount').textContent = count ? (count === 1 ? 'صنف واحد' : count + ' أصناف') : 'الفاتورة فاضية';
-  $('cbTotal').textContent = money(cartTotal());
+  updateCartBar();
 }
 
 function cartTotal(){ return S.cart.reduce(function(s, l){ return s + l.price * l.qty; }, 0); }
