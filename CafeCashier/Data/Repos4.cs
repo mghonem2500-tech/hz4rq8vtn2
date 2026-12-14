@@ -82,12 +82,6 @@ namespace CafeCashier.Data
 
     public static class UserRepo
     {
-        private static int Int(string text)
-        {
-            int value;
-            return int.TryParse(text, out value) ? value : 0;
-        }
-
         public const string Manager = "manager";
         public const string Cashier = "cashier";
 
@@ -103,8 +97,8 @@ namespace CafeCashier.Data
                 Pin = Db.S(r, "pin"),
                 PinHash = Db.S(r, "pin_hash"),
                 PinSalt = Db.S(r, "pin_salt"),
-                PinIterations = Int(Db.S(r, "pin_iterations")),
-                MustChangePin = Db.S(r, "must_change_pin") == "1",
+                PinIterations = Db.I(r, "pin_iterations"),
+                MustChangePin = Db.I(r, "must_change_pin") == 1,
                 Role = Db.S(r, "role"),
                 PermissionsRaw = Db.S(r, "permissions"),
                 IsActive = Db.B(r, "is_active")
