@@ -16,6 +16,9 @@ namespace CafeCashier.Views
         public event Action BackRequested;
 
         private readonly string _tableId;
+
+        /// <summary>The table this screen belongs to, for the update to come back to.</summary>
+        public string TableId { get { return _tableId; } }
         private readonly DispatcherTimer _timer;
         private CafeTable _table;
         private string _activeCategory;
@@ -488,7 +491,15 @@ namespace CafeCashier.Views
             SettlePanel.Visibility = Visibility.Collapsed;
         }
 
-        private void ConfirmSettle_Click(object sender, RoutedEventArgs e)
+                private void ConfirmSettle_Click(object sender, RoutedEventArgs e)
+        {
+            // A bill being settled is never interrupted by an update.
+            UpdateGate.Enter();
+            try { ConfirmSettleCore(sender, e); }
+            finally { UpdateGate.Exit(); }
+        }
+
+        private void ConfirmSettleCore(object sender, RoutedEventArgs e)
         {
             var shift = ShiftRepo.Active();
             if (shift == null)
