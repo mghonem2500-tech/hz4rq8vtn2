@@ -60,6 +60,12 @@ namespace CafeCashier.Services
             }));
         }
 
+        /// <summary>The ticket as a picture, so the paper can be looked at without a printer.</summary>
+        public static BitmapSource Preview(string tableName, IList<KitchenLine> lines)
+        {
+            return Build(tableName, lines);
+        }
+
         private static BitmapSource Build(string tableName, IList<KitchenLine> lines)
         {
             var dotWidth = ReceiptRenderer.ConfiguredDotWidth;
