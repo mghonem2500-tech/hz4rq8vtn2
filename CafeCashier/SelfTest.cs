@@ -733,9 +733,27 @@ namespace CafeCashier
             var outPath = Path.Combine(dir, name + ".png");
             try
             {
+                // Chrome will not lay out a window narrower than 500px: asking for 390 gives a 500px
+                // layout cropped to 390, which is a wide page that looks broken. A phone width is
+                // captured by framing the page at exactly that width inside a slightly bigger window,
+                // so the picture is the page as a phone really lays it out.
+                var target = url;
+                var winWidth = width;
+                var winHeight = height;
+                if (width < 500)
+                {
+                    var host = Path.Combine(Path.GetTempPath(), "cc-frame-" + name + ".html");
+                    var hostHtml = "<!doctype html><html><head><meta charset=\"utf-8\"><style>" +
+                        "html,body{margin:0;padding:0;background:#0d0d0f}iframe{display:block;width:" + width +
+                        "px;height:" + height + "px;border:0}</style></head><body><iframe src=\"" + url + "\"></iframe></body></html>";
+                    File.WriteAllText(host, hostHtml, Encoding.UTF8);
+                    target = "file:///" + host.Replace("\\", "/");
+                    winWidth = width + 8;
+                    winHeight = height + 8;
+                }
                 var args = "--headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check " +
-                           "--user-data-dir=\"" + profile + "\" --force-device-scale-factor=1 --window-size=" + width + "," + height + " " +
-                           "--virtual-time-budget=8000 --screenshot=\"" + outPath + "\" \"" + url + "\"";
+                           "--user-data-dir=\"" + profile + "\" --force-device-scale-factor=1 --window-size=" + winWidth + "," + winHeight + " " +
+                           "--virtual-time-budget=9000 --screenshot=\"" + outPath + "\" \"" + target + "\"";
                 var info = new ProcessStartInfo(edge, args) { UseShellExecute = false, CreateNoWindow = true };
                 var process = Process.Start(info);
                 process.WaitForExit(90000);
