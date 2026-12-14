@@ -92,9 +92,9 @@
   main{padding:12px 12px 6px;max-width:1240px;margin:0 auto}
 
   /* ---------- tables board ---------- */
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
   .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 10px;box-shadow:var(--shadow)}
-  .stat .k{color:var(--muted);font-size:11px}
+  .stat .k{color:var(--muted);font-size:10.5px;line-height:1.25;white-space:normal}
   .stat .v{font-size:17px;font-weight:700;margin-top:2px}
   .stat .v.brass{color:var(--brassdeep)}
   html[data-theme="dark"] .stat .v.brass{color:var(--brass2)}
@@ -179,15 +179,15 @@
   .card + .card{margin-top:10px}
   .card .h{font-weight:700;font-size:14px;margin-bottom:8px}
 
-  .line{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
+  .line{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
     border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .line .nm{flex:1;min-width:0}
-  .line .nm .t{font-size:14px;font-weight:600}
+  .line .nm .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .line .nm .s{color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .line .tot{font-weight:700;font-variant-numeric:tabular-nums;color:var(--brassdeep);min-width:66px;text-align:left}
   html[data-theme="dark"] .line .tot{color:var(--brass2)}
   .qty{display:flex;align-items:center;gap:6px}
-  .qty button{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);
+  .qty button{width:32px;height:32px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);
     font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center}
   .qty .q{min-width:22px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 
@@ -197,7 +197,7 @@
   .rentalbox .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 
   /* ---------- POS ---------- */
-  #posWrap{display:grid;grid-template-columns:1fr;gap:12px}
+  #posWrap{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   @media (min-width:900px){ #posWrap{grid-template-columns:minmax(0,1fr) 380px;align-items:start} }
   .items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   @media (min-width:620px){ .items{grid-template-columns:repeat(3,minmax(0,1fr))} }
