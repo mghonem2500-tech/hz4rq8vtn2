@@ -524,7 +524,8 @@ namespace CafeCashier.Services
                     var inner = ctx.QueryValue("u");
                     if (string.IsNullOrEmpty(inner) || inner[0] != '/' || inner.StartsWith("//")) inner = "/";
                     var frame = "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
-                        "<title>frame</title><style>html,body{margin:0;padding:0;background:#0d0d0f;overflow:hidden}" +
+                        "<title>frame</title><style>html,body{margin:0;padding:0;background:#2a2a2e;overflow:hidden;" +
+                        "display:flex;align-items:center;justify-content:center;height:100vh}" +
                         "iframe{display:block;width:" + frameWidth + "px;height:" + frameHeight + "px;border:0}</style></head>" +
                         "<body><iframe id=\"till\" src=\"" + inner.Replace("&", "&amp;").Replace("\"", "&quot;") + "\"></iframe>" +
                         "<script>setTimeout(function(){try{var w=document.getElementById('till').contentWindow;" +
