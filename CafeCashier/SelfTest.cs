@@ -696,6 +696,11 @@ namespace CafeCashier
             }
         }
 
+        /// <summary>
+        /// The phone page as a person actually sees it: the three screens he asked for, at the
+        /// width of a phone in the hand and at the width of a desktop browser, captured from the
+        /// page the build is serving, not from a mock-up.
+        /// </summary>
         private static void PhoneCapture(string dir, int port, string deviceToken)
         {
             var candidates = new string[]
@@ -706,33 +711,41 @@ namespace CafeCashier
             var edge = candidates.FirstOrDefault(File.Exists);
             if (edge == null)
             {
-                Line("phone capture: msedge not found on this machine");
+                Line("web capture: msedge not found on this machine");
                 return;
             }
 
             var profile = Path.Combine(Path.GetTempPath(), "cc-edge-" + DateTime.Now.ToString("HHmmss"));
             var root = "http://127.0.0.1:" + port + "/?d=" + deviceToken;
-            Capture(edge, profile, root, Path.Combine(dir, "30-phone-tables.png"));
-            Capture(edge, profile, root + "#table=table1", Path.Combine(dir, "31-phone-table.png"));
+
+            Capture(edge, profile, root, "30-phone-tables", 390, 844, dir);
+            Capture(edge, profile, root + "#table=table1", "31-phone-order", 390, 844, dir);
+            var posItems = string.Join("|", ItemRepo.All(true).Take(2).Select(m => m.Id).ToArray());
+            var posUrl = root + "#pos" + (posItems.Length > 0 ? "&items=" + posItems : "");
+            Capture(edge, profile, posUrl, "32-phone-pos", 390, 844, dir);
+            Capture(edge, profile, root, "33-web-tables", 1280, 900, dir);
+            Capture(edge, profile, root + "#table=table1", "34-web-order", 1280, 900, dir);
+            Capture(edge, profile, posUrl, "35-web-pos", 1280, 900, dir);
         }
 
-        private static void Capture(string edge, string profile, string url, string outPath)
+        private static void Capture(string edge, string profile, string url, string name, int width, int height, string dir)
         {
+            var outPath = Path.Combine(dir, name + ".png");
             try
             {
                 var args = "--headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check " +
-                           "--user-data-dir=\"" + profile + "\" --force-device-scale-factor=1 --window-size=500,1000 " +
-                           "--virtual-time-budget=6000 --screenshot=\"" + outPath + "\" \"" + url + "\"";
+                           "--user-data-dir=\"" + profile + "\" --force-device-scale-factor=1 --window-size=" + width + "," + height + " " +
+                           "--virtual-time-budget=8000 --screenshot=\"" + outPath + "\" \"" + url + "\"";
                 var info = new ProcessStartInfo(edge, args) { UseShellExecute = false, CreateNoWindow = true };
                 var process = Process.Start(info);
                 process.WaitForExit(90000);
                 var ok = File.Exists(outPath) && new FileInfo(outPath).Length > 5000;
-                Check("phone capture " + Path.GetFileName(outPath), ok,
+                Check("web capture " + name + " at " + width + "x" + height, ok,
                     File.Exists(outPath) ? new FileInfo(outPath).Length + " bytes" : "missing");
             }
             catch (Exception ex)
             {
-                Line("phone capture failed: " + ex.Message);
+                Line("web capture failed for " + name + ": " + ex.Message);
             }
         }
 
