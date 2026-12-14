@@ -613,6 +613,22 @@ namespace CafeCashier
                 Check("cashier settles the table", settled.Contains("\"receipt\"") && settled.Contains("\"invoice\""), Trim(settled));
                 Check("settled table is cleared", OrderRepo.ForTable("table5").Count == 0, "count=" + OrderRepo.ForTable("table5").Count);
 
+                // the till's loyalty path: a counter sale with a phone number earns points, and the
+                // number can be looked up before the bill is paid
+                if (CustomerRepo.ByPhone("01000000001") == null) CustomerRepo.Add("عميل النقاط", "01000000001", "");
+                var pointsBefore = CustomerRepo.ByPhone("01000000001").Points;
+                var counterBody = "{\"method\":\"cash\",\"discount\":0,\"expectTotal\":" + item.Price.ToString(money) +
+                    ",\"customer\":\"01000000001\",\"cid\":\"selftest-counter-1\",\"lines\":[{\"item\":\"" + item.Id + "\",\"qty\":1}]}";
+                var counterSale = Http(baseUrl + "/api/pos/settle", counterBody, cashierToken);
+                Check("a counter sale settles from the phone", counterSale.Contains("\"receipt\"") && counterSale.Contains("\"invoice\""), Trim(counterSale));
+                var pointsAfter = CustomerRepo.ByPhone("01000000001").Points;
+                Check("the counter sale earned the customer points", pointsAfter > pointsBefore,
+                    "before=" + pointsBefore + " after=" + pointsAfter);
+                var lookup = Http(baseUrl + "/api/customer", "{\"phone\":\"01000000001\"}", cashierToken);
+                Check("the till looks a customer up by phone", lookup.Contains("\"found\":true") && lookup.Contains("عميل النقاط"), Trim(lookup));
+                var unknownLookup = Http(baseUrl + "/api/customer", "{\"phone\":\"01099999999\"}", cashierToken);
+                Check("an unknown number says so", unknownLookup.Contains("\"found\":false"), Trim(unknownLookup));
+
                 var invoices = Db.ScalarInt("SELECT COUNT(*) FROM sales WHERE table_id = @p0", "table5");
                 var settledAgain = Http(baseUrl + "/api/table/settle", settleBody, cashierToken);
                 Check("replayed settle is acknowledged as a duplicate", settledAgain.Contains("\"dup\":true"), Trim(settledAgain));
@@ -726,6 +742,7 @@ namespace CafeCashier
             var posUrl = root + "#pos" + (posItems.Length > 0 ? "&items=" + posItems : "");
             Capture(edge, profile, posUrl, "32-phone-pos", 390, 844, dir, port);
             Capture(edge, profile, posUrl + "&cart", "36-phone-cart", 390, 844, dir, port);
+            Capture(edge, profile, posUrl + "&pay", "37-phone-pay", 390, 844, dir, port);
             Capture(edge, profile, root, "33-web-tables", 1280, 900, dir, port);
             Capture(edge, profile, root + "#table=table1", "34-web-order", 1280, 900, dir, port);
             Capture(edge, profile, posUrl, "35-web-pos", 1280, 900, dir, port);
