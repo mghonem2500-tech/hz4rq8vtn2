@@ -217,7 +217,19 @@
                                 <TextBlock Text="شغّل الخادم على هذا الجهاز، ثم افتح العنوان الظاهر من متصفح الهاتف أو الكاشير الثاني على نفس شبكة المحل."
                                            Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
-                                <CheckBox x:Name="ServerCheck" Content="تشغيل الخادم لهذه الشبكة" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" />
+                                <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush2}"
+                                        BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse x:Name="NetStateDot" Width="12" Height="12" VerticalAlignment="Center"
+                                                     Fill="{DynamicResource MutedBrush}" Margin="0,0,8,0" />
+                                            <TextBlock x:Name="NetStateText" Text="الخادم متوقف" FontSize="17" FontWeight="Bold"
+                                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="NetStateDetail" Style="{StaticResource Muted}" FontSize="12"
+                                                   TextWrapping="Wrap" Margin="0,6,0,0" Text="" />
+                                    </StackPanel>
+                                </Border>
 
                                 <TextBlock Text="المنفذ" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                                 <TextBox x:Name="PortBox" Height="38" VerticalContentAlignment="Center" Margin="0,0,0,10" />
@@ -245,11 +257,24 @@
                                     </Grid>
                                 </Border>
 
-                                <TextBlock Text="أول مرة تشغّل الخادم قد تظهر رسالة من ويندوز تطلب السماح بالشبكة — اختر السماح."
+                                <TextBlock Text="أول مرة تشغّل الخادم قد تظهر رسالة من ويندوز تطلب السماح — اضغط نعم."
                                            Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10" />
 
+                                <Border x:Name="FirewallHint" Visibility="Collapsed" Background="{DynamicResource SurfaceAltBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush2}" BorderThickness="1" CornerRadius="10"
+                                        Padding="12,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="ويندوز لسه مش مسمح للمنفذ ده على الشبكة، فالهاتف مش هيقدر يفتح الصفحة. افتح Command Prompt كمسؤول ونفّذ السطر ده مرة واحدة:"
+                                                   Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                        <TextBox x:Name="FirewallCommandBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas"
+                                                 FontSize="12" Background="{DynamicResource BgBrush}" BorderThickness="0" Padding="6" />
+                                        <Button Content="نسخ الأمر" Style="{StaticResource GhostButton}" Padding="12,4"
+                                                HorizontalAlignment="Left" Margin="0,6,0,0" Click="CopyFirewallCommand_Click" />
+                                    </StackPanel>
+                                </Border>
+
                                 <svc:ResponsivePanel MinItemWidth="150" Gap="8">
-                                    <Button Content="تشغيل / إيقاف الخادم" Style="{StaticResource PrimaryButton}" Padding="18,8" Click="SaveNetwork_Click" />
+                                    <Button x:Name="ServerToggle" Content="تشغيل الخادم" Style="{StaticResource PrimaryButton}" Padding="18,8" Click="SaveNetwork_Click" />
                                     <Button Content="نسخ العنوان" Style="{StaticResource GhostButton}" Click="CopyAddress_Click" />
                                     <Button Content="فتح في المتصفح" Style="{StaticResource GhostButton}" Click="OpenBrowser_Click" />
                                 </svc:ResponsivePanel>
