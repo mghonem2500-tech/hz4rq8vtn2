@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Threading;
@@ -18,15 +20,25 @@ namespace CafeCashier.Services
     public static class NetServer
     {
         public const int DefaultPort = 8787;
-        private static HttpListener _listener;
+        private static TcpListener _tcp;
         private static Thread _worker;
         private static volatile bool _running;
         private static string _page;
+        private static string _verifiedAddress;
 
         public static bool Running { get { return _running; } }
         public static int Port { get; private set; }
         public static string LastError { get; private set; }
         public static string BaseUrl { get; private set; }
+
+        /// <summary>
+        /// True only once a real request has been answered. The panel reads this, not a flag that
+        /// says somebody meant to start a server.
+        /// </summary>
+        public static bool Verified { get; private set; }
+
+        /// <summary>The address that actually answered the request, which is the one to hand out.</summary>
+        public static string VerifiedAddress { get { return _verifiedAddress; } }
 
         public static bool Enabled { get { return SettingsRepo.GetInt("server_enabled", 0) == 1; } }
         public static int SavedPort { get { return SettingsRepo.GetInt("server_port", DefaultPort); } }
@@ -43,30 +55,73 @@ namespace CafeCashier.Services
             return token;
         }
 
-        public static string LanAddress()
+        /// <summary>
+        /// Every address this machine could be reached on, best first: an adapter with a gateway
+        /// beats one without, a private range beats a public one, and a cable or Wi-Fi beats a
+        /// virtual adapter nobody's phone can see.
+        /// </summary>
+        public static List<string> LanAddresses()
         {
+            var scored = new List<string>();
             try
             {
                 foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (nic.OperationalStatus != OperationalStatus.Up) continue;
                     if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    foreach (var addr in nic.GetIPProperties().UnicastAddresses)
+                    var name = ((nic.Name ?? "") + " " + (nic.Description ?? "")).ToLowerInvariant();
+                    if (name.Contains("virtual") || name.Contains("vmware") || name.Contains("virtualbox")
+                        || name.Contains("hyper-v") || name.Contains("vpn") || name.Contains("tap-")
+                        || name.Contains("loopback") || name.Contains("bluetooth")) continue;
+
+                    var props = nic.GetIPProperties();
+                    var gateway = props.GatewayAddresses.Any(delegate (GatewayIPAddressInformation g)
                     {
-                        if (addr.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
-                        var text = addr.Address.ToString();
-                        if (text.StartsWith("169.254.")) continue;
-                        return text;
+                        return g.Address != null && !g.Address.Equals(IPAddress.Any);
+                    });
+
+                    foreach (var unicast in props.UnicastAddresses)
+                    {
+                        if (unicast.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        var text = unicast.Address.ToString();
+                        if (text.StartsWith("169.254.") || text.StartsWith("127.")) continue;
+                        var score = 0;
+                        if (gateway) score += 100;
+                        if (IsPrivate(text)) score += 10;
+                        if (nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) score += 6;
+                        else if (nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet) score += 5;
+                        scored.Add(score.ToString("000") + "|" + text);
                     }
                 }
             }
             catch { }
-            return "127.0.0.1";
+            var result = new List<string>();
+            foreach (var entry in scored.OrderByDescending(x => x))
+            {
+                var address = entry.Substring(entry.IndexOf('|') + 1);
+                if (!result.Contains(address)) result.Add(address);
+            }
+            return result;
+        }
+
+        private static bool IsPrivate(string address)
+        {
+            return address.StartsWith("10.") || address.StartsWith("192.168.")
+                || address.StartsWith("172.16.") || address.StartsWith("172.17.") || address.StartsWith("172.18.")
+                || address.StartsWith("172.19.") || address.StartsWith("172.2") || address.StartsWith("172.30.")
+                || address.StartsWith("172.31.");
+        }
+
+        public static string LanAddress()
+        {
+            var all = LanAddresses();
+            return all.Count > 0 ? all[0] : "127.0.0.1";
         }
 
         public static string AddressText()
         {
-            var port = Running ? Port : SavedPort;
+            if (_running && !string.IsNullOrEmpty(_verifiedAddress)) return "http://" + _verifiedAddress + ":" + Port;
+            var port = _running ? Port : SavedPort;
             return "http://" + LanAddress() + ":" + port;
         }
 
@@ -74,105 +129,354 @@ namespace CafeCashier.Services
         {
             if (_running) return true;
             LastError = null;
+            Verified = false;
+            _verifiedAddress = null;
+            BaseUrl = null;
+
             try
             {
-                _listener = new HttpListener();
-                _listener.Prefixes.Add("http://+:" + port + "/");
-                _listener.Start();
+                _tcp = new TcpListener(IPAddress.Any, port);
+                _tcp.Start();
+            }
+            catch (SocketException ex)
+            {
+                LastError = Describe(ex, port);
+                try { if (_tcp != null) _tcp.Stop(); } catch { }
+                _tcp = null;
+                _running = false;
+                return false;
             }
             catch (Exception ex)
             {
-                LastError = ex.Message;
-                try { if (_listener != null) _listener.Close(); } catch { }
-                _listener = null;
-                if (TryGrantAccess(port))
-                {
-                    try
-                    {
-                        _listener = new HttpListener();
-                        _listener.Prefixes.Add("http://+:" + port + "/");
-                        _listener.Start();
-                        LastError = null;
-                    }
-                    catch (Exception again)
-                    {
-                        LastError = again.Message;
-                        try { if (_listener != null) _listener.Close(); } catch { }
-                        _listener = null;
-                        _running = false;
-                        return false;
-                    }
-                }
-                else
-                {
-                    _running = false;
-                    return false;
-                }
+                LastError = "تعذر تشغيل الخادم: " + ex.Message;
+                try { if (_tcp != null) _tcp.Stop(); } catch { }
+                _tcp = null;
+                _running = false;
+                return false;
             }
 
             Port = port;
-            BaseUrl = "http://" + LanAddress() + ":" + port;
             _running = true;
             _worker = new Thread(Loop);
             _worker.IsBackground = true;
             _worker.Name = "CafeCashierNet";
             _worker.Start();
+
+            // A listener that is open is not a server that answers. Ask it, over HTTP, on the
+            // address the phones will be given, and only then call it running.
+            string answering;
+            string why;
+            if (!ProveAnswering(port, out answering, out why))
+            {
+                LastError = why;
+                Stop();
+                return false;
+            }
+            _verifiedAddress = answering;
+            BaseUrl = "http://" + answering + ":" + port;
+            Verified = true;
             return true;
         }
 
-
         /// <summary>
-        /// One-time elevated setup: reserve the port for the current user and open the
-        /// firewall for the shop's private network. Windows asks for permission once.
+        /// The whole point of the panel: make a real request to a real address and require a real
+        /// answer, then keep the address that answered.
         /// </summary>
-        private static bool TryGrantAccess(int port)
+        public static bool ProveAnswering(int port, out string address, out string why)
+        {
+            address = null;
+            why = null;
+            if (!Answers("127.0.0.1", port))
+            {
+                why = "الخادم فتح المنفذ لكنه مش بيرد على الجهاز نفسه. جرّب تقفله وتشغله تاني، ولو فضل كده غيّر المنفذ.";
+                return false;
+            }
+
+            var candidates = LanAddresses();
+            foreach (var candidate in candidates)
+            {
+                if (Answers(candidate, port))
+                {
+                    address = candidate;
+                    return true;
+                }
+            }
+            if (candidates.Count == 0)
+            {
+                address = "127.0.0.1";
+                why = "الجهاز مش متصل بشبكة محلية، فالهاتف مش هيقدر يوصله. وصّل الجهاز بالراوتر (كيبل أو واي فاي) وجرّب تاني.";
+                return false;
+            }
+            address = candidates[0];
+            why = "الخادم شغال، لكن عنوان الشبكة " + candidates[0] + " مش بيرد. غالباً جدار حماية ويندوز مانع المنفذ " + port + ".";
+            return false;
+        }
+
+        private static bool Answers(string host, int port)
         {
             try
             {
-                var user = Environment.UserDomainName + "\\" + Environment.UserName;
-                var args = "/c netsh http add urlacl url=http://+:" + port + "/ user=\"" + user + "\" " +
-                           "& netsh advfirewall firewall add rule name=\"CafeCashier " + port + "\" dir=in action=allow protocol=TCP localport=" + port + " profile=private,domain";
-                var psi = new ProcessStartInfo("cmd.exe", args)
+                var request = (HttpWebRequest)WebRequest.Create("http://" + host + ":" + port + "/api/ping");
+                request.Timeout = 4000;
+                request.Proxy = null;
+                request.KeepAlive = false;
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                {
+                    var text = reader.ReadToEnd();
+                    return text.Contains("CafeCashier");
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Plain words for the ways a port can refuse to open.</summary>
+        private static string Describe(SocketException ex, int port)
+        {
+            switch (ex.SocketErrorCode)
+            {
+                case SocketError.AddressAlreadyInUse:
+                    return AnotherCopyRunning()
+                        ? "البرنامج شغال في نسخة تانية على نفس الجهاز وماسكة المنفذ " + port + ". اقفل النسخة التانية أو غيّر المنفذ."
+                        : "المنفذ " + port + " محجوز ببرنامج تاني على الجهاز. غيّر المنفذ (مثلاً " + (port + 1) + ") وجرّب تاني.";
+                case SocketError.AccessDenied:
+                    return "ويندوز رفض فتح المنفذ " + port + ". جرّب منفذ أعلى من 1024، أو شغّل البرنامج كمسؤول مرة واحدة.";
+                case SocketError.AddressNotAvailable:
+                    return "عنوان الشبكة غير متاح على الجهاز ده. تأكد إن الجهاز متصل بالشبكة.";
+                default:
+                    return "تعذر فتح المنفذ " + port + ": " + ex.Message;
+            }
+        }
+
+        private static bool AnotherCopyRunning()
+        {
+            try
+            {
+                return Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1;
+            }
+            catch { return false; }
+        }
+
+        public static bool FirewallRuleExists(int port)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("netsh",
+                    "advfirewall firewall show rule name=\"CafeCashier " + port + "\"")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (var process = Process.Start(psi))
+                {
+                    if (process == null) return false;
+                    process.StandardOutput.ReadToEnd();
+                    process.WaitForExit(8000);
+                    return process.ExitCode == 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Asks Windows, once, for the rule that lets the phones in. This is the one prompt the
+        /// shop has to accept; everything else about the server is automatic.
+        /// </summary>
+        public static bool TryAddFirewallRule(int port)
+        {
+            if (FirewallRuleExists(port)) return true;
+            try
+            {
+                var psi = new ProcessStartInfo("netsh",
+                    "advfirewall firewall add rule name=\"CafeCashier " + port + "\" dir=in action=allow protocol=TCP localport=" + port + " profile=private,domain")
                 {
                     UseShellExecute = true,
                     Verb = "runas",
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
                 };
-                var proc = Process.Start(psi);
-                if (proc == null) return false;
-                proc.WaitForExit(30000);
-                return proc.ExitCode == 0;
+                var process = Process.Start(psi);
+                if (process == null) return false;
+                process.WaitForExit(60000);
+                return FirewallRuleExists(port);
             }
             catch { return false; }
+        }
+
+        /// <summary>The one line he can run himself when the prompt was declined.</summary>
+        public static string FirewallCommand(int port)
+        {
+            return "netsh advfirewall firewall add rule name=\"CafeCashier " + port + "\" dir=in action=allow protocol=TCP localport=" + port + " profile=private,domain";
         }
 
         public static void Stop()
         {
             _running = false;
-            try { if (_listener != null) _listener.Stop(); } catch { }
-            try { if (_listener != null) _listener.Close(); } catch { }
-            _listener = null;
+            Verified = false;
+            try { if (_tcp != null) _tcp.Stop(); } catch { }
+            _tcp = null;
         }
 
         private static void Loop()
         {
             while (_running)
             {
-                HttpListenerContext ctx = null;
-                try { ctx = _listener.GetContext(); }
+                TcpClient client;
+                try { client = _tcp.AcceptTcpClient(); }
                 catch { if (!_running) return; continue; }
-                ThreadPool.QueueUserWorkItem(delegate { Handle(ctx); });
+                ThreadPool.QueueUserWorkItem(delegate { Serve(client); });
             }
         }
 
-        private static void Handle(HttpListenerContext ctx)
+        /// <summary>
+        /// One connection, one request, one answer. The program speaks HTTP itself over a plain
+        /// socket because HttpListener refuses to open a port for an account that is not an
+        /// administrator, and that refusal is exactly what left the shop with a server that never
+        /// started.
+        /// </summary>
+        private static void Serve(TcpClient client)
+        {
+            try
+            {
+                using (client)
+                {
+                    client.ReceiveTimeout = 15000;
+                    client.SendTimeout = 15000;
+                    var stream = client.GetStream();
+                    var ctx = ReadRequest(stream);
+                    if (ctx == null) return;
+                    Handle(ctx);
+                    WriteResponse(stream, ctx);
+                }
+            }
+            catch { }
+        }
+
+        private static WebRequestContext ReadRequest(NetworkStream stream)
+        {
+            var buffer = new MemoryStream();
+            var chunk = new byte[4096];
+            var headerEnd = -1;
+            while (headerEnd < 0)
+            {
+                var read = stream.Read(chunk, 0, chunk.Length);
+                if (read <= 0) return null;
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > 65536) return null;
+                headerEnd = FindHeaderEnd(buffer.ToArray());
+            }
+
+            var all = buffer.ToArray();
+            var headerText = Encoding.ASCII.GetString(all, 0, headerEnd);
+            var lines = headerText.Split(new[] { "\r\n" }, StringSplitOptions.None);
+            if (lines.Length == 0) return null;
+            var first = lines[0].Split(' ');
+            if (first.Length < 2) return null;
+
+            var ctx = new WebRequestContext();
+            ctx.Method = first[0].ToUpperInvariant();
+            var target = first[1];
+            var question = target.IndexOf('?');
+            ctx.Path = question >= 0 ? target.Substring(0, question) : target;
+            ctx.Query = ParseQuery(question >= 0 ? target.Substring(question + 1) : "");
+
+            for (var i = 1; i < lines.Length; i++)
+            {
+                var colon = lines[i].IndexOf(':');
+                if (colon <= 0) continue;
+                ctx.Headers[lines[i].Substring(0, colon).Trim().ToLowerInvariant()] = lines[i].Substring(colon + 1).Trim();
+            }
+
+            var length = 0;
+            var lengthText = ctx.Header("content-length");
+            if (!string.IsNullOrEmpty(lengthText)) int.TryParse(lengthText, out length);
+            if (length < 0 || length > 4 * 1024 * 1024) length = 0;
+
+            var body = new byte[length];
+            var already = all.Length - (headerEnd + 4);
+            var copied = Math.Min(already, length);
+            if (copied > 0) Array.Copy(all, headerEnd + 4, body, 0, copied);
+            var offset = copied;
+            while (offset < length)
+            {
+                var read = stream.Read(body, offset, length - offset);
+                if (read <= 0) break;
+                offset += read;
+            }
+            ctx.BodyBytes = body;
+            return ctx;
+        }
+
+        private static int FindHeaderEnd(byte[] data)
+        {
+            for (var i = 0; i + 3 < data.Length; i++)
+            {
+                if (data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10) return i;
+            }
+            return -1;
+        }
+
+        private static Dictionary<string, string> ParseQuery(string query)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrEmpty(query)) return result;
+            foreach (var pair in query.Split('&'))
+            {
+                if (pair.Length == 0) continue;
+                var split = pair.IndexOf('=');
+                var name = split >= 0 ? pair.Substring(0, split) : pair;
+                var value = split >= 0 ? pair.Substring(split + 1) : "";
+                try { result[Uri.UnescapeDataString(name.Replace("+", " "))] = Uri.UnescapeDataString(value.Replace("+", " ")); }
+                catch { }
+            }
+            return result;
+        }
+
+        private static void WriteResponse(NetworkStream stream, WebRequestContext ctx)
+        {
+            var body = ctx.Body ?? new byte[0];
+            var head = new StringBuilder();
+            head.Append("HTTP/1.1 ").Append(ctx.StatusCode).Append(' ').Append(StatusText(ctx.StatusCode)).Append("\r\n");
+            if (ctx.StatusCode != 204)
+            {
+                head.Append("Content-Type: ").Append(string.IsNullOrEmpty(ctx.ContentType) ? "text/plain; charset=utf-8" : ctx.ContentType).Append("\r\n");
+                head.Append("Content-Length: ").Append(body.Length).Append("\r\n");
+                head.Append("Cache-Control: no-store\r\n");
+            }
+            head.Append("Connection: close\r\n\r\n");
+            var headBytes = Encoding.ASCII.GetBytes(head.ToString());
+            stream.Write(headBytes, 0, headBytes.Length);
+            if (ctx.StatusCode != 204 && body.Length > 0) stream.Write(body, 0, body.Length);
+            stream.Flush();
+        }
+
+        private static string StatusText(int status)
+        {
+            switch (status)
+            {
+                case 200: return "OK";
+                case 204: return "No Content";
+                case 400: return "Bad Request";
+                case 401: return "Unauthorized";
+                case 403: return "Forbidden";
+                case 404: return "Not Found";
+                case 500: return "Internal Server Error";
+                default: return "OK";
+            }
+        }
+
+        private static void Handle(WebRequestContext ctx)
         {
             var response = new Dictionary<string, object>();
             var status = 200;
             try
             {
-                var path = (ctx.Request.Url.AbsolutePath ?? "/").ToLowerInvariant();
+                var path = string.IsNullOrEmpty(ctx.Path) ? "/" : ctx.Path.ToLowerInvariant();
 
                 if (path == "/" || path == "/index.html")
                 {
@@ -181,8 +485,7 @@ namespace CafeCashier.Services
                 }
                 if (path == "/favicon.ico")
                 {
-                    ctx.Response.StatusCode = 204;
-                    ctx.Response.Close();
+                    ctx.StatusCode = 204;
                     return;
                 }
 
@@ -198,8 +501,8 @@ namespace CafeCashier.Services
                 }
                 else
                 {
-                    var device = ctx.Request.Headers["X-Device"];
-                    if (string.IsNullOrEmpty(device)) device = ctx.Request.QueryString["d"];
+                    var device = ctx.Header("X-Device");
+                    if (string.IsNullOrEmpty(device)) device = ctx.QueryValue("d");
                     var user = NetDevices.Resolve(device);
                     if (user == null)
                     {
@@ -233,7 +536,7 @@ namespace CafeCashier.Services
             {
                 WriteText(ctx, status, "application/json; charset=utf-8", Json.Serialize(response));
             }
-            catch { try { ctx.Response.Abort(); } catch { } }
+            catch { }
         }
 
         private static int Dispatch(string path, Dictionary<string, object> body, Dictionary<string, object> response, User user)
@@ -612,7 +915,7 @@ namespace CafeCashier.Services
             return _page;
         }
 
-        private static Dictionary<string, object> ReadBody(HttpListenerContext ctx)
+        private static Dictionary<string, object> ReadBody(WebRequestContext ctx)
         {
             if (!ctx.Request.HasEntityBody) return new Dictionary<string, object>();
             using (var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8))
@@ -624,15 +927,40 @@ namespace CafeCashier.Services
             }
         }
 
-        private static void WriteText(HttpListenerContext ctx, int status, string contentType, string body)
+        private static void WriteText(WebRequestContext ctx, int status, string contentType, string body)
         {
-            var bytes = Encoding.UTF8.GetBytes(body ?? "");
-            ctx.Response.StatusCode = status;
-            ctx.Response.ContentType = contentType;
-            ctx.Response.ContentLength64 = bytes.Length;
-            ctx.Response.Headers["Cache-Control"] = "no-store";
-            ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
-            ctx.Response.OutputStream.Close();
+            ctx.StatusCode = status;
+            ctx.ContentType = contentType;
+            ctx.Body = Encoding.UTF8.GetBytes(body ?? "");
+        }
+
+        /// <summary>
+        /// One request and its answer, in the shapes the handlers already spoke, so the routing,
+        /// the permissions and the JSON did not have to change when the socket underneath did.
+        /// </summary>
+        internal sealed class WebRequestContext
+        {
+            public string Method;
+            public string Path;
+            public Dictionary<string, string> Query = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public byte[] BodyBytes;
+            public int StatusCode = 200;
+            public string ContentType;
+            public byte[] Body;
+
+            public bool HasEntityBody { get { return BodyBytes != null && BodyBytes.Length > 0; } }
+            public Stream InputStream { get { return new MemoryStream(BodyBytes ?? new byte[0]); } }
+            public string Header(string name)
+            {
+                string value;
+                return Headers.TryGetValue(name ?? "", out value) ? value : null;
+            }
+            public string QueryValue(string name)
+            {
+                string value;
+                return Query.TryGetValue(name ?? "", out value) ? value : null;
+            }
         }
 
         private static string Str(Dictionary<string, object> body, string key)
