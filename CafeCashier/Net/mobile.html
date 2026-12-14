@@ -346,9 +346,18 @@
     </div>
     <div class="card">
       <div class="h">طريقة الدفع</div>
-      <div class="payrow">
+      <div class="payrow" id="methodRow">
         <button class="method on" data-method="cash" onclick="pickMethod('cash')">كاش</button>
         <button class="method" data-method="transfer" onclick="pickMethod('transfer')">تحويل</button>
+        <button class="method" id="splitBtn" onclick="toggleSplit()">تقسيم</button>
+      </div>
+      <div id="splitRow" class="hidden">
+        <label style="color:var(--muted);font-size:12px;display:block;margin:8px 0 6px">كاش من المبلغ</label>
+        <input id="payCash" inputmode="decimal" placeholder="0.00" oninput="updateSplit()">
+        <div style="display:flex;justify-content:space-between;margin-top:8px">
+          <span style="color:var(--muted);font-size:12.5px">الباقي تحويل</span>
+          <b id="payTransfer">0.00</b>
+        </div>
       </div>
       <div class="err" id="payErr"></div>
       <button class="btn brass block" style="margin-top:10px" onclick="confirmPay()" id="payBtn">تأكيد الدفع</button>
@@ -382,6 +391,7 @@ var S = {
   cart: [],
   payMode: null,
   method: 'cash',
+  split: false,
   queue: JSON.parse(localStorage.getItem('cc_queue') || '[]'),
   online: true
 };
@@ -647,7 +657,19 @@ function renderOrder(){
 function renderOrderRental(){
   var d = S.detail;
   var box = $('orderRental');
-  if (!d || !d.rental){ box.innerHTML = ''; return; }
+  if (!d){ box.innerHTML = ''; return; }
+  if (!d.rental){
+    // a playstation or billiards table with nothing running: start the clock from the phone
+    box.innerHTML = (d.type === 'rental')
+      ? '<div class="rentalbox"><div class="lbl">لم يبدأ الوقت بعد</div>' +
+        '<div class="acts">' +
+        '<button class="btn sm" onclick="rentalStart(\'30min\')">نصف ساعة</button>' +
+        '<button class="btn sm" onclick="rentalStart(\'60min\')">ساعة</button>' +
+        '<button class="btn sm" onclick="rentalStart(\'open\')">وقت مفتوح</button>' +
+        '</div></div>'
+      : '';
+    return;
+  }
   var r = d.rental;
   var left = r.open ? 0 : rentalLeft(r);
   var big = r.open ? 'وقت مفتوح' : (left >= 0 ? clock(left) : 'متأخر ' + clock(-left));
@@ -661,6 +683,7 @@ function renderOrderRental(){
     '</div></div>';
 }
 
+function rentalStart(kind){ mutate('/api/rental/start', { table: S.table, type: kind }); }
 function rentalTime(kind){ mutate('/api/rental/addtime', { table: S.table, kind: kind }); }
 function rentalCancel(){ mutate('/api/rental/cancel', { table: S.table }); }
 
@@ -778,6 +801,11 @@ function cartTotal(){ return S.cart.reduce(function(s, l){ return s + l.price * 
 function openPay(mode){
   S.payMode = mode;
   S.method = 'cash';
+  S.split = false;
+  $('splitRow').classList.add('hidden');
+  $('splitBtn').classList.remove('on');
+  $('methodRow').classList.remove('hidden');
+  $('payCash').value = '';
   var subtotal = mode === 'pos' ? cartTotal() : Number(S.detail ? S.detail.total : 0);
   if (subtotal <= 0){ toast('لا يوجد شيء للدفع.'); return; }
   $('payTitle').textContent = mode === 'pos' ? 'فاتورة بيع مباشر' : (S.detail ? S.detail.name : 'فاتورة');
@@ -794,6 +822,23 @@ function openPay(mode){
 }
 
 function closePay(){ $('pay').classList.add('hidden'); S.payMode = null; }
+
+function toggleSplit(){
+  S.split = !S.split;
+  $('splitRow').classList.toggle('hidden', !S.split);
+  $('splitBtn').classList.toggle('on', S.split);
+  $('methodRow').querySelectorAll('.method[data-method]').forEach(function(b){
+    b.style.display = S.split ? 'none' : '';
+  });
+  if (S.split){ $('payCash').value = money(paySubtotal()); updateSplit(); }
+}
+
+function splitCash(){ return Math.min(paySubtotal(), Math.max(0, Number($('payCash').value) || 0)); }
+function splitTransfer(){ return Math.max(0, paySubtotal() - splitCash()); }
+
+function updateSplit(){
+  $('payTransfer').textContent = money(splitTransfer());
+}
 
 function pickMethod(m){
   S.method = m;
@@ -815,6 +860,12 @@ function confirmPay(){
   var subtotal = paySubtotal();
   var discount = Number($('payDiscount').value) || 0;
   var body = { method: S.method, discount: discount, expectTotal: subtotal, cid: cid() };
+  if (S.payMode === 'pos' && S.split){
+    var cash = splitCash(), transfer = splitTransfer();
+    if (cash <= 0 || transfer <= 0){ $('payErr').className = 'err show'; $('payErr').textContent = 'التقسيم لازم يكون فيه جزء كاش وجزء تحويل، كل واحد أكبر من صفر.'; return; }
+    body.parts = [ { method: 'cash', amount: cash }, { method: 'transfer', amount: transfer } ];
+    body.method = 'mixed';
+  }
   var path;
   if (S.payMode === 'pos'){
     path = '/api/pos/settle';
@@ -831,7 +882,7 @@ function confirmPay(){
     $('payDone').innerHTML = '<div class="receipt">' +
       '<div style="color:var(--muted);font-size:13px">تم الدفع</div>' +
       '<div class="big">' + money(r.total) + '</div>' +
-      '<div style="font-size:13px">فاتورة رقم ' + esc(r.invoice || '') + ' · ' + (r.method === 'cash' ? 'كاش' : 'تحويل') + '</div>' +
+      '<div style="font-size:13px">فاتورة رقم ' + esc(r.invoice || '') + ' · ' + (r.method === 'cash' ? 'كاش' : (r.method === 'transfer' ? 'تحويل' : 'كاش + تحويل')) + '</div>' +
       (Number(r.discount) > 0 ? '<div style="font-size:12.5px;color:var(--muted);margin-top:6px">خصم ' + money(r.discount) + '</div>' : '') +
       '</div>';
     $('payBtn').textContent = 'تم';
