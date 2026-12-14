@@ -337,6 +337,7 @@ namespace CafeCashier
                         return view;
                     });
                     RenderShellTables(dir, suffix);
+                    RenderShellUpdateIcon(dir, suffix);
                     ResponsiveRenders(dir, suffix);
                     RenderShell(dir, suffix, Permissions.Expenses, "00c-shell-expenses", delegate
                     {
@@ -719,6 +720,24 @@ namespace CafeCashier
             root.Arrange(new Rect(0, 0, 1340, 840));
             root.UpdateLayout();
             RenderElement(root, Path.Combine(dir, "00b-shell-tables-v2" + suffix + ".png"));
+        }
+
+        /// <summary>
+        /// The standing reminder: the arrow that appears when a newer release exists, drawn in the
+        /// real window so the picture shows where it actually sits.
+        /// </summary>
+        private static void RenderShellUpdateIcon(string dir, string suffix)
+        {
+            var shell = new MainWindow();
+            shell.ShowTables();
+            var tables = shell.ContentHost.Content as TablesView;
+            if (tables != null) tables.Build();
+            shell.ShowUpdateIconForRender("1.28.5");
+            var root = (FrameworkElement)shell.Content;
+            root.Measure(new Size(1340, 840));
+            root.Arrange(new Rect(0, 0, 1340, 840));
+            root.UpdateLayout();
+            RenderElement(root, Path.Combine(dir, "00e-shell-update-icon" + suffix + ".png"));
         }
 
         private static void RenderTextBoxProbe(string dir, string suffix)
@@ -2598,6 +2617,17 @@ namespace CafeCashier
                 new object[] { DialogKind.Error, "تعذر الحفظ", "الترابيزة اتغيرت من جهاز آخر. حدّث الشاشة ثم أعد المحاولة.", false, "51-dialog-error" },
                 new object[] { DialogKind.Question, "تأكيد الحذف", Messages.DeleteQuestion("الصنف"), true, "52-dialog-question" }
             };
+
+            var updateDialog = new AppDialog();
+            updateDialog.PrepareForRender(DialogKind.Question, "تحديث جديد 1.28.5",
+                "الإصدار 1.28.5 جاهز.\nالبرنامج هينزّله ويتأكد إنه سليم، وياخد نسخة احتياطية من بيانات الكافيه، وبعد كده يثبّته ويقفل ويفتح تاني لوحده على نفس الشاشة.",
+                "تحديث الآن", "بعدين");
+            var updateRoot = updateDialog.Content as FrameworkElement;
+            if (updateRoot != null)
+            {
+                updateDialog.Content = null;
+                RenderElement(updateRoot, Path.Combine(dir, "53-dialog-update" + suffix + ".png"), 1024, 768);
+            }
 
             foreach (var kind in kinds)
             {
