@@ -75,6 +75,7 @@ namespace CafeCashier.Data
                 case Settings: return "الإعدادات";
                 case Discount: return "الخصم على الفاتورة";
                 case ExpensesDelete: return "حذف المصروفات";
+                case Customers: return "العملاء والنقاط";
                 default: return key;
             }
         }
