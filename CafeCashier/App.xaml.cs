@@ -136,6 +136,32 @@ namespace CafeCashier
                     return;
                 }
 
+                if (mode == "after-update")
+                {
+                    // the relaunch that follows an update records itself, then the program carries
+                    // on into a completely normal start
+                    AutoUpdate.ReportPath = e.Args.Length > 1 ? e.Args[1] : null;
+                    AutoUpdate.Report("after-update: started version " + UpdateChecker.CurrentVersion);
+                }
+
+                if (mode == "update-test")
+                {
+                    RunUpdateTest(e.Args.Length > 1 ? e.Args[1] : Path.Combine(Path.GetTempPath(), "cafecashier-update-test.txt"));
+                    return;
+                }
+
+                if (mode == "seed-demo")
+                {
+                    Shutdown(UpgradeMarker.SeedDemo(e.Args.Length > 1 ? e.Args[1] : null));
+                    return;
+                }
+
+                if (mode == "data-fingerprint")
+                {
+                    Shutdown(UpgradeMarker.Fingerprint(e.Args.Length > 1 ? e.Args[1] : null));
+                    return;
+                }
+
                 // one program per machine: a second start brings the window that is already open to
                 // the front instead of opening a second one that nobody can find
                 if (!TakeSingleInstanceLock())
@@ -216,7 +242,10 @@ namespace CafeCashier
                 KeepOnScreen(window);
                 LogAgainInAMoment(window);
 
-                UpdateChecker.CheckInBackground(window);
+                // the update check runs off the UI thread and only ever puts a question on screen
+                AutoUpdate.Check(window);
+                Dispatcher.BeginInvoke(new Action(() => AutoUpdate.RestorePlace(window)),
+                    System.Windows.Threading.DispatcherPriority.Background);
             }
             catch (Exception ex)
             {
@@ -224,6 +253,54 @@ namespace CafeCashier
                 if (mode != "selftest" && mode != "render") Report("بدء التشغيل", ex);
                 Shutdown(2);
             }
+        }
+
+        /// <summary>
+        /// The build's own proof that the update works end to end: the program is told it is an old
+        /// version, finds the real published release, and takes the offer without a dialog. The
+        /// updater downloads it, verifies it, backs the database up, installs it silently and
+        /// relaunches, and this process goes away at the moment it hands over.
+        /// </summary>
+        private void RunUpdateTest(string reportPath)
+        {
+            try
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                AutoUpdate.ReportPath = reportPath;
+                AutoUpdate.PretendVersion = "0.0.1";
+                AutoUpdate.Force = true;
+                AutoUpdate.AutoAccept = true;
+                AutoUpdate.Report("update-test: starting, pretending to be 0.0.1");
+
+                AppData.Prepare();
+                ThemeManager.ApplySaved();
+                if (SettingsRepo.GetInt("setup_done", 0) != 1) SettingsRepo.Set("setup_done", "1");
+                if (UserRepo.Count() == 0) UserRepo.Add("المدير", "manager", "1234", UserRepo.Manager);
+                var account = UserRepo.All(true).FirstOrDefault();
+                if (account != null) Session.SignIn(account);
+
+                var window = new MainWindow();
+                FitToVisibleScreen(window);
+                MainWindow = window;
+                window.Show();
+                AutoUpdate.Check(window);
+
+                var deadline = DateTime.UtcNow.AddMinutes(6);
+                while (DateTime.UtcNow < deadline)
+                {
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+                    timer.Tick += (s2, a2) => { timer.Stop(); frame.Continue = false; };
+                    timer.Start();
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                }
+                AutoUpdate.Report("update-test: nothing was installed before the deadline");
+            }
+            catch (Exception ex)
+            {
+                AutoUpdate.Report("update-test threw: " + ex.GetType().Name + ": " + ex.Message);
+            }
+            Shutdown(1);
         }
 
         /// <summary>
