@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Controls;
@@ -106,7 +107,6 @@ namespace CafeCashier.Views
             RateOpenBox.Text = Money.Format(RentalRepo.RateOpen);
             ThemeBox.SelectedIndex = ThemeManager.Saved() == ThemeManager.Dark ? 1 : 0;
             NegativeStockCheck.IsChecked = StockRules.AllowSellingBeyondStock;
-            ServerCheck.IsChecked = NetServer.Enabled;
             PortBox.Text = NetServer.SavedPort.ToString();
             PaperWidthBox.SelectedIndex = SettingsRepo.Get("receipt_paper_width", "80") == "58" ? 1 : 0;
             GlassCheck.IsChecked = Glass.Enabled;
@@ -400,17 +400,32 @@ namespace CafeCashier.Views
             NetTokenText.Text = NetServer.Token();
             RefreshQr();
             RefreshDevices();
-            if (NetServer.Running)
-                NetStatusText.Text = "الخادم يعمل الآن. افتح " + NetServer.AddressText() + " من الهاتف وأدخل الرمز " + NetServer.Token() + ".";
-            else if (!string.IsNullOrEmpty(NetServer.LastError))
-                NetStatusText.Text = "الخادم متوقف: " + NetServer.LastError;
-            else
-                NetStatusText.Text = "الخادم متوقف.";
+
+            var running = NetServer.Running;
+            ServerToggle.Content = running ? "إيقاف الخادم" : "تشغيل الخادم";
+            PortBox.IsEnabled = !running;
+            NetStateText.Text = running ? "الخادم يعمل" : "الخادم متوقف";
+            NetStateDot.Fill = (Brush)FindResource(running ? "BrassBrush" : "MutedBrush");
+            NetStateDetail.Text = running
+                ? "متأكد إنه بيرد على " + NetServer.AddressText() + " — افتح العنوان ده من الهاتف وأدخل الرمز " + NetServer.Token() + "."
+                : "اضغط تشغيل الخادم. البرنامج هيفتح المنفذ، ويبعت طلب حقيقي للعنوان، وما يقولك جاهز غير لما يوصله رد.";
+
+            var allowed = !running || NetServer.FirewallRuleExists(NetServer.Port);
+            FirewallHint.Visibility = allowed ? Visibility.Collapsed : Visibility.Visible;
+            FirewallCommandBox.Text = NetServer.FirewallCommand(running ? NetServer.Port : NetServer.SavedPort);
         }
 
         private void SaveNetwork_Click(object sender, RoutedEventArgs e)
         {
-            var want = ServerCheck.IsChecked == true;
+            if (NetServer.Running)
+            {
+                NetServer.Stop();
+                SettingsRepo.Set("server_enabled", "0");
+                RefreshNetwork();
+                NetStatusText.Text = "تم إيقاف الخادم. المنفذ اتقفل ومفيش جهاز هيقدر يفتح الصفحة دلوقتي.";
+                return;
+            }
+
             int port;
             if (!int.TryParse(PortBox.Text.Trim(), out port) || port < 1024 || port > 65535)
             {
@@ -418,33 +433,47 @@ namespace CafeCashier.Views
                 return;
             }
 
-            SettingsRepo.Set("server_enabled", want ? "1" : "0");
             SettingsRepo.Set("server_port", port.ToString());
+            SettingsRepo.Set("server_enabled", "1");
 
-            NetServer.Stop();
-            if (want)
+            // Windows has to let the port through once, or the phone cannot reach this machine
+            // even while the server is running. This is the only prompt the shop should see.
+            var allowed = NetServer.TryAddFirewallRule(port);
+
+            NetStatusText.Text = "جاري تشغيل الخادم والتأكد إنه بيرد…";
+            ServerToggle.IsEnabled = false;
+            try
             {
                 if (NetServer.Start(port))
                 {
-                    NetStatusText.Text = "الخادم يعمل. افتح " + NetServer.AddressText() + " على الهاتف، أو امسح الكود.";
-                    OpenFirewallHint();
+                    NetStatusText.Text = "الخادم يعمل ومتأكد إنه بيرد على " + NetServer.AddressText() + ".";
+                    if (!allowed)
+                        NetStatusText.Text += " بس ويندوز لسه مش مسمح للمنفذ في جدار الحماية، فالهاتف ممكن ما يوصلوش. نفّذ السطر المكتوب تحت مرة واحدة.";
                 }
                 else
                 {
-                    NetStatusText.Text = "تعذر تشغيل الخادم: " + NetServer.LastError +
-                        " — قد يحتاج البرنامج صلاحية مدير أو صلاحية على المنفذ.";
+                    SettingsRepo.Set("server_enabled", "0");
+                    NetStatusText.Text = "الخادم لم يعمل: " + NetServer.LastError;
                 }
             }
-            else
+            finally
             {
-                NetStatusText.Text = "تم إيقاف الخادم.";
+                ServerToggle.IsEnabled = true;
             }
             RefreshNetwork();
         }
 
-        private void OpenFirewallHint()
+        private void CopyFirewallCommand_Click(object sender, RoutedEventArgs e)
         {
-            NetStatusText.Text += " إذا لم يفتح الهاتف الصفحة، اسمح للبرنامج في جدار الحماية على الشبكة الخاصة.";
+            try
+            {
+                Clipboard.SetText(FirewallCommandBox.Text);
+                NetStatusText.Text = "تم نسخ الأمر. نفّذه في Command Prompt مفتوح كمسؤول.";
+            }
+            catch (Exception ex)
+            {
+                NetStatusText.Text = "تعذر النسخ: " + ex.Message;
+            }
         }
 
         private void CopyAddress_Click(object sender, RoutedEventArgs e)
