@@ -259,8 +259,10 @@ namespace CafeCashier.Views
                 });
                 row.Children.Add(new TextBlock
                 {
-                    Text = busy + " من " + tab.Tables.Count,
-                    FontSize = 12,
+                    // The word between the two numbers is what makes the chip readable in one
+                    // direction only: "3 مشغولة من 20" cannot be read as 20 busy of 3.
+                    Text = busy + " مشغولة من " + tab.Tables.Count,
+                    FontSize = 11.5,
                     Margin = new Thickness(8, 0, 0, 0),
                     Foreground = (Brush)FindResource(selected ? "InkBrush" : "MutedBrush")
                 });
@@ -553,8 +555,8 @@ namespace CafeCashier.Views
                 var clock = new TextBlock
                 {
                     Text = "الجلسة 00:00:00",
-                    FontSize = Math.Max(9.5, 11.5 * s),
-                    Foreground = (Brush)FindResource("MutedBrush"),
+                    FontSize = Math.Max(10, 11.5 * s),
+                    Foreground = (Brush)FindResource("TextBrush"),
                     Margin = new Thickness(0, 3 * s, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
@@ -588,8 +590,8 @@ namespace CafeCashier.Views
                 middle.Children.Add(new TextBlock
                 {
                     Text = ArabicWords.Chairs(status.Table.Capacity),
-                    FontSize = Math.Max(10, 13 * s),
-                    Foreground = (Brush)FindResource("MutedBrush"),
+                    FontSize = Math.Max(10.5, 13.5 * s),
+                    Foreground = (Brush)FindResource("TextBrush"),
                     HorizontalAlignment = HorizontalAlignment.Center
                 });
             }
@@ -599,7 +601,7 @@ namespace CafeCashier.Views
                 {
                     Text = "نص ساعة " + Money.Format(RentalRepo.Rate30) + " · ساعة " + Money.Format(RentalRepo.Rate60),
                     FontSize = Math.Max(10, 12.5 * s),
-                    Foreground = (Brush)FindResource("MutedBrush"),
+                    Foreground = (Brush)FindResource("TextBrush"),
                     HorizontalAlignment = HorizontalAlignment.Center
                 });
             }
