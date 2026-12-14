@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -531,6 +532,18 @@ namespace CafeCashier
             Check("network server starts", started, NetServer.LastError ?? "");
             if (!started) return;
 
+            // The panel must not say running until a real request comes back, and the address it
+            // hands out has to be the address that answered.
+            Check("network server proved its own address", NetServer.Verified && !string.IsNullOrEmpty(NetServer.VerifiedAddress),
+                "verified=" + NetServer.Verified + " address=" + NetServer.VerifiedAddress);
+            var panelAddress = NetServer.AddressText();
+            var ownAnswer = Http(panelAddress + "/api/ping", null, null);
+            Check("the panel's own address answers over HTTP", ownAnswer.Contains("CafeCashier"),
+                panelAddress + " -> " + Trim(ownAnswer));
+            var ownPage = Http(panelAddress + "/", null, null);
+            Check("the panel's own address serves the phone page", ownPage.Contains("<html") || ownPage.Contains("<!DOCTYPE"),
+                panelAddress + "/ -> " + Trim(ownPage));
+
             var code = NetServer.Token();
             var baseUrl = "http://127.0.0.1:" + port;
             var money = System.Globalization.CultureInfo.InvariantCulture;
@@ -615,7 +628,22 @@ namespace CafeCashier
             finally
             {
                 NetServer.Stop();
+                Check("stopping the server closes the port", !PortOpen(port), "port " + port + " still accepts connections");
             }
+        }
+
+        /// <summary>True when something is listening on the port right now.</summary>
+        private static bool PortOpen(int port)
+        {
+            try
+            {
+                using (var client = new TcpClient())
+                {
+                    var connecting = client.ConnectAsync("127.0.0.1", port);
+                    return connecting.Wait(2000) && client.Connected;
+                }
+            }
+            catch { return false; }
         }
 
         private static string Pair(string baseUrl, string code, string username, string pin)
@@ -1079,6 +1107,35 @@ namespace CafeCashier
                 view.LoadPrinters();
                 view.SettingsTabs.SelectedIndex = i;
                 RenderElement(view, Path.Combine(dir, "61-1024-settings-" + (i + 1) + suffix + ".png"), 1024, 768);
+            }
+            RenderNetworkStates(dir, suffix);
+        }
+
+        /// <summary>
+        /// The network tab in both states, because the change is exactly what the button and the
+        /// status say: تشغيل الخادم while it is stopped, إيقاف الخادم while it is really answering.
+        /// </summary>
+        private static void RenderNetworkStates(string dir, string suffix)
+        {
+            var stopped = new SettingsView();
+            stopped.LoadValues();
+            stopped.SettingsTabs.SelectedIndex = 4;
+            RenderElement(stopped, Path.Combine(dir, "70-1024-network-stopped" + suffix + ".png"), 1024, 768);
+
+            const int port = 8790;
+            SettingsRepo.Set("server_port", port.ToString(CultureInfo.InvariantCulture));
+            var running = NetServer.Start(port);
+            Check("the network tab render could start the server", running, NetServer.LastError ?? "");
+            try
+            {
+                var view = new SettingsView();
+                view.LoadValues();
+                view.SettingsTabs.SelectedIndex = 4;
+                RenderElement(view, Path.Combine(dir, "71-1024-network-running" + suffix + ".png"), 1024, 768);
+            }
+            finally
+            {
+                NetServer.Stop();
             }
         }
 
