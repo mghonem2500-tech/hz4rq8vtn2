@@ -759,6 +759,34 @@ namespace CafeCashier
                 var ok = File.Exists(outPath) && new FileInfo(outPath).Length > 5000;
                 Check("web capture " + name + " at " + width + "x" + height, ok,
                     File.Exists(outPath) ? new FileInfo(outPath).Length + " bytes" : "missing");
+
+                // and the page's own numbers, so a picture is never the only evidence: the frame
+                // must have given the page the width we asked for, and the page must fit inside it
+                if (width < 500)
+                {
+                    var dumpArgs = "--headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check " +
+                                   "--user-data-dir=\"" + profile + "\" --window-size=" + winWidth + "," + winHeight + " " +
+                                   "--virtual-time-budget=9000 --dump-dom \"" + target + "\"";
+                    var dumpInfo = new ProcessStartInfo(edge, dumpArgs)
+                    {
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    };
+                    var dump = Process.Start(dumpInfo);
+                    var html = dump.StandardOutput.ReadToEnd();
+                    dump.WaitForExit(90000);
+                    var title = "";
+                    var open = html.IndexOf("<title>", StringComparison.OrdinalIgnoreCase);
+                    if (open >= 0)
+                    {
+                        var close = html.IndexOf("</title>", open, StringComparison.OrdinalIgnoreCase);
+                        if (close > open) title = html.Substring(open + 7, close - open - 7);
+                    }
+                    var fits = title.Contains("w=" + width) && title.Contains("doc=" + width);
+                    Check("the phone page fits " + width + " (" + name + ")", fits, title);
+                }
             }
             catch (Exception ex)
             {
