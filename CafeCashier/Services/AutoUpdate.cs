@@ -290,7 +290,7 @@ namespace CafeCashier.Services
             Report("install: place=" + place);
 
             var appExe = Process.GetCurrentProcess().MainModule.FileName;
-            var log = Path.Combine(UpdatesFolder, "after-update.log");
+            var log = string.IsNullOrEmpty(ReportPath) ? Path.Combine(UpdatesFolder, "after-update.log") : ReportPath;
             var cmd = Path.Combine(UpdatesFolder, "apply-update.cmd");
             var lines = new[]
             {
@@ -313,8 +313,16 @@ namespace CafeCashier.Services
                 WindowStyle = ProcessWindowStyle.Hidden
             };
             Process.Start(start);
-            Thread.Sleep(600);
-            window.Dispatcher.Invoke(new Action(() => Application.Current.Shutdown()));
+            Report("install: helper started");
+            Status(window, "بيثبّت التحديث ويقفل ويفتح تاني…", -1);
+            window.Dispatcher.BeginInvoke(new Action(() => Application.Current.Shutdown()));
+
+            // If the window will not close itself for any reason, the process still has to go: the
+            // installer cannot replace files that are open. Everything that mattered was written
+            // before this point, and SQLite finishes an interrupted write on the next open.
+            Thread.Sleep(5000);
+            Report("install: still running, leaving the process so the installer can replace it");
+            Environment.Exit(0);
         }
 
         private static void Download(UpdateOffer offer, string partPath, Action<double> progress)
