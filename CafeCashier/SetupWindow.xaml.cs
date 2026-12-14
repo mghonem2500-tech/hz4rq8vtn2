@@ -35,7 +35,7 @@ namespace CafeCashier
                 SectionsBox.Text = "الصالة، التراس";
                 ManagerNameBox.Text = "";
                 ManagerUserBox.Text = "manager";
-                ManagerPinBox.Text = "";
+                ManagerPinBox.Password = "";
                 BuildStepList();
                 LoadPrinters();
                 ShowStep(0);
@@ -131,6 +131,7 @@ namespace CafeCashier
         }
 
         private string _pickedLogo;
+        private bool _managerOnly;
 
         private void PickLogo_Click(object sender, RoutedEventArgs e)
         {
@@ -161,7 +162,13 @@ namespace CafeCashier
                 Finish();
                 return;
             }
-            if (_step > 0) ApplyStep(_step);
+            if (_step == 4 && !ApplyManager()) return;
+            if (_step > 0 && _step != 4) ApplyStep(_step);
+            if (_managerOnly && _step == 4)
+            {
+                Finish();
+                return;
+            }
             ShowStep(_step + 1);
         }
 
@@ -172,7 +179,17 @@ namespace CafeCashier
 
         private void Skip_Click(object sender, RoutedEventArgs e)
         {
+            // the manager account is the door into the program, so it is the one step with no skip
+            if (_step == 4) { ManagerHint.Text = "حساب المدير مطلوب: البرنامج لا يفتح من غير مدير."; return; }
             ShowStep(_step + 1);
+        }
+
+        /// <summary>Reopens just the manager step, for a shop that ended up with no manager at all.</summary>
+        internal void StartManagerOnly()
+        {
+            _managerOnly = true;
+            ManagerHint.Text = "البرنامج محتاج حساب مدير عشان يفتح. حدد اسم الدخول والرقم السري.";
+            ShowStep(4);
         }
 
         private void ApplyStep(int step)
@@ -194,9 +211,7 @@ namespace CafeCashier
                 case 3:
                     ApplyTables();
                     break;
-                case 4:
-                    ApplyManager();
-                    break;
+
             }
         }
 
@@ -237,19 +252,37 @@ namespace CafeCashier
             catch { }
         }
 
-        private void ApplyManager()
+        /// <summary>
+        /// Creates the manager, and says why when it cannot. A shop with no manager has no way in,
+        /// so this is the one step the wizard insists on: a username, and a password long enough.
+        /// </summary>
+        private bool ApplyManager()
         {
             try
             {
-                if (UserRepo.Count() > 0) return;
+                if (UserRepo.ActiveManagers() > 0) return true;
                 var name = (ManagerNameBox.Text ?? "").Trim();
                 var username = (ManagerUserBox.Text ?? "").Trim();
-                var pin = (ManagerPinBox.Text ?? "").Trim();
+                var pin = (ManagerPinBox.Password ?? "").Trim();
                 if (name.Length == 0) name = "المدير";
                 if (username.Length == 0) username = "manager";
+
+                var problem = PasswordHash.Problem(pin);
+                if (problem != null) { ManagerHint.Text = problem; return false; }
+                if (UserRepo.ByUsername(username) != null)
+                {
+                    ManagerHint.Text = "اسم الدخول ده مستخدم بالفعل. اختار غيره.";
+                    return false;
+                }
                 UserRepo.Add(name, username, pin, UserRepo.Manager);
+                ManagerHint.Text = "";
+                return true;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                ManagerHint.Text = ex.Message;
+                return false;
+            }
         }
 
         private void BuildSummary()
