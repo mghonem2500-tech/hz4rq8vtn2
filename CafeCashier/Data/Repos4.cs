@@ -11,13 +11,17 @@ namespace CafeCashier.Data
         public string Id { get; set; }
         public string Name { get; set; }
         public string Username { get; set; }
-        public string Pin { get; set; }
+        public string Pin { get; set; }             // empty on every row read from the database
+        public string PinHash { get; set; }
+        public string PinSalt { get; set; }
+        public int PinIterations { get; set; }
+        public bool MustChangePin { get; set; }
         public string Role { get; set; }
         public string PermissionsRaw { get; set; }
         public bool IsActive { get; set; }
 
         public string RoleLabel { get { return Role == UserRepo.Manager ? "مدير" : "كاشير"; } }
-        public bool HasPin { get { return !string.IsNullOrWhiteSpace(Pin); } }
+        public bool HasPin { get { return !string.IsNullOrEmpty(PinHash) || !string.IsNullOrWhiteSpace(Pin); } }
     }
 
     public class PayrollRow
@@ -78,6 +82,12 @@ namespace CafeCashier.Data
 
     public static class UserRepo
     {
+        private static int Int(string text)
+        {
+            int value;
+            return int.TryParse(text, out value) ? value : 0;
+        }
+
         public const string Manager = "manager";
         public const string Cashier = "cashier";
 
@@ -88,7 +98,13 @@ namespace CafeCashier.Data
                 Id = Db.S(r, "id"),
                 Name = Db.S(r, "name"),
                 Username = Db.S(r, "username"),
+                // only an un-migrated row still has text here; nothing displays it, and the
+                // migration empties it. It exists so the old password can be hashed in place.
                 Pin = Db.S(r, "pin"),
+                PinHash = Db.S(r, "pin_hash"),
+                PinSalt = Db.S(r, "pin_salt"),
+                PinIterations = Int(Db.S(r, "pin_iterations")),
+                MustChangePin = Db.S(r, "must_change_pin") == "1",
                 Role = Db.S(r, "role"),
                 PermissionsRaw = Db.S(r, "permissions"),
                 IsActive = Db.B(r, "is_active")
@@ -113,6 +129,11 @@ namespace CafeCashier.Data
             return Db.QuerySingle("SELECT * FROM users WHERE username = @p0 AND is_active = 1", Map, username);
         }
 
+        /// <summary>
+        /// A username and a password, checked against the stored hash. A row that has no password at
+        /// all lets nobody in, and a row that still carries an old plain value is compared once and
+        /// hashed on the spot, so nobody has to re-enter anything.
+        /// </summary>
         public static User Authenticate(string username, string pin)
         {
             var name = (username ?? "").Trim();
@@ -120,28 +141,103 @@ namespace CafeCashier.Data
             var user = All(false).FirstOrDefault(u =>
                 string.Equals((u.Username ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase));
             if (user == null) return null;
-            var expected = (user.Pin ?? "").Trim();
-            if (expected.Length == 0) return user;
-            return string.Equals(expected, (pin ?? "").Trim(), StringComparison.Ordinal) ? user : null;
+
+            if (!string.IsNullOrEmpty(user.PinHash))
+                return PasswordHash.Verify(pin, user.PinHash, user.PinSalt, user.PinIterations) ? user : null;
+
+            var legacy = (user.Pin ?? "").Trim();
+            if (legacy.Length == 0) return null;
+            if (!string.Equals(legacy, (pin ?? "").Trim(), StringComparison.Ordinal)) return null;
+            Store(user.Id, pin, user.MustChangePin);
+            return Get(user.Id);
         }
 
         public static string Add(string name, string username, string pin, string role)
         {
+            return Add(name, username, pin, role, false);
+        }
+
+        /// <summary>
+        /// A new user, with a password that is checked and hashed before it touches the database.
+        /// mustChange marks a password somebody else chose, which the user replaces at first login.
+        /// </summary>
+        public static string Add(string name, string username, string pin, string role, bool mustChange)
+        {
+            var problem = PasswordHash.Problem(pin);
+            if (problem != null) throw new InvalidOperationException(problem);
             var id = "usr_" + Guid.NewGuid().ToString("N").Substring(0, 12);
-            Db.Exec(@"INSERT INTO users(id, name, username, pin, role, permissions, is_active, created_at)
-                      VALUES(@p0, @p1, @p2, @p3, @p4, @p5, 1, @p6)",
-                id, name, username, pin, role, Join(Defaults(role)), DateTime.Now);
+            string hash, salt;
+            int iterations;
+            PasswordHash.Create(pin, out hash, out salt, out iterations);
+            Db.Exec(@"INSERT INTO users(id, name, username, pin, pin_hash, pin_salt, pin_iterations, must_change_pin, role, permissions, is_active, created_at)
+                      VALUES(@p0, @p1, @p2, '', @p3, @p4, @p5, @p6, @p7, @p8, 1, @p9)",
+                id, name, username, hash, salt, iterations, mustChange ? 1 : 0, role, Join(Defaults(role)), DateTime.Now);
             return id;
         }
 
         public static void Update(string id, string name, string username, string pin, string role, IEnumerable<string> permissions)
         {
-            Db.Exec("UPDATE users SET name = @p1, username = @p2, pin = @p3, role = @p4, permissions = @p5 WHERE id = @p0",
-                id, name, username, pin, role, Join(permissions));
+            var current = Get(id);
+            if (current != null && current.Role == Manager && role != Manager && ActiveManagers() <= 1)
+                throw new InvalidOperationException("لا يمكن تحويل آخر مدير إلى كاشير. عيّن مديراً آخر أولاً.");
+
+            Db.Exec("UPDATE users SET name = @p1, username = @p2, role = @p3, permissions = @p4 WHERE id = @p0",
+                id, name, username, role, Join(permissions));
+
+            // an empty box means "leave the password as it is", never "make it empty"
+            if (!string.IsNullOrWhiteSpace(pin)) SetPassword(id, pin, false);
+        }
+
+        /// <summary>Sets a password somebody typed, after checking it, and stores only its hash.</summary>
+        public static void SetPassword(string id, string pin, bool mustChange)
+        {
+            var problem = PasswordHash.Problem(pin);
+            if (problem != null) throw new InvalidOperationException(problem);
+            Store(id, pin, mustChange);
+        }
+
+        /// <summary>Hashes and writes a password without re-checking it: for migration and upgrades.</summary>
+        private static void Store(string id, string pin, bool mustChange)
+        {
+            string hash, salt;
+            int iterations;
+            PasswordHash.Create(pin, out hash, out salt, out iterations);
+            Db.Exec("UPDATE users SET pin = '', pin_hash = @p1, pin_salt = @p2, pin_iterations = @p3, must_change_pin = @p4 WHERE id = @p0",
+                id, hash, salt, iterations, mustChange ? 1 : 0);
+        }
+
+        /// <summary>
+        /// Turns any password still kept in plain text into a hash, with the same password. Runs on
+        /// every start and does nothing once a row is hashed, so it is safe to run again. A row whose
+        /// old password is too short to pass today's rule is left exactly as it is, so that account
+        /// keeps working.
+        /// </summary>
+        public static int MigratePins()
+        {
+            var migrated = 0;
+            foreach (var user in All(true))
+            {
+                if (!string.IsNullOrEmpty(user.PinHash)) continue;
+                var plain = (user.Pin ?? "").Trim();
+                if (plain.Length == 0) continue;
+                if (PasswordHash.Problem(plain) != null) continue;
+                Store(user.Id, plain, user.MustChangePin);
+                migrated++;
+            }
+            return migrated;
+        }
+
+        /// <summary>How many active managers exist: the program refuses to run with none.</summary>
+        public static int ActiveManagers()
+        {
+            return All(false).Count(u => u.Role == Manager);
         }
 
         public static void Deactivate(string id)
         {
+            var user = Get(id);
+            if (user != null && user.Role == Manager && user.IsActive && ActiveManagers() <= 1)
+                throw new InvalidOperationException("لا يمكن تعطيل آخر مدير في البرنامج. عيّن مديراً آخر أولاً.");
             Db.Exec("UPDATE users SET is_active = 0 WHERE id = @p0", id);
         }
 
