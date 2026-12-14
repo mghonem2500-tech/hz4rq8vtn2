@@ -105,32 +105,29 @@ namespace CafeCashier.Services
             root.Children.Add(new Border { Height = 2, Background = Brushes.Black, Margin = new Thickness(0, 12, 0, 12) });
             foreach (var line in lines)
             {
-                // quantity and name in one run of text: a separate column lost the count on paper
                 root.Children.Add(new TextBlock
                 {
-                    Text = "×" + Qty(line.Quantity) + "  " + line.ItemName,
+                    Text = line.ItemName,
                     FontFamily = font,
-                    FontSize = 26,
+                    FontSize = 27,
                     FontWeight = FontWeights.Bold,
                     TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 0, 0, 2)
+                    Margin = new Thickness(0, 0, 0, 1)
                 });
-                if (!string.IsNullOrWhiteSpace(line.Notes))
+                // the count leads with an Arabic word: a line that starts with a bare "x" and a digit
+                // lost the number on paper, while digits after a word lay out correctly
+                var sub = "الكمية: " + Qty(line.Quantity);
+                if (!string.IsNullOrWhiteSpace(line.Notes)) sub += " · " + line.Notes;
+                root.Children.Add(new TextBlock
                 {
-                    root.Children.Add(new TextBlock
-                    {
-                        Text = line.Notes,
-                        FontFamily = font,
-                        FontSize = 21,
-                        Foreground = Brushes.DimGray,
-                        TextWrapping = TextWrapping.Wrap,
-                        Margin = new Thickness(0, 0, 0, 14)
-                    });
-                }
-                else
-                {
-                    root.Children.Add(new Border { Height = 0 });
-                }
+                    Text = sub,
+                    FontFamily = font,
+                    FontSize = 22,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Brushes.DimGray,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 14)
+                });
             }
             root.Children.Add(new Border { Height = 2, Background = Brushes.Black, Margin = new Thickness(0, 4, 0, 10) });
             root.Children.Add(new TextBlock
