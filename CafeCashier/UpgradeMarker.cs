@@ -1,5 +1,8 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using CafeCashier.Data;
 using CafeCashier.Services;
 
@@ -76,6 +79,92 @@ namespace CafeCashier
             catch (Exception ex)
             {
                 Report(reportPath, "marker read failed: " + ex.Message);
+                return 1;
+            }
+        }
+
+        /// <summary>
+        /// Fills the database with the things the shop actually owns: tables with orders on them and
+        /// an open shift. The build then updates the program and asks the same questions again, so
+        /// "the data survived" means real rows and not just an exit code.
+        /// </summary>
+        public static int SeedDemo(string reportPath)
+        {
+            try
+            {
+                Db.Configure(Db.ResolvePath());
+                Db.Initialize();
+                SettingsRepo.Set("upgrade_test_marker", "keep-me-12345");
+
+                var shift = ShiftRepo.Active();
+                if (shift == null) shift = ShiftRepo.Open("المدير", 500m);
+
+                var tables = TableRepo.All();
+                var items = ItemRepo.All(false);
+                var added = 0;
+                for (var i = 0; i < tables.Count && i < 3; i++)
+                {
+                    var table = tables[i];
+                    OrderRepo.Clear(table.Id);
+                    for (var j = 0; j < 2 && items.Count > 0; j++)
+                    {
+                        var item = items[(i + j) % items.Count];
+                        OrderRepo.Add(table.Id, item.Id, item.Name, item.Price, 1m, "", shift.ShiftId);
+                        added++;
+                    }
+                }
+                Report(reportPath, "seeded: orders added " + added.ToString(CultureInfo.InvariantCulture));
+                return Fingerprint(reportPath);
+            }
+            catch (Exception ex)
+            {
+                Report(reportPath, "seed failed: " + ex.Message);
+                return 1;
+            }
+        }
+
+        /// <summary>
+        /// What the shop's data looks like right now, in a form two runs can be compared by: how many
+        /// tables, how many open order lines and what they add up to, how many shifts, and the marker.
+        /// </summary>
+        public static int Fingerprint(string reportPath)
+        {
+            try
+            {
+                Db.Configure(Db.ResolvePath());
+                Db.Initialize();
+
+                var tables = Db.ScalarInt("SELECT COUNT(*) FROM cafe_tables");
+                var lines = Db.ScalarInt("SELECT COUNT(*) FROM order_lines");
+                var total = Db.ScalarDecimal("SELECT COALESCE(SUM(price * quantity), 0) FROM order_lines");
+                var shifts = Db.ScalarInt("SELECT COUNT(*) FROM shifts");
+                var sales = Db.ScalarInt("SELECT COUNT(*) FROM sales");
+                var marker = SettingsRepo.Get("upgrade_test_marker", "");
+
+                var text = tables.ToString(CultureInfo.InvariantCulture) + "|"
+                           + lines.ToString(CultureInfo.InvariantCulture) + "|"
+                           + total.ToString("0.00", CultureInfo.InvariantCulture) + "|"
+                           + shifts.ToString(CultureInfo.InvariantCulture) + "|"
+                           + sales.ToString(CultureInfo.InvariantCulture) + "|"
+                           + marker;
+                string hash;
+                using (var sha = SHA256.Create())
+                {
+                    hash = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
+                }
+
+                Report(reportPath, "tables=" + tables.ToString(CultureInfo.InvariantCulture));
+                Report(reportPath, "orders=" + lines.ToString(CultureInfo.InvariantCulture));
+                Report(reportPath, "orderTotal=" + total.ToString("0.00", CultureInfo.InvariantCulture));
+                Report(reportPath, "shifts=" + shifts.ToString(CultureInfo.InvariantCulture));
+                Report(reportPath, "sales=" + sales.ToString(CultureInfo.InvariantCulture));
+                Report(reportPath, "marker=" + marker);
+                Report(reportPath, "fingerprint=" + hash);
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Report(reportPath, "fingerprint failed: " + ex.Message);
                 return 1;
             }
         }
