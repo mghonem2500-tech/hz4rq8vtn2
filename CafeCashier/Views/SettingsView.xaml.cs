@@ -407,7 +407,9 @@ namespace CafeCashier.Views
             NetStateText.Text = running ? "الخادم يعمل" : "الخادم متوقف";
             NetStateDot.Fill = (Brush)FindResource(running ? "BrassBrush" : "MutedBrush");
             NetStateDetail.Text = running
-                ? "متأكد إنه بيرد على " + NetServer.AddressText() + " — افتح العنوان ده من الهاتف وأدخل الرمز " + NetServer.Token() + "."
+                ? (string.IsNullOrEmpty(NetServer.LastWarning)
+                    ? "متأكد إنه بيرد على " + NetServer.AddressText() + " — افتح العنوان ده من الهاتف وأدخل الرمز " + NetServer.Token() + "."
+                    : NetServer.LastWarning + " العنوان: " + NetServer.AddressText() + " — الرمز " + NetServer.Token() + ".")
                 : "اضغط تشغيل الخادم. البرنامج هيفتح المنفذ، ويبعت طلب حقيقي للعنوان، وما يقولك جاهز غير لما يوصله رد.";
 
             var allowed = !running || NetServer.FirewallRuleExists(NetServer.Port);
