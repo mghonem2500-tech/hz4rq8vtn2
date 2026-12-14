@@ -544,7 +544,11 @@ jobs:
         run: |
           $exe = (Get-ChildItem win\app -Recurse -Filter CafeCashier.exe | Select-Object -First 1).FullName
           $report = "$env:TEMP\update.txt"
-          Start-Process -FilePath $exe -ArgumentList "--update-test",$report | Out-Null
+          # this release is published as a pre-release, so the test reads that release's own
+          # manifest by its tag rather than waiting for it to become the latest
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $manifest = "https://github.com/mghonem2500-tech/hz4rq8vtn2/releases/download/v$version/update.json"
+          Start-Process -FilePath $exe -ArgumentList "--update-test",$report,$manifest | Out-Null
           $deadline = (Get-Date).AddMinutes(10)
           while ((Get-Date) -lt $deadline) {
             if (Test-Path $report) {
