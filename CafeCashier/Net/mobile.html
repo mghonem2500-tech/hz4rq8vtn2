@@ -214,6 +214,21 @@
   .item .p{color:var(--brassdeep);font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}
   html[data-theme="dark"] .item .p{color:var(--brass2)}
   #cart{position:static;min-width:0}
+  #cartClose{display:none}
+  #cartBar{display:none;position:fixed;inset-inline:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:36;
+    align-items:center;gap:10px;padding:8px 10px;border-radius:16px;
+    background:var(--surface);border:1px solid var(--line);box-shadow:0 6px 20px rgba(36,31,25,.18)}
+  #cartBar .cb-sum{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+  #cartBar .cb-sum span{color:var(--muted);font-size:11.5px}
+  #cartBar .cb-sum b{font-size:17px;color:var(--brassdeep);font-variant-numeric:tabular-nums}
+  html[data-theme="dark"] #cartBar .cb-sum b{color:var(--brass2)}
+  @media (max-width:899px){
+    #cartBar{display:flex}
+    #cart{position:fixed;inset:0;z-index:60;display:none;overflow:auto;border-radius:0;margin:0;
+      padding:14px 14px calc(96px + env(safe-area-inset-bottom));border:0}
+    #cart.open{display:block}
+    #cartClose{display:flex}
+  }
   @media (min-width:900px){ #cart{position:sticky;bottom:0;top:12px} }
   .searchrow{display:flex;gap:8px;margin-bottom:10px}
 
@@ -297,7 +312,10 @@
       <div class="items" id="items"></div>
     </div>
     <div id="cart" class="card">
-      <div class="h">فاتورة بيع مباشر</div>
+      <div class="h" style="display:flex;align-items:center;justify-content:space-between">
+        <span>فاتورة بيع مباشر</span>
+        <button class="iconbtn" id="cartClose" onclick="toggleCart(false)">✕</button>
+      </div>
       <div id="cartLines"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
         <span style="color:var(--muted);font-size:12.5px">الإجمالي</span>
@@ -368,6 +386,14 @@
     <div id="payDone"></div>
   </div>
 </section>
+
+<div id="cartBar">
+  <div class="cb-sum">
+    <span id="cbCount">الفاتورة فاضية</span>
+    <b id="cbTotal">0.00</b>
+  </div>
+  <button class="btn brass sm" onclick="toggleCart(true)">عرض السلة</button>
+</div>
 
 <nav id="tabbar">
   <button id="tab-tables" class="on" onclick="go('tables')"><span class="ic">▦</span><span>الطاولات</span></button>
@@ -503,6 +529,7 @@ function loadMe(){
 
 /* ---------- screens ---------- */
 function go(tab){
+  toggleCart(false);
   S.tab = tab;
   $('screen-tables').classList.toggle('hidden', tab !== 'tables');
   $('screen-pos').classList.toggle('hidden', tab !== 'pos');
@@ -769,6 +796,7 @@ function addToCart(itemId){
   if (line) line.qty++;
   else S.cart.push({ item: itemId, name: item.name, price: Number(item.price), qty: 1 });
   renderCart();
+  toast('أضفت ' + item.name + ' · ' + money(cartTotal()));
 }
 
 function cartQty(itemId, delta){
@@ -780,6 +808,10 @@ function cartQty(itemId, delta){
 }
 
 function clearCart(){ S.cart = []; renderCart(); }
+
+function cartCount(){ return S.cart.reduce(function(n, l){ return n + l.qty; }, 0); }
+
+function toggleCart(open){ $('cart').classList.toggle('open', open); }
 
 function renderCart(){
   if (!S.cart.length){
@@ -796,6 +828,9 @@ function renderCart(){
     }).join('');
   }
   $('cartTotal').textContent = money(cartTotal());
+  var count = cartCount();
+  $('cbCount').textContent = count ? (count === 1 ? 'صنف واحد' : count + ' أصناف') : 'الفاتورة فاضية';
+  $('cbTotal').textContent = money(cartTotal());
 }
 
 function cartTotal(){ return S.cart.reduce(function(s, l){ return s + l.price * l.qty; }, 0); }
@@ -942,6 +977,7 @@ function applyHash(){
     // same addToCart a tap uses, so a screenshot can show a real bill and a real total
     var m = hash.match(/items=([^&]+)/);
     if (m) m[1].split('|').forEach(function(id){ addToCart(id); });
+    if (/cart/.test(hash)) toggleCart(true);
     return;
   }
   if (hash.indexOf('table=') === 0){ go('tables'); openTable(hash.slice(6)); }
