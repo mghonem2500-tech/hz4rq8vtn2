@@ -315,6 +315,26 @@ jobs:
           if ($staged.Count -ne 1) { throw "expected exactly one staged installer, found $($staged.Count): $($staged.Name -join ', ')" }
           Write-Host "Built installer $($setup.Name) ($($setup.Length) bytes)"
 
+      - name: Write the update manifest
+        shell: pwsh
+        run: |
+          # The program updates itself from this file. It names the installer, its exact size and
+          # its SHA-256, so the app can refuse anything that is not the file this release built.
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $setups = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP "CafeCashier-*-setup.exe"))
+          if ($setups.Count -ne 1) { throw "expected one installer to describe, found $($setups.Count)" }
+          $setup = $setups[0]
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          $manifest = [ordered]@{
+            version = $version
+            setup   = $setup.Name
+            size    = $setup.Length
+            sha256  = $hash
+          }
+          $path = Join-Path $env:RUNNER_TEMP "update.json"
+          [IO.File]::WriteAllText($path, ($manifest | ConvertTo-Json -Compress))
+          Get-Content $path | Write-Host
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
@@ -406,6 +426,7 @@ jobs:
             ${{ runner.temp }}/CafeCashier-*-setup.exe
             ${{ runner.temp }}/CafeCashier-win.zip
             ${{ runner.temp }}/CafeCashier-screens.zip
+            ${{ runner.temp }}/update.json
           fail_on_unmatched_files: true
 
   upgrade-check:
@@ -484,3 +505,87 @@ jobs:
           $db = "$env:ProgramData\GhonemPos\data\cafe.db"
           if (!(Test-Path $db)) { throw "the uninstaller deleted the database" }
           Write-Host "PASS the uninstaller left the database in place: $db"
+
+  auto-update:
+    needs: build
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the new build
+        uses: actions/download-artifact@v4
+        with:
+          name: CafeCashier-win
+          path: win
+
+      - name: Install the previous release
+        shell: pwsh
+        run: |
+          $old = "https://github.com/mghonem2500-tech/hz4rq8vtn2/releases/download/v1.27.2/CafeCashier-1.27.2-setup.exe"
+          Invoke-WebRequest -Uri $old -OutFile "$env:TEMP\old-setup.exe"
+          Start-Process -FilePath "$env:TEMP\old-setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Write-Host "previous release installed"
+
+      - name: Fill the shop database with real rows
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-ChildItem win\*.zip | Select-Object -First 1).FullName -DestinationPath win\app -Force
+          $exe = (Get-ChildItem win\app -Recurse -Filter CafeCashier.exe | Select-Object -First 1).FullName
+          Start-Process -FilePath $exe -ArgumentList "--seed-demo","$env:TEMP\before.txt" -Wait
+          Get-Content "$env:TEMP\before.txt" | Write-Host
+          $text = Get-Content "$env:TEMP\before.txt" -Raw
+          if ($text -notmatch "orders=[1-9]") { throw "no orders were seeded" }
+          if ($text -notmatch "shifts=[1-9]") { throw "no shift was seeded" }
+
+      - name: Let it find the update and take the offer
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem win\app -Recurse -Filter CafeCashier.exe | Select-Object -First 1).FullName
+          $report = "$env:TEMP\update.txt"
+          Start-Process -FilePath $exe -ArgumentList "--update-test",$report | Out-Null
+          $deadline = (Get-Date).AddMinutes(10)
+          while ((Get-Date) -lt $deadline) {
+            if (Test-Path $report) {
+              $text = Get-Content $report -Raw
+              if ($text -match "after-update: started") { break }
+              if ($text -match "update-test: nothing was installed") { break }
+            }
+            Start-Sleep -Seconds 5
+          }
+          if (-not (Test-Path $report)) { throw "the updater wrote nothing" }
+          Get-Content $report | Write-Host
+          $text = Get-Content $report -Raw
+          if ($text -notmatch "download: verified") { throw "the download was never verified" }
+          if ($text -notmatch "backup: ") { throw "no backup was taken before the install" }
+          if ($text -notmatch "install: running") { throw "the installer was never started" }
+          if ($text -notmatch "after-update: started") { throw "the program did not come back after the update" }
+          Get-Process CafeCashier -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "PASS the update downloaded, verified, backed up, installed and came back"
+
+      - name: The installed program is the new version
+        shell: pwsh
+        run: |
+          $exe = "C:\Program Files\GhonemPos\CafeCashier.exe"
+          if (!(Test-Path $exe)) { throw "the program is not installed where the updater put it" }
+          $installed = (Get-Item $exe).VersionInfo.FileVersion
+          $expected = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          Write-Host "installed $installed, this build is $expected"
+          if (-not $installed.StartsWith($expected)) { throw "the installed program is $installed, not $expected" }
+          Write-Host "PASS the installer put the new version in place"
+
+      - name: The shop data is unchanged and a backup came first
+        shell: pwsh
+        run: |
+          $exe = "C:\Program Files\GhonemPos\CafeCashier.exe"
+          Start-Process -FilePath $exe -ArgumentList "--data-fingerprint","$env:TEMP\after.txt" -Wait
+          Get-Content "$env:TEMP\after.txt" | Write-Host
+          $before = (Select-String -Path "$env:TEMP\before.txt" -Pattern '^fingerprint=' | Select-Object -Last 1).Line
+          $after = (Select-String -Path "$env:TEMP\after.txt" -Pattern '^fingerprint=' | Select-Object -Last 1).Line
+          if (-not $before -or -not $after) { throw "no fingerprint to compare" }
+          if ($before -ne $after) { throw "the shop data changed across the update: $before -> $after" }
+          $backups = Get-ChildItem "$env:ProgramData\GhonemPos\data\backups\cafe-*.db" -ErrorAction SilentlyContinue
+          if (-not $backups) { throw "no backup was left behind" }
+          $backups | Select-Object Name, Length | Format-Table -AutoSize
+          Write-Host "PASS tables, orders and the shift came through the update unchanged"
