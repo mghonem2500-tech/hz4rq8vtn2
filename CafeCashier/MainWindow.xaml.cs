@@ -417,6 +417,167 @@ namespace CafeCashier
             catch { }
         }
 
+        // ---------------- updating itself ----------------
+
+        private UpdateOffer _offer;
+        private bool _askingToUpdate;
+
+        /// <summary>
+        /// A newer release exists. The arrow appears in the corner and stays there until he
+        /// updates, and the offer is put to him once at startup unless he already said بعدين for
+        /// this same version.
+        /// </summary>
+        public void ShowUpdateOffer(UpdateOffer offer)
+        {
+            _offer = offer;
+            UpdateIcon.Visibility = Visibility.Visible;
+            UpdateIcon.ToolTip = "تحديث جديد " + offer.Version + " جاهز — اضغط هنا";
+            if (AutoUpdate.AutoAccept)
+            {
+                AutoUpdate.Install(this, offer);
+                return;
+            }
+            if (string.Equals(SettingsRepo.Get("update_postponed_version", ""), offer.Version, StringComparison.Ordinal)) return;
+            AskToUpdate();
+        }
+
+        private void UpdateIcon_Click(object sender, RoutedEventArgs e) { AskToUpdate(); }
+
+        /// <summary>The same question, whether it came at startup or from the arrow.</summary>
+        private void AskToUpdate()
+        {
+            if (_offer == null || _askingToUpdate) return;
+            _askingToUpdate = true;
+            try
+            {
+                var message = "الإصدار " + _offer.Version + " جاهز.\n"
+                    + "البرنامج هينزّله ويتأكد إنه سليم، وياخد نسخة احتياطية من بيانات الكافيه، وبعد كده يثبّته ويقفل ويفتح تاني لوحده على نفس الشاشة.";
+                if (Messages.Ask("تحديث جديد " + _offer.Version, message, "تحديث الآن", "بعدين"))
+                {
+                    AutoUpdate.Install(this, _offer);
+                }
+                else
+                {
+                    SettingsRepo.Set("update_postponed_version", _offer.Version);
+                    Messages.Notice("تمام. السهم هيفضل فوق، وتقدر تضغطه في أي وقت.");
+                }
+            }
+            finally
+            {
+                _askingToUpdate = false;
+            }
+        }
+
+        /// <summary>A quiet line for the download, the backup and the install, with its progress.</summary>
+        public void ShowUpdateStatus(string text, double fraction)
+        {
+            UpdateBanner.Visibility = Visibility.Visible;
+            UpdateText.Text = text;
+            UpdateButton.Visibility = Visibility.Collapsed;
+            if (fraction >= 0)
+            {
+                UpdateProgress.Visibility = Visibility.Visible;
+                UpdateProgress.Value = fraction;
+            }
+            else
+            {
+                UpdateProgress.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>Something went wrong: say why, and leave him the button that always worked.</summary>
+        public void ShowUpdateFallback(string reason, UpdateOffer offer)
+        {
+            var url = offer == null
+                ? "https://github.com/" + AutoUpdate.Owner + "/" + AutoUpdate.Repo + "/releases"
+                : offer.PageUrl;
+            _update = new UpdateInfo { Version = offer == null ? "" : offer.Version, Url = url };
+            UpdateBanner.Visibility = Visibility.Visible;
+            UpdateText.Text = reason;
+            UpdateButton.Visibility = Visibility.Visible;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            if (offer != null) UpdateIcon.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>Which screen he is on, so an update can put him back on it.</summary>
+        public string CurrentPlace()
+        {
+            var content = ContentHost.Content;
+            if (content == null) return "";
+            var table = content as TableDetailView;
+            if (table != null) return "table:" + table.TableId;
+            if (content is TablesView) return "tables";
+            if (content is PosView) return "pos";
+            if (content is DashboardView) return "dashboard";
+            if (content is ShiftView) return "shift";
+            if (content is ItemsView) return "items";
+            if (content is InventoryView) return "inventory";
+            if (content is PurchasesView) return "purchases";
+            if (content is StaffView) return "staff";
+            if (content is ReportsView) return "reports";
+            if (content is ExpensesView) return "expenses";
+            if (content is TreasuryView) return "treasury";
+            if (content is SettingsView) return "settings";
+            if (content is LogsView) return "logs";
+            if (content is SectionsView) return "sections";
+            if (content is KitchenView) return "kitchen";
+            if (content is CustomersView) return "customers";
+            if (content is ReturnsView) return "returns";
+            if (content is SalesView) return "sales";
+            if (content is SupplierView) return "suppliers";
+            if (content is QuickCountView) return "quickcount";
+            if (content is StockLogView) return "stocklog";
+            if (content is ShiftReportView) return "shiftreport";
+            return "";
+        }
+
+        public bool GoToPlace(string place)
+        {
+            if (string.IsNullOrEmpty(place)) return false;
+            try
+            {
+                if (place.StartsWith("table:", StringComparison.Ordinal))
+                {
+                    ShowTable(place.Substring(6));
+                    return true;
+                }
+                switch (place)
+                {
+                    case "tables": ShowTables(); return true;
+                    case "pos": ShowPos(); return true;
+                    case "dashboard": ShowDashboard(); return true;
+                    case "shift": ShowShift(); return true;
+                    case "items": ShowItems(); return true;
+                    case "inventory": ShowInventory(); return true;
+                    case "purchases": ShowPurchases(); return true;
+                    case "staff": ShowStaff(); return true;
+                    case "reports": ShowReports(); return true;
+                    case "expenses": ShowExpenses(); return true;
+                    case "treasury": ShowTreasury(); return true;
+                    case "settings": ShowSettings(); return true;
+                    case "logs": ShowLogs(); return true;
+                    case "sections": ShowSections(); return true;
+                    case "kitchen": ShowKitchen(); return true;
+                    case "customers": ShowCustomers(); return true;
+                    case "returns": ShowReturns(); return true;
+                    case "sales": ShowSales(); return true;
+                    case "suppliers": ShowSuppliers(); return true;
+                    case "quickcount": ShowQuickCount(); return true;
+                    case "stocklog": ShowStockLog(); return true;
+                    case "shiftreport": ShowShiftReport(); return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>Puts the arrow on screen for the build's screenshots, without an offer behind it.</summary>
+        internal void ShowUpdateIconForRender(string version)
+        {
+            UpdateIcon.Visibility = Visibility.Visible;
+            UpdateIcon.ToolTip = "تحديث جديد " + version + " جاهز — اضغط هنا";
+        }
+
         private void HookScreenMotion()
         {
             var descriptor = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
