@@ -568,6 +568,21 @@ namespace CafeCashier.Services
 
         private static int Dispatch(string path, Dictionary<string, object> body, Dictionary<string, object> response, User user)
         {
+            // Who this device is signed in as, and what it is allowed to do. Every paired device may
+            // ask, so the page can hide what the account cannot do instead of failing at the button.
+            if (path == "/api/me")
+            {
+                var me = new Dictionary<string, object>();
+                me["name"] = user != null ? user.Name : "";
+                me["username"] = user != null ? user.Username : "";
+                me["role"] = user != null ? user.Role : "";
+                me["canSettle"] = UserRepo.Can(user, Permissions.Tables);
+                me["canDiscount"] = CanDiscount(user);
+                response["ok"] = true;
+                response["data"] = me;
+                return 200;
+            }
+
             var required = RequiredPermission(path);
             if (required == null)
             {
@@ -645,6 +660,9 @@ namespace CafeCashier.Services
                 case "/api/table/settle":
                     return Settle(body, response, user);
 
+                case "/api/pos/settle":
+                    return SettleCounter(body, response, user);
+
                 case "/api/shift/open":
                     return Mutate(body, delegate { ShiftRepo.Open(Str(body, "cashier"), Dec(body, "cash", 0m)); }, response);
 
@@ -685,6 +703,67 @@ namespace CafeCashier.Services
 
             if (receipt != null) response["receipt"] = ReceiptJson(receipt);
             return applied;
+        }
+
+        /// <summary>
+        /// A sale over the counter with no table behind it, the same path the till uses. The screen
+        /// sends the items it has and the total it showed; the price is read here, and a total that
+        /// does not match the shelf prices is refused rather than charged.
+        /// </summary>
+        private static int SettleCounter(Dictionary<string, object> body, Dictionary<string, object> response, User user)
+        {
+            var method = Str(body, "method");
+            if (string.IsNullOrEmpty(method)) method = "cash";
+            if (method != "cash") throw new ApiError(400, "طريقة الدفع غير معروفة.");
+            var discount = Dec(body, "discount", 0m);
+            var expected = Dec(body, "expectTotal", -1m);
+
+            ReceiptModel receipt = null;
+            var status = Mutate(body, delegate
+            {
+                var shift = RequireShift();
+                var requested = Arr(body, "lines");
+                if (requested.Count == 0) throw new ApiError(400, "لا يوجد أصناف في الفاتورة.");
+
+                var items = ItemRepo.All(true);
+                var lines = new List<OrderLine>();
+                foreach (var entry in requested)
+                {
+                    var row = entry as Dictionary<string, object>;
+                    if (row == null) continue;
+                    var id = Str(row, "item");
+                    var item = items.Find(delegate (MenuItem m) { return m.Id == id; });
+                    if (item == null) throw new ApiError(400, "الصنف غير موجود: " + id);
+                    var qty = Dec(row, "qty", 0m);
+                    if (qty <= 0m) throw new ApiError(400, "الكمية لازم تكون أكبر من صفر.");
+                    lines.Add(new OrderLine
+                    {
+                        ItemId = item.Id,
+                        ItemName = item.Name,
+                        Price = item.Price,
+                        Quantity = qty,
+                        Notes = Str(row, "notes") ?? "",
+                        CreatedAt = DateTime.Now
+                    });
+                }
+
+                var subtotal = lines.Sum(l => l.LineTotal);
+                if (expected < 0m) throw new ApiError(400, "لم تُرسل قيمة الفاتورة المتوقعة من الشاشة.");
+                if (Math.Abs(expected - subtotal) > 0.005m)
+                    throw new ApiError(409, "الأسعار اتغيرت على الكمبيوتر. حدّث الشاشة ثم أعد المحاولة.");
+                if (discount < 0m) throw new ApiError(400, "الخصم لا يكون بالسالب.");
+                var maxPercent = SettingsRepo.GetDecimal("max_discount_percent", 20m);
+                var maxAllowed = Math.Round(subtotal * maxPercent / 100m, 2);
+                if (discount > maxAllowed)
+                    throw new ApiError(400, "الخصم أكبر من المسموح (" + maxPercent.ToString("0.##") + "% = " + Money.Format(maxAllowed) + ").");
+                if (discount > 0m && !CanDiscount(user)) throw new ApiError(403, "لا تملك صلاحية الخصم على الفاتورة.");
+
+                receipt = SaleRepo.SettleCounter(lines, method, discount, shift,
+                    user != null && !string.IsNullOrEmpty(user.Name) ? user.Name : shift.CashierName, "");
+            }, response);
+
+            if (receipt != null) response["receipt"] = ReceiptJson(receipt);
+            return status;
         }
 
         private static bool CanDiscount(User user)
@@ -752,6 +831,7 @@ namespace CafeCashier.Services
                 case "/api/rental/addtime":
                 case "/api/rental/cancel":
                 case "/api/table/settle":
+                case "/api/pos/settle":
                     return Permissions.Tables;
                 case "/api/kitchen":
                 case "/api/kitchen/state":
@@ -833,6 +913,15 @@ namespace CafeCashier.Services
                 row["total"] = st.OrdersTotal;
                 row["count"] = st.OrderCount;
                 row["customer"] = st.CustomerName;
+                // when the table was opened, so the phone can show the same session clock the
+                // desktop tile shows, instead of a blank where the time goes
+                var openLines = OrderRepo.ForTable(st.Table.Id);
+                if (openLines.Count > 0)
+                {
+                    var first = openLines[0].CreatedAt;
+                    foreach (var openLine in openLines) if (openLine.CreatedAt < first) first = openLine.CreatedAt;
+                    row["since"] = first.ToString("yyyy-MM-dd HH:mm:ss");
+                }
                 if (st.ActiveRental != null)
                 {
                     var rental = new Dictionary<string, object>();
@@ -988,6 +1077,17 @@ namespace CafeCashier.Services
                 string value;
                 return Query.TryGetValue(name ?? "", out value) ? value : null;
             }
+        }
+
+        private static List<object> Arr(Dictionary<string, object> body, string key)
+        {
+            object value;
+            if (body != null && body.TryGetValue(key, out value))
+            {
+                var list = value as List<object>;
+                if (list != null) return list;
+            }
+            return new List<object>();
         }
 
         private static string Str(Dictionary<string, object> body, string key)
