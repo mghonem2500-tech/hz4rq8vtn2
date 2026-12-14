@@ -110,11 +110,13 @@ namespace CafeCashier
         {
             if (!NetServer.Enabled) return;
             if (NetServer.Running) { ShowNetChip(); return; }
+            NetServer.TryAddFirewallRule(NetServer.SavedPort);
             if (NetServer.Start(NetServer.SavedPort)) ShowNetChip();
             else
             {
                 NetChip.Visibility = Visibility.Visible;
-                NetChipText.Text = "الخادم متوقف";
+                NetChipText.Text = "الخادم متوقف — الإعدادات ← الشبكة";
+                NetChip.ToolTip = NetServer.LastError;
             }
         }
 
