@@ -146,6 +146,7 @@ namespace CafeCashier
 
                 if (mode == "update-test")
                 {
+                    AutoUpdate.ManifestOverride = e.Args.Length > 2 ? e.Args[2] : null;
                     RunUpdateTest(e.Args.Length > 1 ? e.Args[1] : Path.Combine(Path.GetTempPath(), "cafecashier-update-test.txt"));
                     return;
                 }
