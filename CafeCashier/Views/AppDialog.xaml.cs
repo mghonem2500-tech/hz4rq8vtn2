@@ -45,6 +45,17 @@ namespace CafeCashier.Views
             Height = 768;
         }
 
+        /// <summary>
+        /// The same card, with the two words the caller will really use, for a screenshot of a
+        /// question that is not a plain yes/no.
+        /// </summary>
+        internal void PrepareForRender(DialogKind kind, string title, string message, string confirmText, string cancelText)
+        {
+            Configure(null, kind, title, message, confirmText, cancelText, true);
+            Width = 1024;
+            Height = 768;
+        }
+
         private void Configure(Window owner, DialogKind kind, string title, string message,
             string confirmText, string cancelText, bool ask)
         {
