@@ -11,9 +11,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.28.8</Version>
-    <AssemblyVersion>1.28.8.0</AssemblyVersion>
-    <FileVersion>1.28.8.0</FileVersion>
+    <Version>1.28.9</Version>
+    <AssemblyVersion>1.28.9.0</AssemblyVersion>
+    <FileVersion>1.28.9.0</FileVersion>
     <Company>Ghonem</Company>
     <Product>Cafe Cashier</Product>
     <NeutralLanguage>ar-EG</NeutralLanguage>
