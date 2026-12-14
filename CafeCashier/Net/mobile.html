@@ -191,7 +191,8 @@
   .line{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
     border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .line .nm{flex:1;min-width:0}
-  .line .nm .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .line .nm .t{font-size:14px;font-weight:600;line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
   .line .nm .s{color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .line .tot{font-weight:700;font-variant-numeric:tabular-nums;color:var(--brassdeep);min-width:66px;text-align:left}
   html[data-theme="dark"] .line .tot{color:var(--brass2)}
@@ -368,6 +369,11 @@
         <label style="color:var(--muted);font-size:12px;display:block;margin:10px 0 6px">خصم</label>
         <input id="payDiscount" inputmode="decimal" placeholder="0.00" oninput="updatePayTotal()">
       </div>
+      <div id="payLoyalty" class="hidden">
+        <label style="color:var(--muted);font-size:12px;display:block;margin:10px 0 6px">رقم تليفون العميل (النقاط)</label>
+        <input id="payPhone" inputmode="tel" placeholder="01xxxxxxxxx" oninput="lookupCustomer()">
+        <div id="payPhoneHint" style="color:var(--muted);font-size:12px;margin-top:6px"></div>
+      </div>
       <div style="display:flex;justify-content:space-between;margin-top:10px"><span style="color:var(--muted)">المطلوب</span><b id="payTotal" style="font-size:18px">0.00</b></div>
     </div>
     <div class="card">
@@ -425,6 +431,7 @@ var S = {
   cart: [],
   payMode: null,
   method: 'cash',
+  customer: null,
   split: false,
   queue: JSON.parse(localStorage.getItem('cc_queue') || '[]'),
   online: true
@@ -870,6 +877,11 @@ function openPay(mode){
   $('payBtn').textContent = 'تأكيد الدفع';
   $('payErr').className = 'err';
   $('payDiscountRow').style.display = (S.me && !S.me.canDiscount) ? 'none' : 'block';
+  var loyalty = !!(S.data && S.data.loyalty);
+  $('payLoyalty').classList.toggle('hidden', !loyalty);
+  $('payPhone').value = '';
+  $('payPhoneHint').textContent = loyalty ? 'اتركه فاضي لو الفاتورة مش لعميل مسجل.' : '';
+  S.customer = null;
   pickMethod('cash');
   updatePayTotal();
   $('pay').classList.remove('hidden');
@@ -894,6 +906,26 @@ function updateSplit(){
   $('payTransfer').textContent = money(splitTransfer());
 }
 
+/* the phone number typed in the payment sheet: whose it is, and what they hold */
+var _lookupTimer = null;
+function lookupCustomer(){
+  var phone = ($('payPhone').value || '').trim();
+  S.customer = null;
+  clearTimeout(_lookupTimer);
+  if (phone.length < 6){ $('payPhoneHint').textContent = 'اكتب رقم التليفون كامل.'; return; }
+  _lookupTimer = setTimeout(function(){
+    api('/api/customer', { phone: phone }).then(function(j){
+      var d = j.data || {};
+      if (d.found){
+        S.customer = phone;
+        $('payPhoneHint').textContent = d.name + ' · رصيده ' + (d.pointsText || d.points) + ' · هتكسب نقاط على الفاتورة دي';
+      } else {
+        $('payPhoneHint').textContent = 'لا يوجد عميل بالرقم ده، والفاتورة هتتحسب من غير نقاط.';
+      }
+    }).catch(function(){ $('payPhoneHint').textContent = 'تعذر التحقق من الرقم.'; });
+  }, 350);
+}
+
 function pickMethod(m){
   S.method = m;
   var all = document.querySelectorAll('.method');
@@ -914,6 +946,7 @@ function confirmPay(){
   var subtotal = paySubtotal();
   var discount = Number($('payDiscount').value) || 0;
   var body = { method: S.method, discount: discount, expectTotal: subtotal, cid: cid() };
+  if (S.payMode === 'pos' && S.customer) body.customer = S.customer;
   if (S.payMode === 'pos' && S.split){
     var cash = splitCash(), transfer = splitTransfer();
     if (cash <= 0 || transfer <= 0){ $('payErr').className = 'err show'; $('payErr').textContent = 'التقسيم لازم يكون فيه جزء كاش وجزء تحويل، كل واحد أكبر من صفر.'; return; }
@@ -943,7 +976,7 @@ function confirmPay(){
     if (S.payMode === 'pos'){ S.cart = []; renderCart(); }
     if (j.data){ S.data = j.data; renderAll(); }
     if (S.payMode === 'table'){ closeOrder(); }
-    toast('تم الدفع');
+    toast(j.points ? ('تم الدفع · اتضافت ' + j.points + ' نقطة للعميل') : 'تم الدفع');
     setTimeout(function(){ if (S.payMode) closePay(); }, 1400);
   }).catch(function(err){
     $('payBtn').disabled = false;
@@ -994,6 +1027,7 @@ function applyHash(){
     var m = hash.match(/items=([^&]+)/);
     if (m) m[1].split('|').forEach(function(id){ addToCart(id); });
     if (/cart/.test(hash)) toggleCart(true);
+    if (/pay/.test(hash)) openPay('pos');
     return;
   }
   if (hash.indexOf('table=') === 0){ go('tables'); openTable(hash.slice(6)); }
