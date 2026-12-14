@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Data.SQLite;
 using CafeCashier.Data;
 
 namespace CafeCashier.Services
@@ -60,6 +61,46 @@ namespace CafeCashier.Services
             catch
             {
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Reads a backup back: the file has to open, pass its own consistency check, and still
+        /// answer a question about the shop's own table. A copy nobody can read is not a backup,
+        /// and an update must not start on the strength of one.
+        /// </summary>
+        public static bool Verify(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
+                var cs = new SQLiteConnectionStringBuilder
+                {
+                    DataSource = path,
+                    Version = 3,
+                    ReadOnly = true,
+                    DateTimeFormat = SQLiteDateFormats.ISO8601
+                }.ToString();
+                using (var conn = new SQLiteConnection(cs))
+                {
+                    conn.Open();
+                    using (var check = conn.CreateCommand())
+                    {
+                        check.CommandText = "PRAGMA quick_check";
+                        var result = Convert.ToString(check.ExecuteScalar(), CultureInfo.InvariantCulture);
+                        if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase)) return false;
+                    }
+                    using (var count = conn.CreateCommand())
+                    {
+                        count.CommandText = "SELECT COUNT(*) FROM cafe_tables";
+                        Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture);
+                    }
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
             }
         }
 
