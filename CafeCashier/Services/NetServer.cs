@@ -688,6 +688,9 @@ namespace CafeCashier.Services
                 case "/api/pos/settle":
                     return SettleCounter(body, response, user);
 
+                case "/api/customer":
+                    return CustomerLookup(body, response);
+
                 case "/api/shift/open":
                     return Mutate(body, delegate { ShiftRepo.Open(Str(body, "cashier"), Dec(body, "cash", 0m)); }, response);
 
@@ -728,6 +731,27 @@ namespace CafeCashier.Services
 
             if (receipt != null) response["receipt"] = ReceiptJson(receipt);
             return applied;
+        }
+
+        /// <summary>
+        /// A customer by phone number, for the till's loyalty box: the name and the points balance,
+        /// or a plain "nobody with that number" so the page can say so before the bill is paid.
+        /// </summary>
+        private static int CustomerLookup(Dictionary<string, object> body, Dictionary<string, object> response)
+        {
+            var phone = (Str(body, "phone") ?? "").Trim();
+            var found = phone.Length == 0 ? null : CustomerRepo.ByPhone(phone);
+            var row = new Dictionary<string, object>();
+            row["found"] = found != null;
+            if (found != null)
+            {
+                row["name"] = found.Name;
+                row["points"] = found.Points;
+                row["pointsText"] = CustomerRepo.PointsWord(found.Points);
+            }
+            response["ok"] = true;
+            response["data"] = row;
+            return 200;
         }
 
         /// <summary>
@@ -803,6 +827,18 @@ namespace CafeCashier.Services
                 {
                     receipt = SaleRepo.SettleCounter(lines, method, discount, shift, cashier, "");
                 }
+
+                // loyalty: the phone number the page sent earns the same points the desk would give
+                var customerPhone = (Str(body, "customer") ?? "").Trim();
+                if (customerPhone.Length > 0 && receipt != null)
+                {
+                    var customer = CustomerRepo.ByPhone(customerPhone);
+                    if (customer != null)
+                    {
+                        var earned = CustomerRepo.Earn(customer.Id, receipt.Total, receipt.InvoiceNo, "");
+                        if (earned > 0m) response["points"] = earned;
+                    }
+                }
             }, response);
 
             if (receipt != null) response["receipt"] = ReceiptJson(receipt);
@@ -875,6 +911,7 @@ namespace CafeCashier.Services
                 case "/api/rental/cancel":
                 case "/api/table/settle":
                 case "/api/pos/settle":
+                case "/api/customer":
                     return Permissions.Tables;
                 case "/api/kitchen":
                 case "/api/kitchen/state":
@@ -929,6 +966,7 @@ namespace CafeCashier.Services
             var result = new Dictionary<string, object>();
             result["cafe"] = SettingsRepo.CafeName;
             result["currency"] = SettingsRepo.Get("currency", "ج.م");
+            result["loyalty"] = CustomerRepo.Enabled;
             result["serverTime"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
             var shift = ShiftRepo.Active();
