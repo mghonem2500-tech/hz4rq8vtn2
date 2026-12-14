@@ -510,6 +510,27 @@ namespace CafeCashier.Services
                     WriteText(ctx, 200, "text/html; charset=utf-8", Page());
                     return;
                 }
+                // The same phone page inside a frame of a chosen size. A desktop browser will not
+                // lay a window out narrower than 500px, so a true phone-width picture (and a fixed
+                // panel on a kiosk screen) needs the page framed at that width.
+                if (path == "/frame")
+                {
+                    var frameWidth = 0;
+                    var frameHeight = 0;
+                    int.TryParse(ctx.QueryValue("w"), out frameWidth);
+                    int.TryParse(ctx.QueryValue("h"), out frameHeight);
+                    if (frameWidth < 200 || frameWidth > 2000) frameWidth = 390;
+                    if (frameHeight < 200 || frameHeight > 2000) frameHeight = 844;
+                    var inner = ctx.QueryValue("u");
+                    if (string.IsNullOrEmpty(inner) || inner[0] != '/' || inner.StartsWith("//")) inner = "/";
+                    var frame = "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
+                        "<title>frame</title><style>html,body{margin:0;padding:0;background:#0d0d0f}" +
+                        "iframe{display:block;width:" + frameWidth + "px;height:" + frameHeight + "px;border:0}</style></head>" +
+                        "<body><iframe src=\"" + inner.Replace("&", "&amp;").Replace("\"", "&quot;") + "\"></iframe></body></html>";
+                    WriteText(ctx, 200, "text/html; charset=utf-8", frame);
+                    return;
+                }
+
                 if (path == "/favicon.ico")
                 {
                     ctx.StatusCode = 204;
