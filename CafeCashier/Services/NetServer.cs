@@ -642,6 +642,12 @@ namespace CafeCashier.Services
                         KitchenRepo.SetState(Str(body, "line"), Str(body, "state"));
                     }, response);
 
+                case "/api/kitchen/send":
+                    return Mutate(body, delegate
+                    {
+                        response["printed"] = KitchenPrint.SendTable(Str(body, "table"));
+                    }, response);
+
                 case "/api/order/add":
                     return Mutate(body, delegate
                     {
@@ -915,6 +921,7 @@ namespace CafeCashier.Services
                     return Permissions.Tables;
                 case "/api/kitchen":
                 case "/api/kitchen/state":
+                case "/api/kitchen/send":
                     return Permissions.Tables;
                 case "/api/shift/open":
                 case "/api/shift/close":
