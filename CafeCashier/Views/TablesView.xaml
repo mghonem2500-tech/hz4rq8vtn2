@@ -15,7 +15,7 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="الترابيزات" Style="{StaticResource H1}" />
             </StackPanel>
-            <Button Content="تحديث" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Refresh_Click" />
+            <Button Content="تحديث" Style="{StaticResource GhostButton}" HorizontalAlignment="Right" Click="Refresh_Click" />
         </Grid>
 
         <!-- The strip: what the floor is doing right now, and the four things a cashier does to it. -->
@@ -49,7 +49,7 @@
         <WrapPanel x:Name="SectionPanel" Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,6" />
 
         <ScrollViewer x:Name="TablesScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid x:Name="TablesGrid" HorizontalAlignment="Right" VerticalAlignment="Top" />
+            <Grid x:Name="TablesGrid" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </ScrollViewer>
 
         <TextBlock x:Name="EmptyText" Grid.Row="3" Style="{StaticResource Muted}" Margin="6,12,6,0"
