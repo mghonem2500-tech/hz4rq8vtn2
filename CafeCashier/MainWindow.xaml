@@ -51,6 +51,14 @@
                         <TextBlock x:Name="UserChipText" Text="المستخدم" FontSize="13" />
                     </Border>
                     <Button Content="تسجيل الدخول" Style="{StaticResource GhostButton}" Padding="14,6" Margin="4,0" Click="SignIn_Click" />
+                    <!-- Shown only while a newer release exists, and it stays until he updates: the
+                         standing reminder, and the way back to the offer. -->
+                    <Button x:Name="UpdateIcon" Style="{StaticResource GhostButton}" Padding="9,7" Margin="4,0"
+                            Visibility="Collapsed" Click="UpdateIcon_Click" ToolTip="تحديث جديد جاهز">
+                        <Path Data="M 9,1 L 9,11 M 4.5,7 L 9,11.5 L 13.5,7 M 3,15 L 15,15"
+                              Stroke="{DynamicResource BrassDeepBrush}" StrokeThickness="1.8"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -121,9 +129,16 @@
         <Border x:Name="UpdateBanner" Grid.Row="2" Visibility="Collapsed" Background="#FF2A2318"
                 BorderBrush="{DynamicResource BrassDeepBrush}" BorderThickness="0,0,0,1" Padding="20,10">
             <Grid>
-                <TextBlock x:Name="UpdateText" VerticalAlignment="Center" Text="" />
-                <Button Content="تحميل التحديث" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left"
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="UpdateText" VerticalAlignment="Center" Text="" TextWrapping="Wrap" />
+                <Button x:Name="UpdateButton" Content="تحميل التحديث" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left"
                         Padding="14,6" Click="Update_Click" />
+                <ProgressBar x:Name="UpdateProgress" Grid.Row="1" Height="4" Margin="0,8,0,0" Minimum="0" Maximum="1" Value="0"
+                             Visibility="Collapsed" BorderThickness="0"
+                             Foreground="{DynamicResource BrassBrush}" Background="{DynamicResource SurfaceAltBrush}" />
             </Grid>
         </Border>
 
