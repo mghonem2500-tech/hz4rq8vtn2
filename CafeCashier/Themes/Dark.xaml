@@ -39,6 +39,16 @@
     <SolidColorBrush x:Key="RentalBorderBrush" Color="#FF3F7F76" />
     <SolidColorBrush x:Key="RentalTextBrush" Color="#FF7FD1C6" />
 
+    <!-- The two states the floor needs beyond a free table and a seated customer: a table that
+         has an order on it (the money is running) and a PlayStation machine (a different machine
+         from the billiard table, so a different colour, not a different badge). -->
+    <SolidColorBrush x:Key="OrderBgBrush" Color="#FF35290E" />
+    <SolidColorBrush x:Key="OrderBorderBrush" Color="#FFD8B062" />
+    <SolidColorBrush x:Key="StationBgBrush" Color="#FF232238" />
+    <SolidColorBrush x:Key="StationBorderBrush" Color="#FF8B7FD6" />
+    <SolidColorBrush x:Key="StationTextBrush" Color="#FFB9AEF5" />
+    <SolidColorBrush x:Key="WarnBgBrush" Color="#FF3A221C" />
+
 
     <!-- ===== Glass =====
          A translucent, top-lit surface: the fill itself runs from a bright sheen at the top edge
