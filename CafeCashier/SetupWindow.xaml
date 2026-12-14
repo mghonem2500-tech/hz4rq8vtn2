@@ -145,8 +145,10 @@
                 <TextBox x:Name="ManagerUserBox" Height="44" VerticalContentAlignment="Center" FontSize="15" Margin="0,0,0,14" />
 
                 <TextBlock Text="الرقم السري" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                <TextBox x:Name="ManagerPinBox" Height="44" VerticalContentAlignment="Center" FontSize="15" Width="200"
-                         HorizontalAlignment="Right" />
+                <PasswordBox x:Name="ManagerPinBox" Height="44" VerticalContentAlignment="Center" FontSize="15" Width="200"
+                             HorizontalAlignment="Right" />
+                <TextBlock x:Name="ManagerHint" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                           TextWrapping="Wrap" Margin="0,8,0,0" Text="الرقم السري مطلوب، 4 خانات على الأقل. من غير حساب مدير البرنامج مش هيفتح." />
             </StackPanel>
 
             <!-- step 5: done -->
