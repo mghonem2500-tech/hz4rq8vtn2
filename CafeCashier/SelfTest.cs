@@ -277,6 +277,7 @@ namespace CafeCashier
                 CheckSupplierAccount(shift);
                 CheckLiquidity();
                 CheckPayroll();
+                CheckUserSecurity();
                 CheckConsumption();
                 CheckCashTransfer(shift);
                 CheckMonthlyReport(shift);
@@ -942,6 +943,106 @@ namespace CafeCashier
         /// A salary and an advance are money handed over: each writes its payroll row and its outflow
         /// from the main treasury in one transaction, and both are findable in the payroll log.
         /// </summary>
+        /// <summary>
+        /// The account rules a shop depends on: a password is required, it is stored only as a salted
+        /// hash, an old plain password keeps working after the upgrade, and the last manager cannot be
+        /// locked out. The proof that only the users table moved is a snapshot of the other tables.
+        /// </summary>
+        private static void CheckUserSecurity()
+        {
+            // a snapshot of the shop's data, taken before anything below runs, so the proof that
+            // only the users table moved is a row-by-row comparison rather than a promise
+            var snapshot = Backup.BackupNow();
+            Db.Exec("ATTACH DATABASE '" + (snapshot ?? "").Replace("'", "''") + "' AS snap");
+            var tables = new[] { "sales", "order_lines", "items", "shifts", "expenses", "treasury_moves",
+                                 "stock_moves", "customers", "payroll", "rentals", "purchases", "suppliers",
+                                 "cafe_tables", "settings", "net_devices", "sale_payments", "audit_log",
+                                 "sections", "table_payments", "customer_points", "drawer_moves", "recipes" };
+            try
+            {
+                // a blank or short password is refused outright
+                var refusedBlank = false;
+                try { UserRepo.Add("بلا رقم", "nopass", "", UserRepo.Cashier); }
+                catch (InvalidOperationException) { refusedBlank = true; }
+                Check("a user with no password is refused", refusedBlank);
+
+                var refusedShort = false;
+                try { UserRepo.Add("رقم قصير", "shortpin", "12", UserRepo.Cashier); }
+                catch (InvalidOperationException) { refusedShort = true; }
+                Check("a password shorter than four is refused", refusedShort);
+
+                // a real user: hashed, salted, never stored as text
+                var idA = UserRepo.Add("سالي", "salma", "4321", UserRepo.Cashier);
+                var a = UserRepo.Get(idA);
+                Check("the password is not stored as text", (Db.ScalarString("SELECT pin FROM users WHERE id = @p0", idA) ?? "") == "");
+                Check("the user has a hash and a salt", !string.IsNullOrEmpty(a.PinHash) && !string.IsNullOrEmpty(a.PinSalt));
+                Check("the hash is not the password", a.PinHash != "4321");
+                Check("the right password opens the account", UserRepo.Authenticate("salma", "4321") != null);
+                Check("a wrong password is refused", UserRepo.Authenticate("salma", "4322") == null);
+                Check("a blank password is refused", UserRepo.Authenticate("salma", "") == null);
+
+                var idB = UserRepo.Add("سالي 2", "salma2", "4321", UserRepo.Cashier);
+                var b = UserRepo.Get(idB);
+                Check("two users with one password get different salts", a.PinSalt != b.PinSalt && a.PinHash != b.PinHash);
+
+                // a password somebody else set must be replaced at first login
+                var idC = UserRepo.Add("مؤقت", "tempuser", "5555", UserRepo.Cashier, true);
+                var c = UserRepo.Authenticate("tempuser", "5555");
+                Check("a manager-set password is marked for change", c != null && c.MustChangePin);
+                UserRepo.SetPassword(idC, "5566", false);
+                var changed = UserRepo.Authenticate("tempuser", "5566");
+                Check("after the change the new password works", changed != null && !changed.MustChangePin);
+                Check("and the old one does not", UserRepo.Authenticate("tempuser", "5555") == null);
+
+                // an account with no password at all is a closed door, not an open one
+                Db.Exec("INSERT INTO users(id, name, username, pin, role, permissions, is_active, created_at) VALUES('usr_legacyempty','قديم','oldempty','','cashier','',1,@p0)", DateTime.Now);
+                Check("an account with no password cannot sign in", UserRepo.Authenticate("oldempty", "") == null);
+
+                // an old plain password migrates in place: same password, no re-entry
+                Db.Exec("INSERT INTO users(id, name, username, pin, role, permissions, is_active, created_at) VALUES('usr_legacy','قديم','oldplain','7788','cashier','',1,@p0)", DateTime.Now);
+                var migrated = UserRepo.MigratePins();
+                Check("the old plain password was migrated", migrated >= 1, "migrated=" + migrated);
+                Check("the same password still opens the account", UserRepo.Authenticate("oldplain", "7788") != null);
+                var legacy = UserRepo.Get("usr_legacy");
+                Check("the migrated row now holds a hash", !string.IsNullOrEmpty(legacy.PinHash));
+                Check("and no longer holds the text", (Db.ScalarString("SELECT pin FROM users WHERE id = 'usr_legacy'") ?? "") == "");
+                Check("migrating again changes nothing", UserRepo.MigratePins() == 0);
+
+                // every other table, row by row against the snapshot
+                var changedTables = new List<string>();
+                foreach (var table in tables)
+                {
+                    var diff = Db.ScalarInt("SELECT COUNT(*) FROM (SELECT * FROM main." + table + " EXCEPT SELECT * FROM snap." + table + ")")
+                             + Db.ScalarInt("SELECT COUNT(*) FROM (SELECT * FROM snap." + table + " EXCEPT SELECT * FROM main." + table + ")");
+                    if (diff != 0) changedTables.Add(table + "(" + diff + ")");
+                }
+                Check("the accounts work left every other table identical", changedTables.Count == 0, string.Join(", ", changedTables.ToArray()));
+
+                // the last manager cannot be locked out
+                var managers = UserRepo.ActiveManagers();
+                Check("there is a manager to protect", managers >= 1, "managers=" + managers);
+                var manager = UserRepo.All(false).First(u => u.Role == UserRepo.Manager);
+                if (managers == 1)
+                {
+                    var refusedDisable = false;
+                    try { UserRepo.Deactivate(manager.Id); }
+                    catch (InvalidOperationException) { refusedDisable = true; }
+                    Check("the last manager cannot be disabled", refusedDisable);
+
+                    var refusedDemote = false;
+                    try { UserRepo.Update(manager.Id, manager.Name, manager.Username, "", UserRepo.Cashier, UserRepo.PermissionsOf(manager)); }
+                    catch (InvalidOperationException) { refusedDemote = true; }
+                    Check("the last manager cannot be demoted", refusedDemote);
+                    UserRepo.SetPassword(manager.Id, "9090", false);
+                    Check("and the manager can still sign in", UserRepo.Authenticate(manager.Username, "9090") != null);
+                }
+            }
+            finally
+            {
+                Db.Exec("DETACH DATABASE snap");
+            }
+        }
+
         private static void CheckPayroll()
         {
             var user = UserRepo.All(false).FirstOrDefault();
