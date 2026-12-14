@@ -917,8 +917,8 @@ namespace CafeCashier.Services
 
         private static Dictionary<string, object> ReadBody(WebRequestContext ctx)
         {
-            if (!ctx.Request.HasEntityBody) return new Dictionary<string, object>();
-            using (var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8))
+            if (!ctx.HasEntityBody) return new Dictionary<string, object>();
+            using (var reader = new StreamReader(ctx.InputStream, Encoding.UTF8))
             {
                 var text = reader.ReadToEnd();
                 if (string.IsNullOrWhiteSpace(text)) return new Dictionary<string, object>();
