@@ -233,13 +233,14 @@ namespace CafeCashier
                     UserRepo.Defaults(UserRepo.Cashier).Count.ToString());
 
                 var managerId = UserRepo.Add("محمد", "mohamed", "1234", UserRepo.Manager);
-                var cashierId = UserRepo.Add("سعيد", "saeed", "", UserRepo.Cashier);
+                var cashierId = UserRepo.Add("سعيد", "saeed", "2468", UserRepo.Cashier);
                 Check("manager can open reports", UserRepo.Can(UserRepo.Get(managerId), Permissions.Reports));
                 Check("cashier cannot open reports", !UserRepo.Can(UserRepo.Get(cashierId), Permissions.Reports));
                 Check("cashier can open tables", UserRepo.Can(UserRepo.Get(cashierId), Permissions.Tables));
                 Check("pin accepted", UserRepo.Authenticate("mohamed", "1234") != null);
                 Check("pin rejected", UserRepo.Authenticate("mohamed", "9999") == null);
-                Check("user without pin signs in", UserRepo.Authenticate("saeed", "") != null);
+                Check("cashier signs in with the right pin", UserRepo.Authenticate("saeed", "2468") != null);
+                Check("cashier is refused a blank pin", UserRepo.Authenticate("saeed", "") == null);
                 Check("unknown user rejected", UserRepo.Authenticate("nobody", "") == null);
 
                 UserRepo.Update(cashierId, "سعيد", "saeed", "", UserRepo.Cashier,
@@ -950,10 +951,13 @@ namespace CafeCashier
         /// </summary>
         private static void CheckUserSecurity()
         {
-            // a snapshot of the shop's data, taken before anything below runs, so the proof that
-            // only the users table moved is a row-by-row comparison rather than a promise
-            var snapshot = Backup.BackupNow();
-            Db.Exec("ATTACH DATABASE '" + (snapshot ?? "").Replace("'", "''") + "' AS snap");
+            // A copy of the shop's data taken before anything below runs, so the proof that only the
+            // users table moved is a row-by-row comparison rather than a promise. The copy is of the
+            // live file itself: taking a real backup here would stamp a settings row of its own and
+            // then "settings changed" would be the backup's doing, not the migration's.
+            var snapshot = Path.Combine(Path.GetTempPath(), "cc-users-snapshot-" + DateTime.Now.ToString("HHmmss") + ".db");
+            File.Copy(Db.DbPath, snapshot, true);
+            Db.Exec("ATTACH DATABASE '" + snapshot.Replace("'", "''") + "' AS snap");
             var tables = new[] { "sales", "order_lines", "items", "shifts", "expenses", "treasury_moves",
                                  "stock_moves", "customers", "payroll", "rentals", "purchases", "suppliers",
                                  "cafe_tables", "settings", "net_devices", "sale_payments", "audit_log",
