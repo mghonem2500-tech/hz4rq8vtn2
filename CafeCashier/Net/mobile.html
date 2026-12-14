@@ -308,6 +308,21 @@
   <div class="grid" id="tiles"></div>
 </main>
 
+<!-- ===== screen 3: المطبخ ===== -->
+<main id="screen-kitchen" class="hidden">
+  <div class="stats">
+    <div class="stat"><div class="k">جديد</div><div class="v" id="ktNew">0</div></div>
+    <div class="stat"><div class="k">قيد التحضير</div><div class="v" id="ktPrep">0</div></div>
+    <div class="stat"><div class="k">جاهز</div><div class="v brass" id="ktReady">0</div></div>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <button class="btn sm" onclick="loadKitchen()">تحديث</button>
+    <div style="flex:1"></div>
+    <div style="color:var(--muted);font-size:12.5px;align-self:center">طلبات لم تُسلَّم بعد، الأقدم أولاً</div>
+  </div>
+  <div id="ktList"></div>
+</main>
+
 <!-- ===== screen 2: نقطة البيع ===== -->
 <main id="screen-pos" class="hidden">
   <div id="posWrap">
@@ -411,6 +426,7 @@
 <nav id="tabbar">
   <button id="tab-tables" class="on" onclick="go('tables')"><span class="ic">▦</span><span>الطاولات</span></button>
   <button id="tab-pos" onclick="go('pos')"><span class="ic">🧾</span><span>نقطة البيع</span><span id="tabPosBadge"></span></button>
+  <button id="tab-kitchen" onclick="go('kitchen')"><span class="ic">🍳</span><span>المطبخ</span></button>
 </nav>
 
 <div class="toast"><div class="t" id="toast"></div></div>
@@ -538,6 +554,7 @@ function loadMe(){
     S.me = j.data;
     $('userPill').textContent = (S.me.name || '') + (S.me.role === 'manager' ? ' · مدير' : '');
     if (!S.me.canSettle) $('tab-pos').classList.add('hidden');
+    if (!S.me.canSettle) $('tab-kitchen').classList.add('hidden');
   }).catch(function(){});
 }
 
@@ -548,9 +565,12 @@ function go(tab){
   updateCartBar();
   $('screen-tables').classList.toggle('hidden', tab !== 'tables');
   $('screen-pos').classList.toggle('hidden', tab !== 'pos');
+  $('screen-kitchen').classList.toggle('hidden', tab !== 'kitchen');
   $('tab-tables').classList.toggle('on', tab === 'tables');
   $('tab-pos').classList.toggle('on', tab === 'pos');
+  $('tab-kitchen').classList.toggle('on', tab === 'kitchen');
   if (tab === 'pos') renderPos();
+  if (tab === 'kitchen') loadKitchen();
 }
 
 function renderAll(){
@@ -862,6 +882,44 @@ function renderCart(){
 function cartTotal(){ return S.cart.reduce(function(s, l){ return s + l.price * l.qty; }, 0); }
 
 /* ---------- الدفع ---------- */
+/* ---------- المطبخ ---------- */
+var KT_LABELS = { new: 'جديد', preparing: 'قيد التحضير', ready: 'جاهز', served: 'تم التسليم' };
+var KT_NEXT = { new: 'preparing', preparing: 'ready', ready: 'served' };
+
+function loadKitchen(){
+  api('/api/kitchen').then(function(j){
+    var lines = (j && j.data) || [];
+    var counts = { 'new': 0, preparing: 0, ready: 0 };
+    lines.forEach(function(l){ var s = l.state || 'new'; if (counts[s] != null) counts[s]++; });
+    $('ktNew').textContent = counts['new'];
+    $('ktPrep').textContent = counts.preparing;
+    $('ktReady').textContent = counts.ready;
+    if (!lines.length){ $('ktList').innerHTML = '<div class="empty">لا توجد طلبات مفتوحة للمطبخ.</div>'; return; }
+    $('ktList').innerHTML = lines.map(function(l){
+      var st = l.state || 'new';
+      var row = 'display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px';
+      var chip = 'font-size:11.5px;font-weight:700;border-radius:9px;padding:3px 8px;margin-inline-start:6px';
+      var color = st === 'new' ? 'var(--brassdeep)' : (st === 'preparing' ? '#8a6a1f' : '#2f7d4f');
+      return '<div style="' + row + '">' +
+        '<div style="font-size:19px;font-weight:700;min-width:26px;text-align:center">×' + Number(l.qty) + '</div>' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="font-size:14.5px;font-weight:600">' + esc(l.item) + '</div>' +
+          '<div style="color:var(--muted);font-size:12px;margin-top:2px">' + esc(l.table || 'بدون ترابيزة') +
+            (l.notes ? ' · ' + esc(l.notes) : '') + ' · ' + Number(l.age || 0) + ' د' + '</div>' +
+        '</div>' +
+        '<div style="color:' + color + ';' + chip + '">' + (KT_LABELS[st] || st) + '</div>' +
+        '<button class="btn sm" onclick="kitchenNext(\'' + esc(l.id) + '\',\'' + KT_NEXT[st] + '\')">' +
+          (st === 'ready' ? 'تم التسليم' : 'تم') + '</button>' +
+        '</div>';
+    }).join('');
+  }).catch(function(e){ toast(e && e.message ? e.message : 'تعذر تحميل المطبخ'); });
+}
+
+function kitchenNext(lineId, state){
+  api('/api/kitchen/state', { line: lineId, state: state }).then(function(){ loadKitchen(); })
+    .catch(function(e){ toast(e && e.message ? e.message : 'تعذر تحديث السطر'); });
+}
+
 function sendToKitchen(){
   if (!S.table) return;
   var btn = $('orderKitchenBtn');
@@ -1035,6 +1093,7 @@ window.addEventListener('offline', function(){ setOnline(false); });
 /* a link can open a screen directly: #pos, or #table=table1 */
 function applyHash(){
   var hash = (location.hash || '').replace('#', '');
+  if (hash.indexOf('kitchen') === 0){ go('kitchen'); return; }
   if (hash.indexOf('pos') === 0){
     go('pos');
     // #pos&items=<id>|<id> opens the till with a few items already in the cart, through the
