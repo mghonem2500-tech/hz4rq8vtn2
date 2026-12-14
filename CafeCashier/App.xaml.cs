@@ -214,7 +214,23 @@ namespace CafeCashier
                     }
                 }
 
-                if (UserRepo.Count() > 0 && Session.Current == null)
+                // a shop with no manager has no way in and no way to grant one: ask for the one
+                // account that matters before anything else opens
+                if (UserRepo.ActiveManagers() == 0)
+                {
+                    splash.SetStatus("حساب المدير…");
+                    LogStep("open setup for the missing manager");
+                    var manager = new SetupWindow();
+                    manager.StartManagerOnly();
+                    if (manager.ShowDialog() != true || UserRepo.ActiveManagers() == 0)
+                    {
+                        splash.Close();
+                        Shutdown(0);
+                        return;
+                    }
+                }
+
+                if (Session.Current == null)
                 {
                     splash.SetStatus("تسجيل الدخول…");
                     LogStep("open login window");
@@ -276,7 +292,7 @@ namespace CafeCashier
                 AppData.Prepare();
                 ThemeManager.ApplySaved();
                 if (SettingsRepo.GetInt("setup_done", 0) != 1) SettingsRepo.Set("setup_done", "1");
-                if (UserRepo.Count() == 0) UserRepo.Add("المدير", "manager", "1234", UserRepo.Manager);
+                if (UserRepo.ActiveManagers() == 0) UserRepo.Add("المدير", "manager", "1234", UserRepo.Manager);
                 var account = UserRepo.All(true).FirstOrDefault();
                 if (account != null) Session.SignIn(account);
 
@@ -341,7 +357,7 @@ namespace CafeCashier
                     login.Loaded += (s2, a2) => login.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         login.UsernameBox.Text = account.Username;
-                        login.PinBox.Text = account.Pin ?? "";
+                        login.PinBox.Password = "1234";
                         login.SignIn_Click(null, null);
                     }));
                     var accepted = login.ShowDialog() == true;
