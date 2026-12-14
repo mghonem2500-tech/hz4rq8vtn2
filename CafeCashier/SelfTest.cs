@@ -747,8 +747,11 @@ namespace CafeCashier
                     var inner = url.Substring(url.IndexOf("/?d=", StringComparison.Ordinal));
                     target = "http://127.0.0.1:" + port + "/frame?w=" + width + "&h=" + height +
                              "&u=" + Uri.EscapeDataString(inner);
-                    winWidth = width + 8;
-                    winHeight = height + 8;
+                    // the window is given more room than the frame needs, because a Windows machine
+                    // with display scaling turns the requested pixels into fewer CSS pixels: ask for
+                    // 398 and a 125% screen lays the page out in 318 and clips the frame
+                    winWidth = (int)Math.Ceiling(width * 1.3) + 16;
+                    winHeight = (int)Math.Ceiling(height * 1.3) + 16;
                 }
                 var args = "--headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check " +
                            "--user-data-dir=\"" + profile + "\" --force-device-scale-factor=1 --window-size=" + winWidth + "," + winHeight + " " +
@@ -784,7 +787,14 @@ namespace CafeCashier
                         var close = html.IndexOf("</title>", open, StringComparison.OrdinalIgnoreCase);
                         if (close > open) title = html.Substring(open + 7, close - open - 7);
                     }
-                    var fits = title.Contains("w=" + width) && title.Contains("doc=" + width);
+                    var hostAt = title.IndexOf("host=", StringComparison.Ordinal);
+                    var hostWidth = 0;
+                    if (hostAt >= 0)
+                    {
+                        var end = title.IndexOf(' ', hostAt);
+                        int.TryParse(title.Substring(hostAt + 5, (end < 0 ? title.Length : end) - hostAt - 5), out hostWidth);
+                    }
+                    var fits = title.Contains("w=" + width) && title.Contains("doc=" + width) && hostWidth >= width;
                     Check("the phone page fits " + width + " (" + name + ")", fits, title);
                 }
             }
