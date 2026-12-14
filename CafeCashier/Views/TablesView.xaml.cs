@@ -53,7 +53,7 @@ namespace CafeCashier.Views
             InitializeComponent();
             Loaded += (s, e) => { Build(); StartTimer(); };
             Unloaded += (s, e) => { if (_timer != null) _timer.Stop(); };
-            TablesScroll.SizeChanged += (s, e) => { if (IsLoaded) Build(); };
+            TablesScroll.SizeChanged += (s, e) => { if (IsLoaded || TablesScroll.ActualWidth > 240) Build(); };
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _timer.Tick += (s, e) => UpdateTimers();
         }
@@ -449,14 +449,12 @@ namespace CafeCashier.Views
                 if (quote.Expired)
                 {
                     warn = true;
-                    var late = (int)Math.Floor(RentalMath.Overtime(rental, now).TotalMinutes);
-                    badgeWord = late <= 0 ? "انتهى الوقت" : "متأخر " + RentalMath.MinutesWord(late);
+                    badgeWord = "متأخر";
                 }
                 else if (quote.Display.TotalSeconds <= WarnMinutes * 60)
                 {
                     warn = true;
-                    var left = Math.Max(1, (int)Math.Ceiling(quote.Display.TotalMinutes));
-                    badgeWord = "باقي " + RentalMath.MinutesWord(left);
+                    badgeWord = "قرب يخلص";
                 }
             }
             if (warn)
@@ -599,8 +597,8 @@ namespace CafeCashier.Views
             {
                 middle.Children.Add(new TextBlock
                 {
-                    Text = "متاحة",
-                    FontSize = Math.Max(10, 13 * s),
+                    Text = "نص ساعة " + Money.Format(RentalRepo.Rate30) + " · ساعة " + Money.Format(RentalRepo.Rate60),
+                    FontSize = Math.Max(10, 12.5 * s),
                     Foreground = (Brush)FindResource("MutedBrush"),
                     HorizontalAlignment = HorizontalAlignment.Center
                 });
