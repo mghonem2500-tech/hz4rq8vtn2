@@ -1120,7 +1120,7 @@ namespace CafeCashier
             var stopped = new SettingsView();
             stopped.LoadValues();
             stopped.SettingsTabs.SelectedIndex = 4;
-            RenderElement(stopped, Path.Combine(dir, "70-1024-network-stopped" + suffix + ".png"), 1024, 768);
+            RenderElement(stopped, Path.Combine(dir, "70-1024-network-stopped" + suffix + ".png"), 1024, 1180);
 
             const int port = 8790;
             SettingsRepo.Set("server_port", port.ToString(CultureInfo.InvariantCulture));
@@ -1131,7 +1131,7 @@ namespace CafeCashier
                 var view = new SettingsView();
                 view.LoadValues();
                 view.SettingsTabs.SelectedIndex = 4;
-                RenderElement(view, Path.Combine(dir, "71-1024-network-running" + suffix + ".png"), 1024, 768);
+                RenderElement(view, Path.Combine(dir, "71-1024-network-running" + suffix + ".png"), 1024, 1180);
             }
             finally
             {
