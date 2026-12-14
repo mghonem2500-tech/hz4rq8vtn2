@@ -14,6 +14,9 @@ namespace CafeCashier.Services
         public static string LastMigrationSource { get; private set; }
         public static string LastBackup { get; private set; }
 
+        /// <summary>How many plain-text passwords were turned into hashes on this start.</summary>
+        public static int LastMigratedPins { get; private set; }
+
         public static string Prepare()
         {
             var path = Db.ResolvePath();
@@ -24,6 +27,9 @@ namespace CafeCashier.Services
 
             Db.Initialize();
             Backup.MarkVersion();
+            // passwords that were still kept as text become hashes here, with the same password,
+            // before any window opens. Running it again on a hashed shop changes nothing.
+            LastMigratedPins = UserRepo.MigratePins();
             return path;
         }
     }
