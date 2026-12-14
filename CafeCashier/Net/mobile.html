@@ -352,6 +352,7 @@
   </div>
   <div class="foot">
     <div class="sum"><div class="k">الإجمالي</div><div class="v" id="orderTotal">0.00</div></div>
+    <button class="btn" onclick="sendToKitchen()" id="orderKitchenBtn">أرسل للمطبخ</button>
     <button class="btn brass" onclick="openPay('table')" id="orderPayBtn">دفع</button>
   </div>
 </section>
@@ -696,6 +697,7 @@ function renderOrder(){
   }
   $('orderTotal').textContent = money(d.total);
   $('orderPayBtn').disabled = !lines.length || (S.me && !S.me.canSettle);
+  $('orderKitchenBtn').disabled = !lines.length;
 }
 
 function renderOrderRental(){
@@ -860,6 +862,18 @@ function renderCart(){
 function cartTotal(){ return S.cart.reduce(function(s, l){ return s + l.price * l.qty; }, 0); }
 
 /* ---------- الدفع ---------- */
+function sendToKitchen(){
+  if (!S.table) return;
+  var btn = $('orderKitchenBtn');
+  btn.disabled = true;
+  api('/api/kitchen/send', { table: S.table.id }).then(function(j){
+    var n = Number(j.printed || 0);
+    toast(n ? ('تم إرسال ' + n + ' إلى المطبخ وطبع التذكرة') : 'لا يوجد جديد للمطبخ');
+  }).catch(function(e){
+    toast(e && e.message ? e.message : 'تعذر الإرسال إلى المطبخ');
+  }).then(function(){ renderOrder(); });
+}
+
 function openPay(mode){
   S.payMode = mode;
   S.method = 'cash';
