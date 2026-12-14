@@ -608,6 +608,17 @@ namespace CafeCashier
 
                 PhoneCapture(dir, port, managerToken);
 
+                // The paper the shop will see when the phone sends an order: the very bitmap the
+                // print path hands the printer, drawn here so it can be looked at with no printer.
+                var kitchenPaper = new List<KitchenLine>();
+                kitchenPaper.Add(new KitchenLine { Id = "kt1", TableId = "table1", TableName = "ترابيزة 1", ItemName = "بطاطس شيبسي", Quantity = 2, Notes = "سكر زيادة", State = "new" });
+                kitchenPaper.Add(new KitchenLine { Id = "kt2", TableId = "table1", TableName = "ترابيزة 1", ItemName = "ساندوتش جبنة", Quantity = 1, State = "new" });
+                kitchenPaper.Add(new KitchenLine { Id = "kt3", TableId = "table1", TableName = "ترابيزة 1", ItemName = "شاي", Quantity = 1, State = "new" });
+                var kitchenTicketPng = Path.Combine(dir, "39-kitchen-ticket.png");
+                SavePng(KitchenPrint.Preview("ترابيزة 1 · أحمد سيد", kitchenPaper), kitchenTicketPng);
+                Check("the kitchen ticket the phone's order prints", File.Exists(kitchenTicketPng) && new FileInfo(kitchenTicketPng).Length > 2000,
+                    File.Exists(kitchenTicketPng) ? new FileInfo(kitchenTicketPng).Length + " bytes" : "missing");
+
                 var settleBody = "{\"table\":\"table5\",\"method\":\"cash\",\"discount\":0,\"expectTotal\":" + total5 + ",\"cid\":\"selftest-settle-1\"}";
                 var settled = Http(baseUrl + "/api/table/settle", settleBody, cashierToken);
                 Check("cashier settles the table", settled.Contains("\"receipt\"") && settled.Contains("\"invoice\""), Trim(settled));
@@ -738,6 +749,7 @@ namespace CafeCashier
 
             Capture(edge, profile, root, "30-phone-tables", 390, 844, dir, port);
             Capture(edge, profile, root + "#table=table1", "31-phone-order", 390, 844, dir, port);
+            Capture(edge, profile, root + "#kitchen", "38-phone-kitchen", 390, 844, dir, port);
             var posItems = string.Join("|", ItemRepo.All(true).Take(2).Select(m => m.Id).ToArray());
             var posUrl = root + "#pos" + (posItems.Length > 0 ? "&items=" + posItems : "");
             Capture(edge, profile, posUrl, "32-phone-pos", 390, 844, dir, port);
