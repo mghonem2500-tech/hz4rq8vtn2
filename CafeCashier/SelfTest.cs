@@ -957,12 +957,10 @@ namespace CafeCashier
             // then "settings changed" would be the backup's doing, not the migration's.
             var snapshot = Path.Combine(Path.GetTempPath(), "cc-users-snapshot-" + DateTime.Now.ToString("HHmmss") + ".db");
             File.Copy(Db.DbPath, snapshot, true);
-            Db.Exec("ATTACH DATABASE '" + snapshot.Replace("'", "''") + "' AS snap");
             var tables = new[] { "sales", "order_lines", "items", "shifts", "expenses", "treasury_moves",
                                  "stock_moves", "customers", "payroll", "rentals", "purchases", "suppliers",
                                  "cafe_tables", "settings", "net_devices", "sale_payments", "audit_log",
                                  "sections", "table_payments", "customer_points", "drawer_moves", "recipes" };
-            try
             {
                 // a blank or short password is refused outright
                 var refusedBlank = false;
@@ -1013,13 +1011,7 @@ namespace CafeCashier
                 Check("migrating again changes nothing", UserRepo.MigratePins() == 0);
 
                 // every other table, row by row against the snapshot
-                var changedTables = new List<string>();
-                foreach (var table in tables)
-                {
-                    var diff = Db.ScalarInt("SELECT COUNT(*) FROM (SELECT * FROM main." + table + " EXCEPT SELECT * FROM snap." + table + ")")
-                             + Db.ScalarInt("SELECT COUNT(*) FROM (SELECT * FROM snap." + table + " EXCEPT SELECT * FROM main." + table + ")");
-                    if (diff != 0) changedTables.Add(table + "(" + diff + ")");
-                }
+                var changedTables = ChangedTables(snapshot, tables);
                 Check("the accounts work left every other table identical", changedTables.Count == 0, string.Join(", ", changedTables.ToArray()));
 
                 // the last manager cannot be locked out
@@ -1041,10 +1033,40 @@ namespace CafeCashier
                     Check("and the manager can still sign in", UserRepo.Authenticate(manager.Username, "9090") != null);
                 }
             }
-            finally
+        }
+
+        /// <summary>
+        /// Which of these tables differ from a snapshot file, compared row by row both ways. The
+        /// snapshot is attached on one connection because every other database call opens its own.
+        /// </summary>
+        private static List<string> ChangedTables(string snapshot, string[] tables)
+        {
+            var changed = new List<string>();
+            using (var conn = Db.Open())
             {
-                Db.Exec("DETACH DATABASE snap");
+                using (var attach = conn.CreateCommand())
+                {
+                    attach.CommandText = "ATTACH DATABASE '" + (snapshot ?? "").Replace("'", "''") + "' AS snap";
+                    attach.ExecuteNonQuery();
+                }
+                foreach (var table in tables)
+                {
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT (SELECT COUNT(*) FROM (SELECT * FROM main." + table +
+                            " EXCEPT SELECT * FROM snap." + table + ")) + (SELECT COUNT(*) FROM (SELECT * FROM snap." + table +
+                            " EXCEPT SELECT * FROM main." + table + "))";
+                        var diff = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+                        if (diff != 0) changed.Add(table + "(" + diff + ")");
+                    }
+                }
+                using (var detach = conn.CreateCommand())
+                {
+                    detach.CommandText = "DETACH DATABASE snap";
+                    detach.ExecuteNonQuery();
+                }
             }
+            return changed;
         }
 
         private static void CheckPayroll()
