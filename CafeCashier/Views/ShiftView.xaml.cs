@@ -252,7 +252,15 @@ namespace CafeCashier.Views
             }
         }
 
-        private void CloseShift_Click(object sender, RoutedEventArgs e)
+                private void CloseShift_Click(object sender, RoutedEventArgs e)
+        {
+            // A shift being closed is never interrupted by an update.
+            UpdateGate.Enter();
+            try { CloseShiftCore(sender, e); }
+            finally { UpdateGate.Exit(); }
+        }
+
+        private void CloseShiftCore(object sender, RoutedEventArgs e)
         {
             var shift = ShiftRepo.Active();
             if (shift == null) return;
