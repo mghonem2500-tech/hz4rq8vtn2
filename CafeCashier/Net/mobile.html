@@ -43,7 +43,7 @@
   }
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;min-height:100%}
+  html,body{margin:0;padding:0;min-height:100%;overflow-x:hidden}
   body{
     background:linear-gradient(180deg,var(--bg1),var(--bg2));
     background-attachment:fixed;
@@ -221,7 +221,7 @@
   .receipt .big{font-size:30px;font-weight:700;color:var(--ok);margin:6px 0}
 
   /* ---------- gate ---------- */
-  #gate{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;
+  #gate{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;
     background:linear-gradient(180deg,var(--bg1),var(--bg2))}
   #gate .box{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);
     border-radius:20px;padding:20px;box-shadow:var(--shadow)}
@@ -858,6 +858,14 @@ function applyTheme(mode){
   $('themeBtn').textContent = mode === 'light' ? '☀' : (mode === 'dark' ? '☾' : '◐');
 }
 
+/* the desktop hands out a link carrying the device token, and the QR carries the code too */
+function tokenFromUrl(){
+  var t = /[?&]t=([0-9A-Za-z]+)/.exec(location.search || '');
+  if (t) localStorage.setItem('cc_code', t[1]);
+  var d = /[?&]d=([0-9a-f]{32})/.exec(location.search || '');
+  if (d){ S.device = d[1]; localStorage.setItem('cc_device', S.device); }
+}
+
 /* ---------- start ---------- */
 applyTheme(localStorage.getItem('cc_theme') || 'auto');
 setOnline(navigator.onLine !== false);
@@ -880,6 +888,10 @@ function applyHash(){
   }
   if (hash.indexOf('table=') === 0){ go('tables'); openTable(hash.slice(6)); }
 }
+
+tokenFromUrl();
+var savedCode = localStorage.getItem('cc_code');
+if (savedCode) $('codeInput').value = savedCode;
 
 if (S.device){
   $('gate').style.display = 'none';
