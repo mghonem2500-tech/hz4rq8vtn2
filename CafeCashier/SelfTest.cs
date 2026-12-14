@@ -718,17 +718,17 @@ namespace CafeCashier
             var profile = Path.Combine(Path.GetTempPath(), "cc-edge-" + DateTime.Now.ToString("HHmmss"));
             var root = "http://127.0.0.1:" + port + "/?d=" + deviceToken;
 
-            Capture(edge, profile, root, "30-phone-tables", 390, 844, dir);
-            Capture(edge, profile, root + "#table=table1", "31-phone-order", 390, 844, dir);
+            Capture(edge, profile, root, "30-phone-tables", 390, 844, dir, port);
+            Capture(edge, profile, root + "#table=table1", "31-phone-order", 390, 844, dir, port);
             var posItems = string.Join("|", ItemRepo.All(true).Take(2).Select(m => m.Id).ToArray());
             var posUrl = root + "#pos" + (posItems.Length > 0 ? "&items=" + posItems : "");
-            Capture(edge, profile, posUrl, "32-phone-pos", 390, 844, dir);
-            Capture(edge, profile, root, "33-web-tables", 1280, 900, dir);
-            Capture(edge, profile, root + "#table=table1", "34-web-order", 1280, 900, dir);
-            Capture(edge, profile, posUrl, "35-web-pos", 1280, 900, dir);
+            Capture(edge, profile, posUrl, "32-phone-pos", 390, 844, dir, port);
+            Capture(edge, profile, root, "33-web-tables", 1280, 900, dir, port);
+            Capture(edge, profile, root + "#table=table1", "34-web-order", 1280, 900, dir, port);
+            Capture(edge, profile, posUrl, "35-web-pos", 1280, 900, dir, port);
         }
 
-        private static void Capture(string edge, string profile, string url, string name, int width, int height, string dir)
+        private static void Capture(string edge, string profile, string url, string name, int width, int height, string dir, int port)
         {
             var outPath = Path.Combine(dir, name + ".png");
             try
@@ -742,12 +742,11 @@ namespace CafeCashier
                 var winHeight = height;
                 if (width < 500)
                 {
-                    var host = Path.Combine(Path.GetTempPath(), "cc-frame-" + name + ".html");
-                    var hostHtml = "<!doctype html><html><head><meta charset=\"utf-8\"><style>" +
-                        "html,body{margin:0;padding:0;background:#0d0d0f}iframe{display:block;width:" + width +
-                        "px;height:" + height + "px;border:0}</style></head><body><iframe src=\"" + url + "\"></iframe></body></html>";
-                    File.WriteAllText(host, hostHtml, Encoding.UTF8);
-                    target = "file:///" + host.Replace("\\", "/");
+                    // the till frames its own page at the requested width, so the capture is a true
+                    // phone layout instead of a wide one cropped to 390
+                    var inner = url.Substring(url.IndexOf("/?d=", StringComparison.Ordinal));
+                    target = "http://127.0.0.1:" + port + "/frame?w=" + width + "&h=" + height +
+                             "&u=" + Uri.EscapeDataString(inner);
                     winWidth = width + 8;
                     winHeight = height + 8;
                 }
