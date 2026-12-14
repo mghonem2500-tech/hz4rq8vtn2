@@ -72,7 +72,9 @@ namespace CafeCashier.Services
             var font = new FontFamily("Segoe UI");
             var root = new StackPanel
             {
-                Width = dotWidth,
+                // the margin sits outside an explicit width, so the text area must give that back or
+                // the right-hand end of every line is cut off the paper
+                Width = dotWidth - 36,
                 Background = Brushes.White,
                 FlowDirection = FlowDirection.RightToLeft,
                 Margin = new Thickness(18, 20, 18, 26)
