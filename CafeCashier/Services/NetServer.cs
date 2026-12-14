@@ -37,6 +37,12 @@ namespace CafeCashier.Services
         /// </summary>
         public static bool Verified { get; private set; }
 
+        /// <summary>
+        /// Set when the server is running but something will stop a phone reaching it: no network
+        /// at all, or a blocked port. Plain words, shown in the panel as it is.
+        /// </summary>
+        public static string LastWarning { get; private set; }
+
         /// <summary>The address that actually answered the request, which is the one to hand out.</summary>
         public static string VerifiedAddress { get { return _verifiedAddress; } }
 
@@ -62,6 +68,17 @@ namespace CafeCashier.Services
         /// </summary>
         public static List<string> LanAddresses()
         {
+            var strict = CollectAddresses(false);
+            return strict.Count > 0 ? strict : CollectAddresses(true);
+        }
+
+        /// <summary>
+        /// Real adapters first, because a VPN or a virtual switch is not what the shop's phones are
+        /// on. If nothing is left, everything counts: a machine whose only card is a virtual one
+        /// still has an address worth trying.
+        /// </summary>
+        private static List<string> CollectAddresses(bool includeVirtual)
+        {
             var scored = new List<string>();
             try
             {
@@ -70,9 +87,12 @@ namespace CafeCashier.Services
                     if (nic.OperationalStatus != OperationalStatus.Up) continue;
                     if (nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
                     var name = ((nic.Name ?? "") + " " + (nic.Description ?? "")).ToLowerInvariant();
-                    if (name.Contains("virtual") || name.Contains("vmware") || name.Contains("virtualbox")
-                        || name.Contains("hyper-v") || name.Contains("vpn") || name.Contains("tap-")
-                        || name.Contains("loopback") || name.Contains("bluetooth")) continue;
+                    if (!includeVirtual)
+                    {
+                        if (name.Contains("virtual") || name.Contains("vmware") || name.Contains("virtualbox")
+                            || name.Contains("hyper-v") || name.Contains("vpn") || name.Contains("tap-")
+                            || name.Contains("loopback") || name.Contains("bluetooth")) continue;
+                    }
 
                     var props = nic.GetIPProperties();
                     var gateway = props.GatewayAddresses.Any(delegate (GatewayIPAddressInformation g)
@@ -129,6 +149,7 @@ namespace CafeCashier.Services
         {
             if (_running) return true;
             LastError = null;
+            LastWarning = null;
             Verified = false;
             _verifiedAddress = null;
             BaseUrl = null;
@@ -174,6 +195,7 @@ namespace CafeCashier.Services
             }
             _verifiedAddress = answering;
             BaseUrl = "http://" + answering + ":" + port;
+            LastWarning = why;
             Verified = true;
             return true;
         }
@@ -186,6 +208,9 @@ namespace CafeCashier.Services
         {
             address = null;
             why = null;
+
+            // The proof that the server is really up: a real HTTP request, to a real address, with
+            // an answer coming back. A port that is merely open does not count.
             if (!Answers("127.0.0.1", port))
             {
                 why = "الخادم فتح المنفذ لكنه مش بيرد على الجهاز نفسه. جرّب تقفله وتشغله تاني، ولو فضل كده غيّر المنفذ.";
@@ -201,15 +226,17 @@ namespace CafeCashier.Services
                     return true;
                 }
             }
+
             if (candidates.Count == 0)
             {
                 address = "127.0.0.1";
-                why = "الجهاز مش متصل بشبكة محلية، فالهاتف مش هيقدر يوصله. وصّل الجهاز بالراوتر (كيبل أو واي فاي) وجرّب تاني.";
-                return false;
+                why = "الخادم شغال على الجهاز، بس الجهاز مش متصل بشبكة محلية، فالهاتف مش هيوصله. وصّل الجهاز بالراوتر (كيبل أو واي فاي) وبعدها اعمل إيقاف وتشغيل للخادم.";
+                return true;
             }
+
             address = candidates[0];
-            why = "الخادم شغال، لكن عنوان الشبكة " + candidates[0] + " مش بيرد. غالباً جدار حماية ويندوز مانع المنفذ " + port + ".";
-            return false;
+            why = "الخادم شغال، بس عنوان الشبكة " + candidates[0] + " مش بيرد على نفسه. غالباً جدار حماية ويندوز مانع المنفذ " + port + " — نفّذ السطر المكتوب تحت مرة واحدة.";
+            return true;
         }
 
         private static bool Answers(string host, int port)
