@@ -63,8 +63,8 @@
                          FontSize="15" KeyDown="Field_KeyDown" />
 
                 <TextBlock Text="الرقم السري" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                <TextBox x:Name="PinBox" Height="44" VerticalContentAlignment="Center" Margin="0,0,0,10"
-                         FontSize="15" KeyDown="Field_KeyDown" />
+                <PasswordBox x:Name="PinBox" Height="44" VerticalContentAlignment="Center" Margin="0,0,0,10"
+                             FontSize="15" KeyDown="Field_KeyDown" />
 
                 <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12"
                            Text="" Margin="0,0,0,10" TextWrapping="Wrap" MinHeight="16" />
@@ -74,6 +74,20 @@
 
                 <TextBlock x:Name="HintText" Style="{StaticResource Muted}" FontSize="11" Margin="0,16,0,0"
                            TextWrapping="Wrap" TextAlignment="Center" />
+
+                <!-- shown only when somebody else chose this account's password -->
+                <StackPanel x:Name="ChangePanel" Visibility="Collapsed" Margin="0,6,0,0">
+                    <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10" Padding="12,10" Margin="0,0,0,12">
+                        <TextBlock x:Name="ChangeIntro" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                   Text="اختر رقماً سرياً جديداً لحسابك قبل الدخول." />
+                    </Border>
+                    <TextBlock Text="الرقم السري الجديد" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <PasswordBox x:Name="NewPinBox" Height="42" VerticalContentAlignment="Center" Margin="0,0,0,10" FontSize="15" />
+                    <TextBlock Text="تأكيد الرقم السري" Style="{StaticResource Muted}" Margin="0,0,0,6" />
+                    <PasswordBox x:Name="ConfirmPinBox" Height="42" VerticalContentAlignment="Center" Margin="0,0,0,10" FontSize="15" />
+                    <Button Content="حفظ ومتابعة" Style="{StaticResource PrimaryButton}" Padding="30,10"
+                            HorizontalAlignment="Stretch" FontSize="14" Click="SaveNewPin_Click" />
+                </StackPanel>
             </StackPanel>
         </Border>
     </Grid>
