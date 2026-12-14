@@ -127,7 +127,7 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                     <TextBlock Text="الرقم السري" Style="{StaticResource Muted}" Margin="0,0,0,6" />
-                                    <TextBox x:Name="PinBox" Height="34" VerticalContentAlignment="Center" />
+                                    <PasswordBox x:Name="PinBox" Height="34" VerticalContentAlignment="Center" />
                                 </StackPanel>
                             </Grid>
 
@@ -137,6 +137,8 @@
                                 <ComboBoxItem Content="مدير" />
                             </ComboBox>
 
+                            <TextBlock x:Name="PinHint" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"
+                                       Margin="0,-4,0,10" Text="الرقم السري 4 خانات على الأقل، وما بيتخزنش كنص: بيتحفظ مشفّر." />
                             <TextBlock Text="الصلاحيات" Style="{StaticResource Muted}" Margin="0,0,0,6" />
                             <WrapPanel x:Name="PermissionPanel" Margin="0,0,0,12" />
 
