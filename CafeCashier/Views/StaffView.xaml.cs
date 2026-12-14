@@ -92,15 +92,18 @@ namespace CafeCashier.Views
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var allowed = UserRepo.PermissionsOf(user).Count;
+                var state = user.MustChangePin ? " · بيغيّر رقمه أول دخول"
+                    : (user.HasPin ? " · برقم سري مشفّر" : " · بدون رقم سري");
                 grid.Children.Add(new TextBlock
                 {
-                    Text = user.Name + " · " + user.RoleLabel + " · " + allowed + " صلاحية"
-                        + (user.HasPin ? " · برقم سري" : " · بدون رقم سري"),
+                    Text = user.Name + " · " + user.RoleLabel + " · " + allowed + " صلاحية" + state,
                     FontSize = 12,
                     VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
                     Foreground = (Brush)FindResource("TextBrush")
                 });
 
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal };
                 var edit = new Button
                 {
                     Content = "تعديل",
@@ -110,14 +113,47 @@ namespace CafeCashier.Views
                 };
                 var captured = user;
                 edit.Click += (s, e) => LoadForEdit(captured);
-                Grid.SetColumn(edit, 1);
-                grid.Children.Add(edit);
+                buttons.Children.Add(edit);
+
+                var disable = new Button
+                {
+                    Content = "تعطيل",
+                    Style = (Style)FindResource("GhostButton"),
+                    Padding = new Thickness(14, 4, 14, 4),
+                    FontSize = 11,
+                    Margin = new Thickness(6, 0, 0, 0)
+                };
+                disable.Click += (s, e) => DisableUser(captured);
+                buttons.Children.Add(disable);
+                Grid.SetColumn(buttons, 1);
+                grid.Children.Add(buttons);
 
                 border.Child = grid;
                 UserPanel.Children.Add(border);
             }
 
             ListRows.Shade(UserPanel);
+        }
+
+        /// <summary>
+        /// Disabling an account stops it from logging in. The last manager is refused, because a shop
+        /// with no manager cannot get into its own program.
+        /// </summary>
+        private void DisableUser(User user)
+        {
+            if (!Messages.Ask("تعطيل " + user.Name, "الموظف ده مش هيقدر يدخل البرنامج بعد كده. الأوردرات والورديات المسجلة باسمه تفضل زي ما هي. نعطّله؟", "تعطيل", "إلغاء"))
+                return;
+            try
+            {
+                UserRepo.Deactivate(user.Id);
+                if (_editingId == user.Id) ClearForm();
+                Refresh();
+                if (StaffChanged != null) StaffChanged();
+            }
+            catch (Exception ex)
+            {
+                Messages.Warn("تعطيل الموظف", ex.Message);
+            }
         }
 
         private void BuildPayrollSelectors(List<User> users)
@@ -305,7 +341,9 @@ namespace CafeCashier.Views
             FormTitle.Text = "تعديل: " + user.Name;
             NameBox.Text = user.Name;
             UsernameBox.Text = user.Username;
-            PinBox.Text = user.Pin;
+            // the stored password is never read back: an empty box means "keep the current one"
+            PinBox.Password = "";
+            PinHint.Text = "سيب الرقم السري فاضي لو مش عايز تغيّره. لو كتبت رقم جديد، الموظف هيتغير رقمه فوراً.";
             RoleBox.SelectedIndex = user.Role == UserRepo.Manager ? 1 : 0;
 
             var allowed = UserRepo.PermissionsOf(user);
@@ -321,7 +359,8 @@ namespace CafeCashier.Views
             FormTitle.Text = "موظف جديد";
             NameBox.Text = "";
             UsernameBox.Text = "";
-            PinBox.Text = "";
+            PinBox.Password = "";
+            PinHint.Text = "الرقم السري 4 خانات على الأقل. الموظف هيغيّره أول مرة يدخل.";
             RoleBox.SelectedIndex = 0;
             ApplyRoleDefaults(UserRepo.Cashier);
             SaveButton.Content = "حفظ الموظف";
@@ -360,18 +399,29 @@ namespace CafeCashier.Views
             }
 
             var username = (UsernameBox.Text ?? "").Trim();
-            var pin = (PinBox.Text ?? "").Trim();
+            var pin = (PinBox.Password ?? "").Trim();
             var role = SelectedRole();
             var permissions = _permissionBoxes.Where(p => p.Value.IsChecked == true).Select(p => p.Key).ToList();
 
-            if (_editingId == null)
+            try
             {
-                var created = UserRepo.Add(name, username, pin, role);
-                UserRepo.Update(created, name, username, pin, role, permissions);
+                if (_editingId == null)
+                {
+                    var problem = PasswordHash.Problem(pin);
+                    if (problem != null) { Messages.Warn("الرقم السري", problem); return; }
+                    // a password the manager chose is temporary: the user replaces it at first login
+                    var created = UserRepo.Add(name, username, pin, role, true);
+                    UserRepo.Update(created, name, username, "", role, permissions);
+                }
+                else
+                {
+                    UserRepo.Update(_editingId, name, username, pin, role, permissions);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                UserRepo.Update(_editingId, name, username, pin, role, permissions);
+                Messages.Warn("الموظف", ex.Message);
+                return;
             }
 
             ClearForm();
