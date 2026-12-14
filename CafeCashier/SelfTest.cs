@@ -723,6 +723,7 @@ namespace CafeCashier
             var posItems = string.Join("|", ItemRepo.All(true).Take(2).Select(m => m.Id).ToArray());
             var posUrl = root + "#pos" + (posItems.Length > 0 ? "&items=" + posItems : "");
             Capture(edge, profile, posUrl, "32-phone-pos", 390, 844, dir, port);
+            Capture(edge, profile, posUrl + "&cart", "36-phone-cart", 390, 844, dir, port);
             Capture(edge, profile, root, "33-web-tables", 1280, 900, dir, port);
             Capture(edge, profile, root + "#table=table1", "34-web-order", 1280, 900, dir, port);
             Capture(edge, profile, posUrl, "35-web-pos", 1280, 900, dir, port);
