@@ -601,7 +601,15 @@ namespace CafeCashier.Views
             SettlePanel.Visibility = Visibility.Collapsed;
         }
 
-        private void ConfirmSettle_Click(object sender, RoutedEventArgs e)
+                private void ConfirmSettle_Click(object sender, RoutedEventArgs e)
+        {
+            // A bill being settled is never interrupted by an update.
+            UpdateGate.Enter();
+            try { ConfirmSettleCore(sender, e); }
+            finally { UpdateGate.Exit(); }
+        }
+
+        private void ConfirmSettleCore(object sender, RoutedEventArgs e)
         {
             var shift = ShiftRepo.Active();
             if (shift == null)
