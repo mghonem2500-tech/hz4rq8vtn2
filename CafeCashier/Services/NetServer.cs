@@ -714,7 +714,8 @@ namespace CafeCashier.Services
         {
             var method = Str(body, "method");
             if (string.IsNullOrEmpty(method)) method = "cash";
-            if (method != "cash") throw new ApiError(400, "طريقة الدفع غير معروفة.");
+            var splitRequested = Arr(body, "parts");
+            if (splitRequested.Count == 0 && method != "cash") throw new ApiError(400, "طريقة الدفع غير معروفة.");
             var discount = Dec(body, "discount", 0m);
             var expected = Dec(body, "expectTotal", -1m);
 
@@ -758,8 +759,25 @@ namespace CafeCashier.Services
                     throw new ApiError(400, "الخصم أكبر من المسموح (" + maxPercent.ToString("0.##") + "% = " + Money.Format(maxAllowed) + ").");
                 if (discount > 0m && !CanDiscount(user)) throw new ApiError(403, "لا تملك صلاحية الخصم على الفاتورة.");
 
-                receipt = SaleRepo.SettleCounter(lines, method, discount, shift,
-                    user != null && !string.IsNullOrEmpty(user.Name) ? user.Name : shift.CashierName, "");
+                var cashier = user != null && !string.IsNullOrEmpty(user.Name) ? user.Name : shift.CashierName;
+                if (splitRequested.Count > 0)
+                {
+                    // كاش + تحويل على نفس الفاتورة، مثل ما الشاشة الكبيرة بتعمل
+                    var parts = new List<SalePart>();
+                    foreach (var entry in splitRequested)
+                    {
+                        var row = entry as Dictionary<string, object>;
+                        if (row == null) continue;
+                        var partMethod = Str(row, "method");
+                        if (string.IsNullOrEmpty(partMethod)) partMethod = "cash";
+                        parts.Add(new SalePart(partMethod, Dec(row, "amount", 0m)));
+                    }
+                    receipt = SaleRepo.SettleCounterSplit(lines, parts, discount, shift, cashier, "");
+                }
+                else
+                {
+                    receipt = SaleRepo.SettleCounter(lines, method, discount, shift, cashier, "");
+                }
             }, response);
 
             if (receipt != null) response["receipt"] = ReceiptJson(receipt);
